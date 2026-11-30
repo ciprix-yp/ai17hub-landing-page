@@ -7,6 +7,8 @@ import { handleLead, MAX_BODY_BYTES, MAX_LEADS_PER_IP_PER_HOUR, CONSENT_VERSION,
 const ORIGIN = 'https://ai17hub.ro';
 const URL_ = `${ORIGIN}/api/lead`;
 const NOW = new Date('2026-11-25T10:00:00.000Z');
+// Secretul de test Turnstile, construit la rulare (forma `[123]x0+AA`): nicio cheie literala in repo.
+const TEST_SECRET = `1x${'0'.repeat(30)}AA`;
 
 const validBody = () => ({
   name: 'Ion Popescu',
@@ -327,15 +329,16 @@ test('UTM cu format invalid se arunca, restul cererii trece', async () => {
   assert.match(text, /UTM: - \/ - \/ camp-1\.x/);
 });
 
-test('in afara productiei si fara RESEND_API_KEY: cererea trece, nimic nu pleaca', async () => {
-  const s = setup({ RESEND_API_KEY: undefined }, { captcha: { success: true, hostname: 'localhost' } });
+test('in afara productiei si fara RESEND_API_KEY: cererea trece (simulat), nimic nu pleaca', async () => {
+  const s = setup({ RESEND_API_KEY: undefined, TURNSTILE_SECRET_KEY: TEST_SECRET }, { captcha: { success: true, hostname: 'example.com' } });
   const req = new Request('http://localhost:8788/api/lead', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8788', 'CF-Connecting-IP': '127.0.0.1' },
     body: JSON.stringify(validBody()),
   });
-  const { res } = await s.run(req);
+  const { res, json } = await s.run(req);
   assert.equal(res.status, 200);
+  assert.deepEqual(json, { ok: true, simulated: true });
   assert.equal(resendCalls(s.fetchFn).length, 0);
 });
 
@@ -359,7 +362,7 @@ test('productia respinge hostname-ul example.com al cheii de test; previewul il 
   const prod = await setup({}, { captcha: { success: true, hostname: 'example.com' } }).run(makeRequest(validBody()));
   assert.equal(prod.res.status, 403);
   assert.equal(prod.json.error, 'captcha');
-  const preview = await setup({}, { captcha: { success: true, hostname: 'example.com' } }).run(previewRequest());
+  const preview = await setup({ TURNSTILE_SECRET_KEY: TEST_SECRET }, { captcha: { success: true, hostname: 'example.com' } }).run(previewRequest());
   assert.equal(preview.res.status, 200);
 });
 
@@ -415,7 +418,7 @@ test('www.ai17hub.ro e productie; alte hosturi sunt preview', async () => {
   assert.equal(environmentOf('www.ai17hub.ro'), 'production');
   assert.equal(environmentOf('ai17hub-landing-page.pages.dev'), 'preview');
   assert.equal(environmentOf('evil-ai17hub.ro'), 'preview');
-  const s = setup();
+  const s = setup({}, { captcha: { success: true, hostname: 'www.ai17hub.ro' } });
   const req = new Request('https://www.ai17hub.ro/api/lead', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'https://www.ai17hub.ro', 'CF-Connecting-IP': '203.0.113.7' },
@@ -427,14 +430,13 @@ test('www.ai17hub.ro e productie; alte hosturi sunt preview', async () => {
   assert.equal(resendCalls(s.fetchFn).length, 2);
 });
 
-test('preview: doar notificarea interna, nicio confirmare catre vizitator', async () => {
+test('preview: simulat, nici notificare, nici confirmare, chiar cu RESEND_API_KEY setat', async () => {
   for (const withDb of [true, false]) {
-    const s = setup(withDb ? {} : { LEADS_DB: undefined }, { captcha: { success: true, hostname: 'preview.ai17hub-landing-page.pages.dev' } });
-    const { res } = await s.run(previewRequest());
+    const s = setup(withDb ? { TURNSTILE_SECRET_KEY: TEST_SECRET } : { LEADS_DB: undefined, TURNSTILE_SECRET_KEY: TEST_SECRET }, { captcha: { success: true, hostname: 'example.com' } });
+    const { res, json } = await s.run(previewRequest());
     assert.equal(res.status, 200);
-    const mails = resendCalls(s.fetchFn).map((c) => JSON.parse(c.init.body));
-    assert.equal(mails.length, 1, `cu D1: ${withDb}`);
-    assert.deepEqual(mails[0].to, ['office@ai17hub.ro']);
+    assert.deepEqual(json, { ok: true, simulated: true });
+    assert.equal(resendCalls(s.fetchFn).length, 0, `cu D1: ${withDb}`);
     if (withDb) assert.equal(s.db.rows[0].confirm_sent_at, null);
   }
 });
@@ -568,7 +570,7 @@ test('email_error: notificarea si confirmarea pe care le-au esuat se concateneaz
 });
 
 test('email doar logat (fara RESEND_API_KEY, preview): nu se seteaza notify_sent_at/confirm_sent_at', async () => {
-  const s = setup({ RESEND_API_KEY: undefined }, { captcha: { success: true, hostname: 'preview.ai17hub-landing-page.pages.dev' } });
+  const s = setup({ RESEND_API_KEY: undefined, TURNSTILE_SECRET_KEY: TEST_SECRET }, { captcha: { success: true, hostname: 'example.com' } });
   const { res } = await s.run(previewRequest());
   assert.equal(res.status, 200);
   assert.equal(s.db.rows[0].notify_sent_at, null);

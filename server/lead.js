@@ -17,6 +17,13 @@ export const INTERESTS = ['incubare', 'partener', 'evenimente', 'lab', 'curios']
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const RESEND_URL = 'https://api.resend.com/emails';
 const PRODUCTION_HOSTS = ['ai17hub.ro', 'www.ai17hub.ro'];
+const PRODUCTION_ORIGINS = PRODUCTION_HOSTS.map((host) => `https://${host}`);
+// Preview: dezvoltare locala si deploymenturile Pages (un singur nivel de subdomeniu, ca sa nu intre `a.b.` sau sufixe straine).
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const PREVIEW_PAGES_HOST = /^[a-z0-9-]+\.ai17hub-landing-page\.pages\.dev$/;
+// Cheile de test Cloudflare (Turnstile): secretul are forma asta; siteverify raspunde cu acest hostname.
+const TEST_SECRET_KEY = /^[123]x0+AA$/;
+const TEST_HOSTNAME = 'example.com';
 const FETCH_TIMEOUT_MS = 8000;
 // Caractere de control, zero-width si bidi (inclusiv separatoarele de linie Unicode): nu au ce cauta in nume/companie.
 // TAB-ul se transforma intai in spatiu (TAB_RE), deci nu se respinge.
@@ -49,10 +56,12 @@ const fail = (error, status) => jsonResponse({ ok: false, error }, status);
 /** Un singur rand, fara CR/LF si fara caractere de control (subiecte de email). */
 export const oneLine = (value) => String(value ?? '').replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim();
 
-/** Productia e ai17hub.ro si www.ai17hub.ro; orice alt host (pages.dev, localhost) e "preview". */
+/** Mediul se decide dupa hostul cererii: productia e ai17hub.ro si www.ai17hub.ro; orice alt host e "preview". */
 export function environmentOf(hostname) {
   return PRODUCTION_HOSTS.includes(hostname) ? 'production' : 'preview';
 }
+
+const isTestSecret = (secret) => typeof secret === 'string' && TEST_SECRET_KEY.test(secret);
 
 /**
  * Cheia de rate limit: IPv4 ca atare, IPv6 ca prefix /64 normalizat (forme comprimate `::` expandate).
@@ -121,10 +130,24 @@ async function readBodyLimited(request, maxBytes) {
   return new TextDecoder().decode(all);
 }
 
-/** Browserul trimite Origin la orice POST facut cu fetch; un script fara Origin sau de pe alt site e refuzat. */
+/**
+ * Browserul trimite Origin la orice POST facut cu fetch; un script fara Origin sau de pe alt site e refuzat.
+ * Productia accepta DOAR ai17hub.ro / www.ai17hub.ro (https, fara port); previewul doar localhost si
+ * `<ceva>.ai17hub-landing-page.pages.dev` (https), mereu cu Origin == originea cererii.
+ */
 export function isSameOrigin(request) {
   const origin = request.headers.get('Origin');
-  return origin !== null && origin === new URL(request.url).origin;
+  if (origin === null) return false;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch (_error) {
+    return false;
+  }
+  if (origin !== url.origin) return false;
+  if (environmentOf(url.hostname) === 'production') return PRODUCTION_ORIGINS.includes(origin);
+  if (LOCAL_HOSTS.includes(url.hostname)) return url.protocol === 'http:' || url.protocol === 'https:';
+  return url.protocol === 'https:' && url.port === '' && PREVIEW_PAGES_HOST.test(url.hostname);
 }
 
 function trimmed(value) {
@@ -169,10 +192,10 @@ export function parseLead(payload) {
 
 /** Emailul pentru echipa: doar text (nu HTML), subiect pe un singur rand. */
 export function notifyEmail(lead) {
-  const test = lead.environment !== 'production';
-  const subject = oneLine(`${test ? '[TEST] ' : ''}[ai17hub] Lead nou (${lead.interest}): ${lead.name}`).slice(0, 180);
+  // Previewul nu trimite niciodata email (poarta din sendEmail), deci nu exista variante de test.
+  const subject = oneLine(`[ai17hub] Lead nou (${lead.interest}): ${lead.name}`).slice(0, 180);
   const lines = [
-    `Lead nou de pe site${test ? ' - TEST, trimis de pe un preview' : ''}`,
+    'Lead nou de pe site',
     '',
     `Nume: ${oneLine(lead.name)}`,
     `Email: ${oneLine(lead.email)}`,
@@ -205,17 +228,16 @@ export function confirmEmail() {
 const addressList = (value) => String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 /**
- * Trimite un email prin Resend. Fara cheie, in afara productiei, doar loghează (fara date personale).
+ * Trimite un email prin Resend. In afara productiei NU trimite niciodata (nici cu RESEND_API_KEY setat): doar loghează,
+ * fara date personale. Poarta e prima instrucțiune, inaintea citirii cheii.
  * @returns {Promise<boolean>} true daca a plecat efectiv; false daca a fost doar logat
  */
 async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text }, environment) {
-  if (!env.RESEND_API_KEY) {
-    if (environment !== 'production') {
-      console.log(`lead: email ${kind} nu a fost trimis (fara RESEND_API_KEY), id=${id}, subiect=${subject.length} car., text=${text.length} car.`);
-      return false;
-    }
-    throw new Error('RESEND_API_KEY lipseste');
+  if (environment !== 'production') {
+    console.log(`lead: email ${kind} simulat (preview), nu a plecat nimic, id=${id}`);
+    return false;
   }
+  if (!env.RESEND_API_KEY) throw new Error('RESEND_API_KEY lipseste');
   const response = await fetchFn(RESEND_URL, {
     method: 'POST',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -295,10 +317,7 @@ async function sendBoth(env, fetchFn, lead, now) {
 
 /** Verifica tokenul Turnstile. @returns {'ok'|'invalid'|'error'} */
 async function verifyTurnstile(env, fetchFn, token, ip, requestHostname) {
-  if (!env.TURNSTILE_SECRET_KEY) {
-    console.error('lead: TURNSTILE_SECRET_KEY lipseste');
-    return 'error';
-  }
+  const production = environmentOf(requestHostname) === 'production';
   const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token });
   if (ip) body.set('remoteip', ip);
   let result;
@@ -311,10 +330,22 @@ async function verifyTurnstile(env, fetchFn, token, ip, requestHostname) {
     return 'error';
   }
   if (result?.success !== true) return 'invalid';
-  const allowed = new Set([...PRODUCTION_HOSTS, requestHostname]);
-  // Cheile de test Cloudflare raspund cu hostname "example.com"; se accepta doar in afara productiei.
-  if (environmentOf(requestHostname) !== 'production') allowed.add('example.com');
-  return typeof result.hostname === 'string' && allowed.has(result.hostname) ? 'ok' : 'invalid';
+  if (production) {
+    // Productia: hostname-ul tokenului == hostul cererii (www nu valideaza apex si invers); cheia de test e respinsa.
+    if (result.metadata?.result_with_testing_key === true) return 'invalid';
+    return result.hostname === requestHostname ? 'ok' : 'invalid';
+  }
+  // Preview: doar cheia de test Cloudflare, care raspunde cu hostname "example.com".
+  return result.hostname === TEST_HOSTNAME ? 'ok' : 'invalid';
+}
+
+/** Configuratia mediului, verificata INAINTE de siteverify (tokenul e de unica folosinta). */
+function configIsValid(env, environment) {
+  if (environment === 'production') {
+    return typeof env.TURNSTILE_SECRET_KEY === 'string' && env.TURNSTILE_SECRET_KEY !== '' && !isTestSecret(env.TURNSTILE_SECRET_KEY) && Boolean(env.RESEND_API_KEY);
+  }
+  // Preview: doar secretul de test; un secret real aici ar insemna ca deploymentul de productie raspunde pe un host de preview.
+  return isTestSecret(env.TURNSTILE_SECRET_KEY);
 }
 
 /**
@@ -399,8 +430,11 @@ export async function handleLead(request, env, deps = {}) {
   const randomId = deps.randomId ?? (() => crypto.randomUUID());
   const waitUntil = deps.waitUntil ?? ((promise) => void promise.catch(() => {}));
   const url = new URL(request.url);
+  const environment = environmentOf(url.hostname);
+  // Preview: raspunsul spune explicit ca nimic nu a plecat; productia raspunde exact { ok: true }.
+  const okResponse = () => jsonResponse(environment === 'production' ? { ok: true } : { ok: true, simulated: true });
 
-  // 1. Origin
+  // 1. Host + Origin (inainte de citirea corpului)
   if (!isSameOrigin(request)) return fail('origin', 403);
 
   // 2. Content-Type, dimensiune, JSON
@@ -432,6 +466,10 @@ export async function handleLead(request, env, deps = {}) {
   const ipKey = ip ? rateLimitKey(ip) : null;
   const token = typeof payload.turnstileToken === 'string' ? payload.turnstileToken : '';
   if (token === '' || token.length > TOKEN_MAX_LENGTH) return fail('captcha', 403);
+  if (!configIsValid(env, environment)) {
+    console.error(`lead: configuratie invalida pentru mediul ${environment}, cererea nu ajunge la siteverify`);
+    return fail('server', 500);
+  }
   const captcha = await verifyTurnstile(env, fetchFn, token, ip, url.hostname);
   if (captcha === 'invalid') return fail('captcha', 403);
   if (captcha === 'error') return fail('server', 500);
@@ -455,7 +493,7 @@ export async function handleLead(request, env, deps = {}) {
     id: randomId(),
     createdAt,
     consentAt: createdAt,
-    environment: environmentOf(url.hostname),
+    environment,
     emailKey: normalizeEmail(parsed.lead.email),
     ip: ipKey, // in D1 se pastreaza cheia (IPv4 / prefix IPv6 /64), nu adresa completa
     sendConfirm: false,
@@ -475,7 +513,7 @@ export async function handleLead(request, env, deps = {}) {
     // Decizia de confirmare se ia dupa INSERT; fara D1 sau fara lead salvat nu se confirma niciodata.
     lead.sendConfirm = await shouldConfirm(db, lead, now);
     waitUntil(sendBoth(env, fetchFn, lead, now));
-    return jsonResponse({ ok: true });
+    return okResponse();
   }
 
   // Fara jurnal, notificarea e singura urma: se trimite sincron, iar daca pica, cererea esueaza.
@@ -486,5 +524,5 @@ export async function handleLead(request, env, deps = {}) {
     console.error('lead: notificarea a esuat si D1 nu e disponibil', error);
     return fail('server', 500);
   }
-  return jsonResponse({ ok: true });
+  return okResponse();
 }

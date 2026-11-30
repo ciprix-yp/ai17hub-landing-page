@@ -101,6 +101,15 @@ test('succesul vine doar din rezultatul „success” al modulului (2xx + ok:tru
   assert.match(MARKUP, /id="form-success"[^>]*role="status"[^>]*tabindex="-1"/);
 });
 
+test('allowSimulated se activeaza doar in afara ai17hub.ro / www si afiseaza randul TEST', () => {
+  const code = SCRIPT.replace(/\/\/.*$/gm, '');
+  assert.match(code, /PRODUCTION_HOSTNAMES = \['ai17hub\.ro', 'www\.ai17hub\.ro'\]/);
+  assert.match(code, /allowSimulated = !PRODUCTION_HOSTNAMES\.includes\(window\.location\.hostname\)/);
+  assert.match(code, /allowSimulated,\n/);
+  assert.match(SCRIPT, /previewNothingSent: 'TEST: nimic nu a fost trimis\.'/);
+  assert.match(LIB, /allowSimulated = false/);
+});
+
 test('fetch spre /api/lead are redirect: "error" si semnal de timeout (un 301/302 pe POST nu devine succes)', () => {
   const call = LIB.match(/fetchFn\('\/api\/lead',\s*\{[\s\S]*?body: JSON\.stringify/);
   assert.ok(call, 'apelul fetch lipseste');

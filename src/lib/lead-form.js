@@ -83,7 +83,7 @@ export function createSubmitButton(button, { label, busyLabel }) {
 }
 
 /**
- * @typedef {{ kind: 'success' } |{ kind: 'rate' } | { kind: 'field', code: string } | { kind: 'captcha_unavailable', error?: unknown } | { kind: 'technical', error?: unknown }} SubmitResult
+ * @typedef {{ kind: 'success', simulated?: boolean } |{ kind: 'rate' } | { kind: 'field', code: string } | { kind: 'captcha_unavailable', error?: unknown } | { kind: 'technical', error?: unknown }} SubmitResult
  */
 
 /**
@@ -105,6 +105,7 @@ export function createSubmitButton(button, { label, busyLabel }) {
  * @param {number} [options.tokenTimeoutMs]
  * @param {number} [options.fetchTimeoutMs]
  * @param {Timers} [options.timers]
+ * @param {boolean} [options.allowSimulated] Acceptă răspunsul `simulated: true` al previewului (implicit nu)
  * @returns {Promise<SubmitResult>}
  */
 export async function submitLead({
@@ -116,6 +117,7 @@ export async function submitLead({
   tokenTimeoutMs = TOKEN_TIMEOUT_MS,
   fetchTimeoutMs = FETCH_TIMEOUT_MS,
   timers = {},
+  allowSimulated = false,
 }) {
   const { setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = timers;
   /** @type {SubmitResult} */
@@ -164,6 +166,12 @@ export async function submitLead({
       }
       // Succes doar cu 2xx ȘI { ok: true }; un 200 cu alt corp (pagină proxy, JSON fără ok) nu e succes.
       if (body?.ok !== true) return { kind: 'technical', error: new Error(`Răspuns fără ok:true (${res.status})`) };
+      // `simulated` = serverul de preview n-a trimis nimic. În producție (allowSimulated false) un astfel de răspuns
+      // înseamnă configurare greșită și nu poate arăta succes fals.
+      if (body.simulated === true) {
+        if (!allowSimulated) return { kind: 'technical', error: new Error('Răspuns simulat în afara previewului') };
+        return { kind: 'success', simulated: true };
+      }
       return { kind: 'success' };
     } finally {
       clearTimeoutFn(timer);

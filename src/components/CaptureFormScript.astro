@@ -27,7 +27,11 @@
       captchaUnavailableLead: 'Verificarea anti-spam nu s-a putut încărca. Scrie-ne la ',
       captchaUnavailableCall: ' sau sună-ne la ',
       captchaUnavailableOr: ' / ',
+      previewNothingSent: 'TEST: nimic nu a fost trimis.',
     };
+    // Doar în afara domeniului de producție (preview, localhost) serverul poate răspunde „simulat”.
+    const PRODUCTION_HOSTNAMES = ['ai17hub.ro', 'www.ai17hub.ro'];
+    const allowSimulated = !PRODUCTION_HOSTNAMES.includes(window.location.hostname);
 
     // Permite debifarea unui radio prin click din nou
     let lastCheckedRadio: HTMLInputElement | null = null;
@@ -268,8 +272,17 @@
         getToken: getTurnstileToken,
         reenable: submit.idle,
         resetWidget: resetTurnstile,
+        allowSimulated,
       });
       setStatus('');
+
+      // Doar în preview: rând vizibil că serverul n-a trimis nimic (răspuns `simulated`).
+      if (result.kind === 'success' && result.simulated) {
+        const note = document.createElement('p');
+        note.className = 'font-sans text-accent font-bold mb-4';
+        note.textContent = TEXT.previewNothingSent;
+        successDiv.prepend(note);
+      }
 
       switch (result.kind) {
         case 'success':

@@ -53,6 +53,18 @@ test('200 cu { ok: true } => succes; butonul NU se reactiveaza, widgetul se rese
   assert.deepEqual(JSON.parse(init.body), { name: 'Ion', email: 'ion@firma.ro', turnstileToken: 'tok' });
 });
 
+test('raspuns simulated fara allowSimulated => technical (productia nu poate arata succes fals); cu allowSimulated => succes simulat', async () => {
+  const simulated = async () => json(200, { ok: true, simulated: true });
+  const refused = run({ fetchFn: simulated });
+  assert.equal((await refused.promise).kind, 'technical');
+  assert.equal(refused.calls.reenable, 1);
+  const allowed = run({ fetchFn: simulated, allowSimulated: true });
+  assert.deepEqual(await allowed.promise, { kind: 'success', simulated: true });
+  assert.equal(allowed.calls.reenable, 0);
+  // fara simulated, allowSimulated nu schimba nimic
+  assert.deepEqual(await run({ allowSimulated: true }).promise, { kind: 'success' });
+});
+
 test('200 fara ok:true (JSON gol, ok:false, ok:"true", HTML) => esec tehnic, buton reactivat', async () => {
   for (const make of [() => json(200, {}), () => json(200, { ok: false }), () => json(200, { ok: 'true' }), () => new Response('<html>', { status: 200 })]) {
     const { calls, promise } = run({ fetchFn: async () => make() });
