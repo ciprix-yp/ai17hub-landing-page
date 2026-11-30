@@ -143,43 +143,31 @@ const floors = [
 </section>
 
 <script>
+  import { createFloorRotator } from '../lib/floor-rotator.js';
+
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Per-floor slideshows ─────────────────────────────────────────────────
-  const floorTimers = new Map<string, ReturnType<typeof setInterval>>();
-  const floorCurrentIndex = new Map<string, number>();
+  const getSlides = (floorId: string) =>
+    Array.from(
+      document.querySelectorAll<HTMLImageElement>(
+        `.floor-slideshow[data-floor-id="${floorId}"] .floor-slide`
+      )
+    );
+
+  // Un singur timer per etaj (src/lib/floor-rotator.js).
+  const rotator = createFloorRotator({
+    getCount: (floorId) => getSlides(floorId).length,
+    onChange: (floorId, from, to) => {
+      const slides = getSlides(floorId);
+      slides[from].style.opacity = '0';
+      slides[to].style.opacity = '1';
+    },
+  });
 
   function startFloorRotator(floorId: string) {
     if (reducedMotion) return;
-
-    const slideshow = document.querySelector<HTMLElement>(
-      `.floor-slideshow[data-floor-id="${floorId}"]`
-    );
-    if (!slideshow) return;
-
-    const slides = Array.from(
-      slideshow.querySelectorAll<HTMLImageElement>('.floor-slide')
-    );
-    if (slides.length <= 1) return;
-
-    let idx = floorCurrentIndex.get(floorId) ?? 0;
-
-    const timer = setInterval(() => {
-      slides[idx].style.opacity = '0';
-      idx = (idx + 1) % slides.length;
-      slides[idx].style.opacity = '1';
-      floorCurrentIndex.set(floorId, idx);
-    }, 3800);
-
-    floorTimers.set(floorId, timer);
-  }
-
-  function stopFloorRotator(floorId: string) {
-    const timer = floorTimers.get(floorId);
-    if (timer !== undefined) {
-      clearInterval(timer);
-      floorTimers.delete(floorId);
-    }
+    rotator.start(floorId);
   }
 
   // Start rotator for initially active floor
@@ -191,14 +179,15 @@ const floors = [
 
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
+      // Click pe tab-ul deja activ: nimic de schimbat.
+      if (tab.getAttribute('aria-selected') === 'true') return;
+
       const newFloorId = tab.dataset.floor!;
 
-      // Find which floor was previously active and stop its rotator
-      tabs.forEach((t) => {
-        if (t.getAttribute('aria-selected') === 'true' && t !== tab) {
-          stopFloorRotator(t.dataset.floor!);
-        }
+      // Oprește rotatoarele tuturor etajelor, apoi pornește-l pe cel nou
+      rotator.stopAll();
 
+      tabs.forEach((t) => {
         t.style.color = '#888888';
         t.setAttribute('aria-selected', 'false');
         const indicator = t.querySelector<HTMLElement>('.spaces-tab-indicator');
