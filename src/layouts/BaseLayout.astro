@@ -160,6 +160,8 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
         async function transitionSlot(img: HTMLImageElement): Promise<void> {
           const next = getNextRender();
+          // Id-ul ales se rezervă imediat (nu abia la final), ca getNextRender să nu-l mai aleagă în alt slot
+          slotCurrentRender.set(img, next.id);
 
           img.style.transition = 'opacity 0.7s ease';
           img.style.opacity = '0';
@@ -205,7 +207,12 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
             if (queuePos % queue.length === 0) queue = shuffle(slots.map((_, i) => i));
 
             const slot = slots[slotIdx];
-            if (slot) await transitionSlot(slot);
+            busy = true;
+            try {
+              if (slot) await transitionSlot(slot);
+            } finally {
+              busy = false;
+            }
 
             // Pauză între tranziții — NICIODATĂ 2 simultan
             schedule(2800);
@@ -214,6 +221,8 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
           // Pauza globală: nu programează tick-uri; la reluare repornește scurt
           let timer: ReturnType<typeof setTimeout> | undefined;
           let waiting = false;
+          // O tranziție în curs: la reluare nu se pornește un al doilea lanț (tick-ul în curs își programează singur urmașul)
+          let busy = false;
           function schedule(ms: number) {
             if (isPaused()) {
               waiting = true;
@@ -228,7 +237,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
               waiting = true;
             } else if (waiting) {
               waiting = false;
-              schedule(800);
+              if (!busy) schedule(800);
             }
           });
 

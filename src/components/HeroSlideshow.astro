@@ -23,7 +23,9 @@ const order = [
 ];
 
 const WIDTHS = [480, 768, 1280, 1920];
-const SIZES = '100vw';
+// Hero-ul e 100svh cu object-cover: pe ecran portret imaginea (landscape, ~1,4:1) e mai lată decât viewportul,
+// deci lățimea reală de afișare e max(100vw, ~140svh), nu 100vw (altfel se alege varianta prea mică).
+const SIZES = 'max(100vw, 140svh)';
 
 // Doar primul slide intră în HTML. Restul se generează la build și se atașează din JS,
 // progresiv, după încărcarea paginii (src/components/HeroSlideshow.astro, scriptul de mai jos).
@@ -284,13 +286,47 @@ const rest = await Promise.all(
       // Un ciclu = 4.9s per slide (Ken Burns + crossfade la 3.5s); repeat -1 reia de la primul slide.
       const STEP = 4.9;
       const slideshow = gsap.timeline({ repeat: -1, paused: true });
+      const isReady = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
+      const failed = new WeakSet<HTMLImageElement>();
+      // Slide-ul pe care timeline-ul îl așteaptă (încă neîncărcat) cu crossfade-ul oprit; null când nu așteaptă.
+      let waitingFor: HTMLImageElement | null = null;
+      let started = false;
+      const resumeIfReady = () => {
+        if (!waitingFor || !isReady(waitingFor)) return;
+        waitingFor = null;
+        if (started && !isPaused()) slideshow.play();
+      };
+      slides.forEach((img) => {
+        img.addEventListener('load', resumeIfReady);
+        img.addEventListener('error', () => failed.add(img));
+      });
       slides.forEach((prev, i) => {
         const next = slides[(i + 1) % slides.length];
         const t0 = i * STEP;
         // Slide-ul care urmează după următorul începe să se încarce acum (≈8s înainte să apară)
         slideshow.call(() => load(i + 2), [], t0);
-        // Ken Burns pe imaginea curentă
-        slideshow.to(prev, { scale: 1.08, duration: 5.5, ease: 'none' }, t0);
+        // Înainte de crossfade: dacă următorul slide nu e încărcat (rețea lentă), rămâne imaginea curentă și
+        // timeline-ul așteaptă `load`; dacă a eșuat, slide-ul primește imaginea curentă (crossfade fără efect = îl sărim).
+        slideshow.call(
+          () => {
+            if (isReady(next)) return;
+            if (failed.has(next)) {
+              failed.delete(next);
+              next.removeAttribute('srcset');
+              next.src = prev.currentSrc || prev.src;
+            } else if (!next.getAttribute('src')) {
+              load(i + 1);
+            }
+            waitingFor = next;
+            slideshow.pause();
+            resumeIfReady();
+          },
+          [],
+          t0 + 3.4
+        );
+        // Ken Burns pe imaginea curentă; durata = STEP, ca să nu depășească resetarea de mai jos (altfel scale-ul
+        // rămas 1.08 face salt la 1.0 când slide-ul 0 revine la reluarea ciclului)
+        slideshow.fromTo(prev, { scale: 1 }, { scale: 1.08, duration: STEP, ease: 'none', immediateRender: false }, t0);
         // Crossfade după 3.5s
         slideshow.to(next, { opacity: 1, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
         slideshow.to(prev, { opacity: 0, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
@@ -302,7 +338,6 @@ const rest = await Promise.all(
       load(2);
 
       // Pornește slideshow-ul după ce textul apare, dacă nu e în pauză
-      let started = false;
       window.setTimeout(() => {
         started = true;
         if (!isPaused()) slideshow.play();
@@ -310,7 +345,7 @@ const rest = await Promise.all(
 
       onMotionPause((paused) => {
         if (paused) slideshow.pause();
-        else if (started) slideshow.play();
+        else if (started && !waitingFor) slideshow.play();
       });
     };
 
