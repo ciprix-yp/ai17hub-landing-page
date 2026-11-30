@@ -26,7 +26,7 @@ pnpm astro check
 pnpm build
 
 # 6. Teste (formular + gardă deploy; folosesc node:sqlite, fără flag-uri pe Node 22.23.4)
-node --test tests/lead.test.mjs tests/check-deploy.test.mjs tests/guard-build.test.mjs
+node --test tests/*.test.mjs
 
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
 #    build cu cheia reală -> pnpm check:deploy -> deploy
@@ -43,13 +43,32 @@ cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY
 
 Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
 (Cloudflare Pages Function: `functions/api/lead.js`, logica în `server/lead.js`).
-Serverul verifică Origin, honeypot, validează câmpurile, verifică Cloudflare Turnstile,
-aplică rate limit (dacă există D1; cheia e IPv4 sau prefixul IPv6 /64), salvează în D1 (opțional)
-și trimite prin Resend o notificare către echipă. Confirmarea către vizitator se activează odată cu D1:
-pleacă doar din producție (`ai17hub.ro` / `www.ai17hub.ro`), doar dacă lead-ul a fost salvat, o singură
-dată la 24h pe același email normalizat (litere mici, fără `+tag`, gmail fără puncte) și cel mult 30 pe oră
-în total. Fără D1 (sau dacă salvarea cade) pleacă doar notificarea internă. Rate limit-ul per IP e atomic
-(INSERT condiționat), deci cererile concurente nu îl pot depăși.
+Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpurile, verifică Cloudflare Turnstile
+și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
+La lansare D1 e dezactivat (`LEADS_DB` comentat): **nu există rate limit în aplicație** (îl face regula WAF de mai jos)
+și **nu se trimite confirmare către vizitator**; dacă notificarea cade, cererea eșuează (500) și formularul arată contactele.
+Cu D1 activ se adaugă: rate limit per IP în aplicație (atomic; cheia e IPv4 sau prefixul IPv6 /64), jurnalul lead-urilor și
+confirmarea către vizitator, doar din producție, doar pentru lead salvat, o dată la 24h pe același email normalizat
+(litere mici, fără `+tag`, gmail fără puncte) și cel mult 30 pe oră în total.
+
+### Medii și valori
+
+- **Mediul se decide după hostul cererii**, fără variabile: `ai17hub.ro` și `www.ai17hub.ro` = producție; orice alt host
+  (`*.pages.dev`, localhost) = preview. Producția acceptă doar Origin `https://ai17hub.ro` / `https://www.ai17hub.ro`;
+  previewul doar `localhost`, `127.0.0.1`, `[::1]` și `<ceva>.ai17hub-landing-page.pages.dev`.
+- **Preview = simulat**: nu trimite niciodată email, nici cu `RESEND_API_KEY` setat; răspunde `{ ok: true, simulated: true }`,
+  iar pagina arată „TEST: nimic nu a fost trimis.”. Acceptă doar secretul Turnstile de test; un secret real pe un host de
+  preview dă 500 fără apel Turnstile (deploymentul de producție răspunde și pe `<hash>.ai17hub-landing-page.pages.dev`).
+- **Production** (Pages -> Settings -> Variables and Secrets): `TURNSTILE_SECRET_KEY` real, `RESEND_API_KEY` dedicată
+  (sending access, domeniul ai17hub.ro), `PUBLIC_TURNSTILE_SITE_KEY` real la build. Fără ele cererea dă 500, înainte de Turnstile.
+  Widgetul Turnstile se creează cu hostname doar `ai17hub.ro` (și `www.ai17hub.ro`, dacă există); serverul cere ca
+  hostname-ul tokenului să fie egal cu hostul cererii și respinge cheia de test.
+- **Preview**: `TURNSTILE_SECRET_KEY` = secretul oficial de test (din documentația Cloudflare Turnstile, „Testing”; nu-l scrie în repo),
+  **fără** `RESEND_API_KEY`; `PUBLIC_TURNSTILE_SITE_KEY` de test la build (cel de test acceptă orice hostname).
+- **WAF** (1 regulă, plan Free): expresia `http.request.uri.path eq "/api/lead"`, numărare per IP, 30 cereri / 10 s, acțiune Block 10 s.
+  Fără D1 e singura limitare de volum.
+- **Redirecturi** (Bulk Redirects): `www.ai17hub.ro` -> `ai17hub.ro` și `ai17hub-landing-page.pages.dev` -> `ai17hub.ro`.
+- **Resend Free** = 100 emailuri/zi, se numără fiecare destinatar; verifică zilnic panoul. La depășire notificarea cade (500).
 
 Variabile (nume în `.env.example`):
 
