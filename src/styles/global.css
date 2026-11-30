@@ -56,6 +56,8 @@
   --color-accent: #00E676;
   --color-sand: #E8DDD0;
   --color-grey: #888888;
+  /* Text gri pe charcoal (#2A2A2A): #888888 are doar 4,05:1; aici 5,16:1 (WCAG AA 4,5:1). */
+  --color-grey-light: #9B9B9B;
   --color-cream: #F5F0E8;
   --color-warm: #FAF7F2;
 

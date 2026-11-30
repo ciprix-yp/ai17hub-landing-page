@@ -30,11 +30,13 @@ const legalLinks = [
       <!-- Coloana 1: Brand -->
       <div class="sm:col-span-2 md:col-span-1">
         <!-- Logo PNG — identic cu header -->
-        <a href="/" aria-label="Avram Iancu 17 HUB — Acasă" class="inline-flex mb-4">
+        <a href="/" aria-label="Avram Iancu 17 HUB — Acasă" class="inline-flex items-center min-h-[44px] mb-2">
           <img
             src="/logo.png"
             alt="Avram Iancu 17 HUB"
-            style="height: 28px; width: auto; max-width: 180px;"
+            width="180"
+            height="26"
+            style="width: 180px; max-width: 100%; height: auto;"
           />
         </a>
 
@@ -69,7 +71,7 @@ const legalLinks = [
             <li>
               <a
                 href={link.href}
-                class="font-sans text-grey text-sm hover:text-sand transition-colors"
+                class="font-sans text-grey text-sm hover:text-sand transition-colors inline-block py-1.5"
               >
                 {link.label}
               </a>
@@ -86,7 +88,7 @@ const legalLinks = [
             <li>
               <a
                 href={link.href}
-                class="font-sans text-grey text-sm hover:text-sand transition-colors"
+                class="font-sans text-grey text-sm hover:text-sand transition-colors inline-block py-1.5"
                 target={link.href.startsWith('#') ? undefined : '_blank'}
                 rel={link.href.startsWith('#') ? undefined : 'noopener noreferrer'}
               >
@@ -105,7 +107,7 @@ const legalLinks = [
             <li>
               <a
                 href={link.href}
-                class="font-sans text-grey text-sm hover:text-sand transition-colors"
+                class="font-sans text-grey text-sm hover:text-sand transition-colors inline-block py-1.5"
               >
                 {link.label}
               </a>
@@ -115,8 +117,7 @@ const legalLinks = [
         <!-- Cookie preferences -->
         <button
           id="cookie-settings-btn"
-          class="font-sans text-grey text-sm hover:text-sand transition-colors mt-2.5 text-left"
-          aria-label="Schimbă preferințele cookie"
+          class="font-sans text-grey text-sm hover:text-sand transition-colors mt-1 py-2 text-left"
         >
           Preferințe cookies ↗
         </button>

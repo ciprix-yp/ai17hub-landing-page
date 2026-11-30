@@ -29,7 +29,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
       >
         Aplicațiile pentru prima serie<br />sunt deschise.
       </h2>
-      <p class="font-sans text-grey" style="font-size: 1rem; line-height: 1.7;">
+      <p class="font-sans text-grey-light" style="font-size: 1rem; line-height: 1.7;">
         {hasTurnstileKey
           ? 'Lasă-ne datele tale și te contactăm cu detalii despre pachetele disponibile, calendarul de selecție și vizita ghidată la HUB.'
           : 'Scrie-ne sau sună-ne și îți dăm detalii despre pachetele disponibile, calendarul de selecție și vizita ghidată la HUB.'}
@@ -107,7 +107,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         <!-- Interes -->
         <fieldset class="mb-6">
           <legend class="form-label mb-3">Mă interesează</legend>
-          <div class="space-y-3" role="group">
+          <div class="space-y-1" role="group">
             {[
               { value: 'incubare', label: 'Incubare — vreau spațiu de lucru' },
               { value: 'partener', label: 'Parteneriat B2B — reprezentăm o firmă' },
@@ -115,7 +115,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
               { value: 'lab', label: 'Digital Lab — am nevoie de servicii tehnice' },
               { value: 'curios', label: 'Sunt curios — vreau să știu mai mult' },
             ].map((opt) => (
-              <label class="flex items-center gap-3 cursor-pointer group/radio">
+              <label class="flex items-center gap-3 cursor-pointer group/radio min-h-[44px]">
                 <input
                   type="radio"
                   name="interest"
@@ -151,7 +151,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
         <!-- GDPR -->
         <div class="mb-8">
-          <label class="flex items-start gap-3 cursor-pointer">
+          <label class="flex items-start gap-3 cursor-pointer min-h-[44px]">
             <input
               type="checkbox"
               id="field-gdpr"
@@ -163,7 +163,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
             <span class="gdpr-box flex-shrink-0 mt-0.5" aria-hidden="true"></span>
             <span class="font-sans text-grey" style="font-size: 0.875rem; line-height: 1.6;">
               Am citit și înțeles
-              <a href="/legal/confidentialitate" class="text-accent hover:underline" target="_blank" rel="noopener">
+              <a href="/legal/confidentialitate" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener">
                 Politica de confidențialitate
               </a>
               și sunt de acord cu prelucrarea datelor mele în scopul contactării.
@@ -204,8 +204,8 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         </p>
         <p class="font-sans text-grey" style="font-size: 0.875rem;">
           Între timp, urmărește-ne pe
-          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">LinkedIn</a> și
-          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">Instagram</a>
+          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-2 hover:no-underline">LinkedIn</a> și
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-2 hover:no-underline">Instagram</a>
           pentru primele imagini din hub.
         </p>
       </div>
@@ -242,7 +242,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
   }
 
   .form-input::placeholder {
-    color: rgba(136, 136, 136, 0.5);
+    color: #707070;
   }
 
   .form-input:focus {
