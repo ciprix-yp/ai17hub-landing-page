@@ -1,4 +1,16 @@
 ---
+// Fără cheie Turnstile la build, formularul ar eșua mereu: în loc de el afișăm contactul direct.
+const hasTurnstileKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim() !== '';
+const EMAIL = 'office@ai17hub.ro';
+const PHONE_TEL = '+40746123553';
+const PHONE_LABEL = '+40 746 123 553';
+const WA_MESSAGE = encodeURIComponent(
+  'Bună! Sunt interesat/ă de AI17 HUB Constanța și aș vrea să aflu mai multe detalii despre proiect și posibilitățile de colaborare.'
+);
+const WA_URL = `https://wa.me/${PHONE_TEL.slice(1)}?text=${WA_MESSAGE}`;
+const contactLinkClass =
+  'flex items-center justify-center min-h-[44px] px-4 py-2 font-sans text-sand hover:text-accent transition-colors';
+const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 ---
 
 <section id="aplica" class="bg-charcoal py-20 md:py-28" aria-labelledby="form-title">
@@ -16,8 +28,9 @@
         Aplicațiile pentru prima serie<br />sunt deschise.
       </h2>
       <p class="font-sans text-grey" style="font-size: 1rem; line-height: 1.7;">
-        Lasă-ne datele tale și te contactăm cu detalii despre pachetele disponibile,
-        calendarul de selecție și vizita ghidată la HUB.
+        {hasTurnstileKey
+          ? 'Lasă-ne datele tale și te contactăm cu detalii despre pachetele disponibile, calendarul de selecție și vizita ghidată la HUB.'
+          : 'Scrie-ne sau sună-ne și îți dăm detalii despre pachetele disponibile, calendarul de selecție și vizita ghidată la HUB.'}
       </p>
     </div>
 
@@ -27,6 +40,33 @@
       style="border: 1px solid rgba(255,255,255,0.08);"
     >
 
+      {!hasTurnstileKey && (
+        <div id="direct-contact">
+          <h3 class="font-editorial text-sand mb-6 text-center" style="font-size: 1.5rem;">Scrie-ne direct</h3>
+          <ul class="space-y-3">
+            <li>
+              <a href={`mailto:${EMAIL}`} class={contactLinkClass} style={contactLinkStyle}>{EMAIL}</a>
+            </li>
+            <li>
+              <a href={`tel:${PHONE_TEL}`} class={contactLinkClass} style={contactLinkStyle}>{PHONE_LABEL}</a>
+            </li>
+            <li>
+              <a
+                href={WA_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={contactLinkClass}
+                style={contactLinkStyle}
+              >
+                WhatsApp
+              </a>
+            </li>
+          </ul>
+        </div>
+      )}
+
+      {hasTurnstileKey && (
+      <Fragment>
       <!-- Stare formular -->
       <form id="capture-form" novalidate aria-label="Formular de contact pre-lansare AI17 HUB">
 
@@ -146,7 +186,6 @@
           id="submit-btn"
           class="w-full btn-primary justify-center"
           style="height: 52px; font-size: 1rem;"
-          aria-label="Trimite datele de contact — vei fi contactat în 48 de ore"
         >
           Trimite — te contactăm în 48h
         </button>
@@ -168,6 +207,8 @@
           pentru primele imagini din hub.
         </p>
       </div>
+      </Fragment>
+      )}
 
     </div>
   </div>
@@ -295,7 +336,17 @@
   });
 
   const SUBMIT_LABEL = 'Trimite — te contactăm în 48h';
-  const TECHNICAL_ERROR = 'A apărut o eroare tehnică. Te rugăm să ne scrii direct la office@ai17hub.ro';
+  const SUBMITTING_LABEL = 'Trimitere…';
+  const MAIL = 'office@ai17hub.ro';
+  // Mesaj = text simplu sau părți; { mail } devine link mailto (DOM construit cu createElement, fără innerHTML).
+  type MessagePart = string | { mail: string };
+  type Message = string | MessagePart[];
+  const TECHNICAL_ERROR: Message = ['A apărut o eroare tehnică. Te rugăm să ne scrii direct la ', { mail: MAIL }];
+  const RATE_ERROR: Message = [
+    'Am primit deja mai multe cereri de pe această rețea. Te rugăm să încerci din nou peste puțin timp sau să ne scrii la ',
+    { mail: MAIL },
+    '.',
+  ];
   // Codurile de câmp ale serverului, traduse în mesajele existente; orice alt cod => mesajul tehnic.
   const FIELD_MESSAGES: Record<string, string> = {
     name: 'Te rugăm să completezi numele.',
@@ -304,8 +355,18 @@
     gdpr: 'Este necesar acordul pentru prelucrarea datelor.',
   };
 
-  // Câmpul care primește focusul când serverul respinge o valoare (interest are radio-uri, fără focus unic).
+  // Câmpul care primește focusul când serverul respinge o valoare.
   const FIELD_IDS: Record<string, string> = { name: 'field-name', email: 'field-email', gdpr: 'field-gdpr' };
+
+  // interest are radio-uri: focus pe primul din grup.
+  function focusField(code: string) {
+    if (code === 'interest') {
+      document.querySelector<HTMLInputElement>('input[name="interest"]')?.focus();
+      return;
+    }
+    const fieldId = FIELD_IDS[code];
+    if (fieldId) document.getElementById(fieldId)?.focus();
+  }
 
   const honeypot = form?.querySelector<HTMLInputElement>('input[name="website"]');
 
@@ -398,15 +459,26 @@
 
   form?.addEventListener('focusin', () => void loadTurnstile().catch(() => {}), { once: true });
 
-  function showError(msg: string) {
-    errorDiv.textContent = msg;
+  function showError(msg: Message) {
+    const parts: MessagePart[] = typeof msg === 'string' ? [msg] : msg;
+    errorDiv.replaceChildren(
+      ...parts.map((part) => {
+        if (typeof part === 'string') return document.createTextNode(part);
+        const link = document.createElement('a');
+        link.href = `mailto:${part.mail}`;
+        link.textContent = part.mail;
+        link.className = 'underline';
+        link.style.color = 'inherit';
+        return link;
+      }),
+    );
     errorDiv.classList.remove('hidden');
     errorDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function hideError() {
     errorDiv.classList.add('hidden');
-    errorDiv.textContent = '';
+    errorDiv.replaceChildren();
   }
 
   form?.addEventListener('submit', async (e) => {
@@ -433,6 +505,7 @@
     }
     if (!interest) {
       showError('Te rugăm să selectezi un domeniu de interes.');
+      focusField('interest');
       return;
     }
     if (!gdpr) {
@@ -443,7 +516,7 @@
 
     // UI: loading
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Trimitere...';
+    submitBtn.textContent = SUBMITTING_LABEL;
 
     const params = new URLSearchParams(window.location.search);
 
@@ -476,10 +549,11 @@
         }
         const message = Object.hasOwn(FIELD_MESSAGES, code) ? FIELD_MESSAGES[code] : undefined;
         resetTurnstile();
-        if (message) {
+        if (res.status === 429 && code === 'rate') {
+          showError(RATE_ERROR);
+        } else if (message) {
           showError(message);
-          const fieldId = FIELD_IDS[code];
-          if (fieldId) document.getElementById(fieldId)?.focus();
+          focusField(code);
         } else {
           throw new Error(`Eroare server: ${res.status} ${code}`);
         }
