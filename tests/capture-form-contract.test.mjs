@@ -73,3 +73,44 @@ test('429 „rate” are ramura proprie, cu mailto; alt 429 (fara JSON) cade pe 
   // Codul necunoscut nu poate fi mapat prin prototip (Object.hasOwn, nu `in` / acces direct).
   assert.match(SOURCE, /Object\.hasOwn\(FIELD_MESSAGES, code\)/);
 });
+
+test('succes doar cu 2xx si corp JSON cu ok === true; un 200 fara ok:true duce la mesajul tehnic', () => {
+  const code = SOURCE.replace(/\/\/.*$/gm, '');
+  // Corpul se citeste o data, tolerant (fara JSON => null), iar succesul cere ok === true.
+  assert.match(code, /res\.json\(\)\.catch\(\(\) => null\)/);
+  assert.match(code, /if \(body\?\.ok !== true\) throw new Error/);
+  // Ordinea: verificarea ok:true vine inaintea starii de succes (ascunderea formularului).
+  const check = code.indexOf('body?.ok !== true');
+  const success = code.indexOf("form.style.display = 'none'");
+  assert.ok(check > 0 && success > check, 'ok:true trebuie verificat inainte sa se afiseze succesul');
+  // Nu exista nicio alta cale spre succes.
+  assert.equal(code.split("form.style.display = 'none'").length - 1, 1);
+  assert.equal(code.split("successDiv.classList.remove('hidden')").length - 1, 1);
+  // throw-ul e in try/catch-ul care afiseaza TECHNICAL_ERROR.
+  assert.match(code, /catch \(err\) \{[\s\S]{0,200}showError\(TECHNICAL_ERROR\)/);
+});
+
+test('fetch spre /api/lead are redirect: "error" (un 301/302 pe POST nu devine succes)', () => {
+  const call = SOURCE.match(/fetch\('\/api\/lead',\s*\{[\s\S]*?body: JSON\.stringify/);
+  assert.ok(call, 'apelul fetch lipseste');
+  assert.match(call[0], /redirect: 'error'/);
+});
+
+test('starea de succes nu promite un email de confirmare catre vizitator', () => {
+  const block = SOURCE.match(/<div id="form-success"[\s\S]*?<\/div>\s*<\/Fragment>/);
+  assert.ok(block, 'starea de succes lipseste');
+  const text = block[0].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+  assert.match(text, /Am primit datele tale\. Te contactăm în maxim 48 de ore, de la office@ai17hub\.ro\./);
+  assert.ok(!/(ți-am trimis|am trimis|vei primi|primești) (un )?(email|mesaj|confirmare)/i.test(text), text);
+});
+
+test('eroarea tehnica are mailto, tel: si WhatsApp (valorile vin din frontmatter, prin data-*)', () => {
+  const tech = SOURCE.match(/const TECHNICAL_ERROR: Message = \[([\s\S]*?)\];/);
+  assert.ok(tech, 'TECHNICAL_ERROR lipseste');
+  assert.match(tech[1], /\{ mail: MAIL \}/);
+  assert.match(tech[1], /href: `tel:\$\{PHONE_TEL\}`/);
+  assert.match(tech[1], /href: WA_URL/);
+  assert.match(SOURCE, /data-phone-tel=\{PHONE_TEL\}/);
+  assert.match(SOURCE, /data-wa-url=\{WA_URL\}/);
+  assert.match(SOURCE, /const PHONE_TEL = '\+40746123553'/);
+});

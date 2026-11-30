@@ -180,7 +180,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         <div id="turnstile-box"></div>
 
         <!-- Error message -->
-        <div id="form-error" class="hidden mb-4 p-3 font-sans text-sm" style="background: rgba(255,80,80,0.1); border-left: 3px solid #ff5050; color: #ff8080;" role="alert" aria-live="assertive"></div>
+        <div id="form-error" class="hidden mb-4 p-3 font-sans text-sm" style="background: rgba(255,80,80,0.1); border-left: 3px solid #ff5050; color: #ff8080;" role="alert" aria-live="assertive" data-phone-tel={PHONE_TEL} data-phone-label={PHONE_LABEL} data-wa-url={WA_URL}></div>
 
         <!-- Submit -->
         <button
@@ -199,8 +199,8 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         <div class="text-accent font-editorial font-bold mb-4" style="font-size: 3rem;">✓</div>
         <h3 class="font-editorial text-sand mb-4" style="font-size: 1.5rem;">Mulțumim!</h3>
         <p class="font-sans text-grey mb-6" style="font-size: 0.9375rem; line-height: 1.7;">
-          Am primit datele tale. Te contactăm în maxim 48 de ore
-          de la <strong class="text-sand">office@ai17hub.ro</strong> — verifică și folderul Spam.
+          Am primit datele tale. Te contactăm în maxim 48 de ore, de la
+          <strong class="text-sand">office@ai17hub.ro</strong>. Dacă nu găsești mesajul, verifică și folderul Spam.
         </p>
         <p class="font-sans text-grey" style="font-size: 0.875rem;">
           Între timp, urmărește-ne pe
@@ -340,10 +340,23 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
   const SUBMIT_LABEL = 'Trimite — te contactăm în 48h';
   const SUBMITTING_LABEL = 'Trimitere…';
   const MAIL = 'office@ai17hub.ro';
-  // Mesaj = text simplu sau părți; { mail } devine link mailto (DOM construit cu createElement, fără innerHTML).
-  type MessagePart = string | { mail: string };
+  // Telefonul și linkul WhatsApp vin din frontmatter (data-*), ca să existe o singură sursă pentru ele.
+  const PHONE_TEL = errorDiv.dataset.phoneTel ?? '';
+  const PHONE_LABEL = errorDiv.dataset.phoneLabel ?? '';
+  const WA_URL = errorDiv.dataset.waUrl ?? '';
+  // Mesaj = text simplu sau părți; { mail } devine link mailto, { href, label } alt link (DOM construit cu
+  // createElement, fără innerHTML). Linkurile de contact alternative: dacă emailul e ocolit, lead-ul nu se pierde.
+  type MessagePart = string | { mail: string } | { href: string; label: string };
   type Message = string | MessagePart[];
-  const TECHNICAL_ERROR: Message = ['A apărut o eroare tehnică. Te rugăm să ne scrii direct la ', { mail: MAIL }];
+  const TECHNICAL_ERROR: Message = [
+    'A apărut o eroare tehnică. Te rugăm să ne scrii la ',
+    { mail: MAIL },
+    ', să ne suni la ',
+    { href: `tel:${PHONE_TEL}`, label: PHONE_LABEL },
+    ' sau să ne scrii pe ',
+    { href: WA_URL, label: 'WhatsApp' },
+    '.',
+  ];
   const RATE_ERROR: Message = [
     'Am primit deja mai multe cereri de pe această rețea. Te rugăm să încerci din nou peste puțin timp sau să ne scrii la ',
     { mail: MAIL },
@@ -467,8 +480,17 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
       ...parts.map((part) => {
         if (typeof part === 'string') return document.createTextNode(part);
         const link = document.createElement('a');
-        link.href = `mailto:${part.mail}`;
-        link.textContent = part.mail;
+        if ('mail' in part) {
+          link.href = `mailto:${part.mail}`;
+          link.textContent = part.mail;
+        } else {
+          link.href = part.href;
+          link.textContent = part.label;
+          if (part.href.startsWith('https://')) {
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+          }
+        }
         link.className = 'underline';
         link.style.color = 'inherit';
         return link;
@@ -526,6 +548,8 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
       const turnstileToken = await getTurnstileToken();
       const res = await fetch('/api/lead', {
         method: 'POST',
+        // Un 301/302 pe POST nu trebuie să devină „succes”: redirectul aruncă și se afișează eroarea tehnică.
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
@@ -541,14 +565,11 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         }),
       });
 
+      // Corpul JSON (dacă există): fără el, mesajul tehnic de mai jos.
+      const body = (await res.json().catch(() => null)) as { ok?: unknown; error?: unknown } | null;
+
       if (!res.ok) {
-        let code = '';
-        try {
-          const body = (await res.json()) as { error?: unknown };
-          if (typeof body.error === 'string') code = body.error;
-        } catch {
-          // răspuns fără JSON: mesajul tehnic de mai jos
-        }
+        const code = typeof body?.error === 'string' ? body.error : '';
         const message = Object.hasOwn(FIELD_MESSAGES, code) ? FIELD_MESSAGES[code] : undefined;
         resetTurnstile();
         if (res.status === 429 && code === 'rate') {
@@ -564,7 +585,9 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         return;
       }
 
-      // Succes
+      // Succes doar cu 2xx ȘI { ok: true }; un 200 cu alt corp (pagină proxy, redirect urmat, JSON fără ok) nu e succes.
+      if (body?.ok !== true) throw new Error(`Răspuns fără ok:true (${res.status})`);
+
       form.style.display = 'none';
       successDiv.classList.remove('hidden');
 
