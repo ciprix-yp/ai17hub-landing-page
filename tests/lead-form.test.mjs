@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { submitLead, withTimeout, FIELD_CODES } from '../src/lib/lead-form.js';
+
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Timere false: nimic nu porneste singur; testul declanseaza explicit timerul dorit. */
+function fakeTimers() {
+  const list = [];
+  return {
+    list,
+    setTimeoutFn: (fn, ms) => {
+      list.push({ fn, ms, cleared: false });
+      return list.length - 1;
+    },
+    clearTimeoutFn: (id) => {
+      if (list[id]) list[id].cleared = true;
+    },
+  };
+}
+
+function run(overrides = {}) {
+  const calls = { reenable: 0, reset: 0, fetch: [] };
+  const timers = fakeTimers();
+  const options = {
+    payload: { name: 'Ion', email: 'ion@firma.ro' },
+    getToken: async () => 'tok',
+    fetchFn: async (url, init) => {
+      calls.fetch.push({ url, init });
+      return json(200, { ok: true });
+    },
+    reenable: () => {
+      calls.reenable += 1;
+    },
+    resetWidget: () => {
+      calls.reset += 1;
+    },
+    timers,
+    ...overrides,
+  };
+  return { calls, timers, promise: submitLead(options) };
+}
+
+test('200 cu { ok: true } => succes; butonul NU se reactiveaza, widgetul se reseteaza', async () => {
+  const { calls, promise } = run();
+  assert.deepEqual(await promise, { kind: 'success' });
+  assert.equal(calls.reenable, 0);
+  assert.equal(calls.reset, 1);
+  const { url, init } = calls.fetch[0];
+  assert.equal(url, '/api/lead');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.method, 'POST');
+  assert.deepEqual(JSON.parse(init.body), { name: 'Ion', email: 'ion@firma.ro', turnstileToken: 'tok' });
+});
+
+test('200 fara ok:true (JSON gol, ok:false, ok:"true", HTML) => esec tehnic, buton reactivat', async () => {
+  for (const make of [() => json(200, {}), () => json(200, { ok: false }), () => json(200, { ok: 'true' }), () => new Response('<html>', { status: 200 })]) {
+    const { calls, promise } = run({ fetchFn: async () => make() });
+    const result = await promise;
+    assert.equal(result.kind, 'technical');
+    assert.equal(calls.reenable, 1);
+  }
+});
+
+test('429 { error: "rate" } => rate; 429 fara JSON => tehnic', async () => {
+  assert.deepEqual(await run({ fetchFn: async () => json(429, { ok: false, error: 'rate' }) }).promise, { kind: 'rate' });
+  assert.equal((await run({ fetchFn: async () => new Response('Too many', { status: 429 }) }).promise).kind, 'technical');
+});
+
+test('coduri de camp => field; cod necunoscut sau din prototip => tehnic', async () => {
+  for (const code of FIELD_CODES) {
+    const { calls, promise } = run({ fetchFn: async () => json(400, { ok: false, error: code }) });
+    assert.deepEqual(await promise, { kind: 'field', code });
+    assert.equal(calls.reenable, 1);
+  }
+  for (const code of ['server', 'captcha', 'invalid', 'origin', 'constructor', '__proto__', 'toString']) {
+    const result = await run({ fetchFn: async () => json(code === 'server' ? 500 : 400, { ok: false, error: code }) }).promise;
+    assert.equal(result.kind, 'technical', code);
+  }
+});
+
+test('redirect (fetch cu redirect:"error" arunca) => esec tehnic', async () => {
+  const fetchFn = async (_url, init) => {
+    assert.equal(init.redirect, 'error');
+    throw new TypeError('Failed to fetch');
+  };
+  const { calls, promise } = run({ fetchFn });
+  assert.equal((await promise).kind, 'technical');
+  assert.equal(calls.reenable, 1);
+});
+
+test('timeout pe fetch: abort la 30 s => esec tehnic, buton reactivat, timerul curatat', async () => {
+  let signal;
+  const fetchFn = (_url, init) => {
+    signal = init.signal;
+    return new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+  };
+  const { calls, timers, promise } = run({ fetchFn });
+  await new Promise((r) => setImmediate(r)); // getToken rezolvat, fetch pornit
+  const fetchTimer = timers.list.find((t) => t.ms === 30_000);
+  assert.ok(fetchTimer, 'exista timer de 30 s pe fetch');
+  fetchTimer.fn();
+  assert.equal(signal.aborted, true);
+  assert.equal((await promise).kind, 'technical');
+  assert.equal(calls.reenable, 1);
+  assert.ok(fetchTimer.cleared);
+});
+
+test('token indisponibil (getToken respinge) => esec tehnic, fara fetch, buton reactivat', async () => {
+  const { calls, promise } = run({ getToken: async () => Promise.reject(new Error('Turnstile indisponibil')) });
+  assert.equal((await promise).kind, 'technical');
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.reenable, 1);
+});
+
+test('token care nu vine in 60 s (timerul porneste inainte de load) => esec tehnic, fara fetch', async () => {
+  const { calls, timers, promise } = run({ getToken: () => new Promise(() => {}) });
+  const tokenTimer = timers.list[0];
+  assert.equal(tokenTimer.ms, 60_000, 'primul timer e cel al tokenului, pornit inainte de orice asteptare');
+  tokenTimer.fn();
+  assert.equal((await promise).kind, 'technical');
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.reenable, 1);
+});
+
+test('resetWidget care arunca => butonul tot reactivat, rezultatul pastrat', async () => {
+  const quietError = console.error;
+  console.error = () => {};
+  try {
+    const { calls, promise } = run({
+      fetchFn: async () => json(500, { ok: false, error: 'server' }),
+      resetWidget: () => {
+        throw new Error('reset a aruncat');
+      },
+    });
+    assert.equal((await promise).kind, 'technical');
+    assert.equal(calls.reenable, 1);
+    // si la succes, un reset care arunca nu transforma succesul in eroare
+    const ok = await run({
+      resetWidget: () => {
+        throw new Error('reset a aruncat');
+      },
+    }).promise;
+    assert.deepEqual(ok, { kind: 'success' });
+  } finally {
+    console.error = quietError;
+  }
+});
+
+test('withTimeout: rezolva cu valoarea, respinge la timeout, curata timerul', async () => {
+  const t1 = fakeTimers();
+  assert.equal(await withTimeout(Promise.resolve(7), 1000, 'x', t1), 7);
+  assert.ok(t1.list[0].cleared);
+  const t2 = fakeTimers();
+  const p = withTimeout(new Promise(() => {}), 12_000, 'Turnstile: incarcare depasita', t2);
+  t2.list[0].fn();
+  await assert.rejects(p, /incarcare depasita/);
+});

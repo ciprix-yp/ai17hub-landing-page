@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseLead } from '../server/lead.js';
+import { FIELD_CODES } from '../src/lib/lead-form.js';
 
 // Contractul dintre server/lead.js si scriptul din CaptureForm.astro, plus cazurile limita ale variantei fara
 // cheie Turnstile. Fara browser: sursa componentei se citeste ca text. Testele care ruleaza build-ul real sunt in
 // capture-form.test.mjs: doua build-uri paralele (fisiere de test diferite) se calca pe cache-ul Astro.
-const SOURCE = readFileSync(new URL('../src/components/CaptureForm.astro', import.meta.url), 'utf8');
+const MARKUP = readFileSync(new URL('../src/components/CaptureForm.astro', import.meta.url), 'utf8');
+const SCRIPT = readFileSync(new URL('../src/components/CaptureFormScript.astro', import.meta.url), 'utf8');
+const LIB = readFileSync(new URL('../src/lib/lead-form.js', import.meta.url), 'utf8');
+// Markup + script impreuna, pentru verificarile care nu depind de fisier.
+const SOURCE = `${MARKUP}\n${SCRIPT}`;
 
 /** Cheile obiectului `const <name>: Record<string, string> = { ... }` din scriptul componentei. */
 function recordKeys(name) {
@@ -60,44 +65,41 @@ test('butonul de trimitere: fara aria-label, etichetele de stare cu caracterul �
   assert.ok(SOURCE.includes(`>\n          ${label}\n        </button>`), 'textul din buton difera de SUBMIT_LABEL');
 });
 
-test('mesajele de eroare se construiesc fara innerHTML; mailto doar spre adresa oficiala', () => {
+test('mesajele de eroare se construiesc fara innerHTML; emailul vine dintr-o singura sursa (frontmatter)', () => {
   const code = SOURCE.replace(/\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(code), 'DOM construit prin createElement/textContent');
   const mails = [...SOURCE.matchAll(/const (?:EMAIL|MAIL) = '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(mails, ['office@ai17hub.ro', 'office@ai17hub.ro']);
+  assert.deepEqual(mails, ['office@ai17hub.ro'], 'adresa oficiala e definita o singura data');
+  assert.match(SCRIPT, /const MAIL = errorDiv\.dataset\.mail/);
 });
 
-test('429 „rate” are ramura proprie, cu mailto; alt 429 (fara JSON) cade pe mesajul tehnic', () => {
-  assert.match(SOURCE, /res\.status === 429 && code === 'rate'/);
-  assert.match(SOURCE, /RATE_ERROR[^]*?\{ mail: MAIL \}/);
-  // Codul necunoscut nu poate fi mapat prin prototip (Object.hasOwn, nu `in` / acces direct).
-  assert.match(SOURCE, /Object\.hasOwn\(FIELD_MESSAGES, code\)/);
+test('codurile de camp din modul coincid cu mesajele din componenta; 429 „rate” are mesaj propriu cu mailto', () => {
+  assert.deepEqual([...FIELD_CODES].sort(), recordKeys('FIELD_MESSAGES').sort());
+  assert.match(SCRIPT, /case 'rate':\s*showError\(RATE_ERROR\)/);
+  assert.match(SCRIPT, /RATE_ERROR[^]*?\{ mail: MAIL \}/);
 });
 
-test('succes doar cu 2xx si corp JSON cu ok === true; un 200 fara ok:true duce la mesajul tehnic', () => {
-  const code = SOURCE.replace(/\/\/.*$/gm, '');
-  // Corpul se citeste o data, tolerant (fara JSON => null), iar succesul cere ok === true.
-  assert.match(code, /res\.json\(\)\.catch\(\(\) => null\)/);
-  assert.match(code, /if \(body\?\.ok !== true\) throw new Error/);
-  // Ordinea: verificarea ok:true vine inaintea starii de succes (ascunderea formularului).
-  const check = code.indexOf('body?.ok !== true');
-  const success = code.indexOf("form.style.display = 'none'");
-  assert.ok(check > 0 && success > check, 'ok:true trebuie verificat inainte sa se afiseze succesul');
-  // Nu exista nicio alta cale spre succes.
+test('succesul vine doar din rezultatul „success” al modulului (2xx + ok:true); nu exista alta cale', () => {
+  const code = SCRIPT.replace(/\/\/.*$/gm, '');
+  assert.match(LIB.replace(/\/\/.*$/gm, ''), /body\?\.ok !== true\) return \{ kind: 'technical'/);
   assert.equal(code.split("form.style.display = 'none'").length - 1, 1);
   assert.equal(code.split("successDiv.classList.remove('hidden')").length - 1, 1);
-  // throw-ul e in try/catch-ul care afiseaza TECHNICAL_ERROR.
-  assert.match(code, /catch \(err\) \{[\s\S]{0,200}showError\(TECHNICAL_ERROR\)/);
+  assert.match(code, /case 'success':[\s\S]{0,120}form\.style\.display = 'none'/);
+  assert.match(code, /default:[\s\S]{0,120}showError\(TECHNICAL_ERROR\)/);
+  // La succes focusul trece pe mesaj (formularul e ascuns), care ramane role="status".
+  assert.match(code, /successDiv\.focus\(\)/);
+  assert.match(MARKUP, /id="form-success"[^>]*role="status"[^>]*tabindex="-1"/);
 });
 
-test('fetch spre /api/lead are redirect: "error" (un 301/302 pe POST nu devine succes)', () => {
-  const call = SOURCE.match(/fetch\('\/api\/lead',\s*\{[\s\S]*?body: JSON\.stringify/);
+test('fetch spre /api/lead are redirect: "error" si semnal de timeout (un 301/302 pe POST nu devine succes)', () => {
+  const call = LIB.match(/fetchFn\('\/api\/lead',\s*\{[\s\S]*?body: JSON\.stringify/);
   assert.ok(call, 'apelul fetch lipseste');
   assert.match(call[0], /redirect: 'error'/);
+  assert.match(call[0], /signal: controller\.signal/);
 });
 
 test('starea de succes nu promite un email de confirmare catre vizitator', () => {
-  const block = SOURCE.match(/<div id="form-success"[\s\S]*?<\/div>\s*<\/Fragment>/);
+  const block = SOURCE.match(/<div id="form-success"[\s\S]*?<\/div>\s*<CaptureFormScript \/>/);
   assert.ok(block, 'starea de succes lipseste');
   const text = block[0].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
   assert.match(text, /Am primit datele tale\. Te contactăm în maxim 48 de ore, de la office@ai17hub\.ro\./);

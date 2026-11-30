@@ -38,12 +38,15 @@ test('fara cheie Turnstile: bloc de contact direct, fara formular', { timeout: 3
   assert.ok(html.includes('mailto:office@ai17hub.ro'));
   assert.ok(html.includes('href="tel:+40746123553"'));
   assert.ok(html.includes('https://wa.me/40746123553'));
+  // Scriptul formularului nu se livreaza deloc fara cheie (altfel ar rula pe un DOM fara #form-error).
+  assert.ok(!html.includes('CaptureFormScript'), 'scriptul formularului nu trebuie referit in HTML fara cheie');
 });
 
 test('cu cheie Turnstile: formular, fara bloc de contact direct', { timeout: 300_000 }, () => {
   const html = buildHome(TEST_KEY);
   assert.ok(html.includes('id="capture-form"'));
   assert.ok(!html.includes('id="direct-contact"'));
+  assert.ok(html.includes('CaptureFormScript'), 'cu cheie, scriptul formularului este referit in HTML');
 });
 
 test('cheie doar din spatii: tratata ca lipsa (fara formular, cu bloc de contact), la fel ca in garda', { timeout: 300_000 }, () => {
