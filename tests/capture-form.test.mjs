@@ -49,6 +49,20 @@ test('cu cheie Turnstile: formular, fara bloc de contact direct', { timeout: 300
   assert.ok(html.includes('CaptureFormScript'), 'cu cheie, scriptul formularului este referit in HTML');
 });
 
+test('Turnstile nu e in HTML (nici script src, nici preload/preconnect): se incarca doar la trimitere', { timeout: 300_000 }, () => {
+  const html = buildHome(TEST_KEY);
+  assert.ok(!html.includes('challenges.cloudflare.com'), 'nicio referinta challenges.cloudflare.com in HTML');
+});
+
+test('fara banner de cookies in build (cu si fara cheie)', { timeout: 300_000 }, () => {
+  for (const key of [TEST_KEY, '']) {
+    const html = buildHome(key);
+    for (const needle of ['cookie-banner', 'Preferințe cookies', 'cookie-settings-btn']) {
+      assert.ok(!html.includes(needle), `dist/index.html nu trebuie sa contina „${needle}”`);
+    }
+  }
+});
+
 test('cheie doar din spatii: tratata ca lipsa (fara formular, cu bloc de contact), la fel ca in garda', { timeout: 300_000 }, () => {
   const html = buildHome('   ');
   assert.ok(!html.includes('id="capture-form"'));

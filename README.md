@@ -103,7 +103,6 @@ src/
 │   ├── MassStudio.astro       # Social proof + galerie proiecte
 │   ├── Footer.astro           # 4 coloane + bara finală
 │   ├── WhatsAppButton.astro   # Floating button → Anca Stebingăr
-│   ├── CookieBanner.astro     # GDPR consent banner
 │   └── InfiniteLine.astro     # SVG linia verde animată
 └── pages/
     ├── index.astro            # Pagina principală
