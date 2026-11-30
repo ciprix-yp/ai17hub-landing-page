@@ -222,7 +222,10 @@ test('Turnstile: fara secret configurat => 500 server', async () => {
   assert.deepEqual(json, { ok: false, error: 'server' });
 });
 
-test('rate limit: a 6-a cerere de la acelasi IP => 429', async () => {
+test('plafonul per IP e sub plafonul global de confirmari', () => {
+  assert.ok(MAX_LEADS_PER_IP_PER_HOUR < MAX_CONFIRMATIONS_PER_HOUR);
+});
+test('rate limit: cererea de peste plafon de la acelasi IP => 429', async () => {
   const { db, run } = setup();
   for (let i = 1; i <= MAX_LEADS_PER_IP_PER_HOUR; i += 1) {
     const { res } = await run(makeRequest(validBody()));
@@ -714,14 +717,14 @@ function concurrentSetup() {
   return { db, fetchFn, pending, send };
 }
 
-test('concurenta: maxim 5 randuri per IP chiar cu cereri intercalate', async () => {
+test('concurenta: nu depaseste plafonul de randuri per IP chiar cu cereri intercalate', async () => {
   const s = concurrentSetup();
   const statuses = await Promise.all(
-    Array.from({ length: 14 }, (_, i) => s.send(makeRequest({ ...validBody(), email: `u${i}@firma.ro` }))),
+    Array.from({ length: MAX_LEADS_PER_IP_PER_HOUR + 9 }, (_, i) => s.send(makeRequest({ ...validBody(), email: `u${i}@firma.ro` }))),
   );
   await Promise.all(s.pending);
   assert.equal(statuses.filter((c) => c === 200).length, MAX_LEADS_PER_IP_PER_HOUR);
-  assert.equal(statuses.filter((c) => c === 429).length, 14 - MAX_LEADS_PER_IP_PER_HOUR);
+  assert.equal(statuses.filter((c) => c === 429).length, 9);
   assert.equal(s.db.rows.length, MAX_LEADS_PER_IP_PER_HOUR);
 });
 

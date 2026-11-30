@@ -3,7 +3,7 @@
 // Tot ce tine de runtime (fetch, D1, ceas, waitUntil) intra prin parametri, ca sa poata fi inlocuit in teste.
 
 export const MAX_BODY_BYTES = 8 * 1024;
-export const MAX_LEADS_PER_IP_PER_HOUR = 5;
+export const MAX_LEADS_PER_IP_PER_HOUR = 20;
 export const IP_RETENTION_MS = 24 * 3_600_000;
 export const EMAIL_CONFIRM_WINDOW_MS = 24 * 3_600_000;
 /** Plafon global: peste atatea confirmari trimise in ultima ora, restul se omit (notificarea interna merge mereu). */
