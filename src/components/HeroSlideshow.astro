@@ -152,6 +152,7 @@ const renders = [
 
 <script>
   import gsap from 'gsap';
+  import { isPaused, onMotionPause } from '../lib/motion-pause.js';
 
   const prefersReducedMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
@@ -221,41 +222,33 @@ const renders = [
     const slides = Array.from(
       document.querySelectorAll<HTMLImageElement>('.hero-slide')
     );
-    let current = 0;
 
-    function showSlide(index: number) {
-      const prev = slides[index];
-      const next = slides[(index + 1) % slides.length];
-
+    // Timeline separat de cel de intrare a textului: pauza îl oprește doar pe el.
+    // Un ciclu = 4.9s per slide (Ken Burns + crossfade la 3.5s); repeat -1 reia de la primul slide.
+    const STEP = 4.9;
+    const slideshow = gsap.timeline({ repeat: -1, paused: true });
+    slides.forEach((prev, i) => {
+      const next = slides[(i + 1) % slides.length];
+      const t0 = i * STEP;
       // Ken Burns pe imaginea curentă
-      gsap.to(prev, {
-        scale: 1.08,
-        duration: 5.5,
-        ease: 'none',
-      });
-
+      slideshow.to(prev, { scale: 1.08, duration: 5.5, ease: 'none' }, t0);
       // Crossfade după 3.5s
-      gsap.to(next, {
-        opacity: 1,
-        duration: 1.4,
-        ease: 'power2.inOut',
-        delay: 3.5,
-      });
-      gsap.to(prev, {
-        opacity: 0,
-        duration: 1.4,
-        ease: 'power2.inOut',
-        delay: 3.5,
-        onComplete: () => {
-          // Resetează scale-ul imaginii care tocmai a dispărut
-          gsap.set(prev, { scale: 1 });
-          current = (current + 1) % slides.length;
-          showSlide(current);
-        },
-      });
-    }
+      slideshow.to(next, { opacity: 1, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
+      slideshow.to(prev, { opacity: 0, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
+      // Resetează scale-ul imaginii care tocmai a dispărut
+      slideshow.set(prev, { scale: 1 }, t0 + STEP);
+    });
 
-    // Pornește slideshow-ul după ce textul apare
-    setTimeout(() => showSlide(0), 1000);
+    // Pornește slideshow-ul după ce textul apare, dacă nu e în pauză
+    let started = false;
+    window.setTimeout(() => {
+      started = true;
+      if (!isPaused()) slideshow.play();
+    }, 1000);
+
+    onMotionPause((paused) => {
+      if (paused) slideshow.pause();
+      else if (started) slideshow.play();
+    });
   }
 </script>

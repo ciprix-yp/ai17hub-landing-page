@@ -90,6 +90,13 @@
     outline-offset: 3px;
   }
 
+  /* Buton de pauză (MotionToggle): oprește animațiile CSS infinite */
+  html.motion-paused *,
+  html.motion-paused *::before,
+  html.motion-paused *::after {
+    animation-play-state: paused !important;
+  }
+
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
     *,

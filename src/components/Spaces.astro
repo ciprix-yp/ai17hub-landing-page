@@ -144,6 +144,7 @@ const floors = [
 
 <script>
   import { createFloorRotator } from '../lib/floor-rotator.js';
+  import { onMotionPause } from '../lib/motion-pause.js';
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -164,6 +165,8 @@ const floors = [
       slides[to].style.opacity = '1';
     },
   });
+
+  onMotionPause((paused) => (paused ? rotator.pause() : rotator.resume()));
 
   function startFloorRotator(floorId: string) {
     if (reducedMotion) return;

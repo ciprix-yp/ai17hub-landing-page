@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import MotionToggle from '../components/MotionToggle.astro';
 
 interface Props {
   title?: string;
@@ -79,6 +80,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
   <body>
     <a href="#main-content" class="skip-link">Sari la conținut</a>
     <slot />
+    <MotionToggle />
 
     <!-- Lenis smooth scroll — inițializat global -->
     <script>
@@ -110,6 +112,8 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
     <!-- ── Global dynamic image rotator ──────────────────────────────────── -->
     <script>
+      import { isPaused, onMotionPause } from '../lib/motion-pause.js';
+
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const ALL_RENDERS: string[] = Array.from({ length: 15 }, (_, i) =>
           `/renders/render-${String(i + 1).padStart(2, '0')}.jpg`
@@ -192,11 +196,32 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
             if (slot) await transitionSlot(slot);
 
             // Pauză între tranziții — NICIODATĂ 2 simultan
-            setTimeout(tick, 2800);
+            schedule(2800);
           }
 
+          // Pauza globală: nu programează tick-uri; la reluare repornește scurt
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          let waiting = false;
+          function schedule(ms: number) {
+            if (isPaused()) {
+              waiting = true;
+              return;
+            }
+            clearTimeout(timer); // un singur timer, chiar dacă pauza/reluarea cade în timpul unei tranziții
+            timer = setTimeout(tick, ms);
+          }
+          onMotionPause((paused) => {
+            if (paused) {
+              clearTimeout(timer);
+              waiting = true;
+            } else if (waiting) {
+              waiting = false;
+              schedule(800);
+            }
+          });
+
           // Pornește după 6s — lasă hero-ul să înceapă primul
-          setTimeout(tick, 6000);
+          schedule(6000);
         }
 
         if (document.readyState === 'loading') {
