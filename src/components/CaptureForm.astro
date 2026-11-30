@@ -1,4 +1,6 @@
 ---
+import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
+
 // Fără cheie Turnstile la build, formularul ar eșua mereu: în loc de el afișăm contactul direct.
 const hasTurnstileKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim() !== '';
 const EMAIL = 'office@ai17hub.ro';
@@ -140,7 +142,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
             type="text"
             id="field-company"
             name="company"
-            placeholder="MASSTUDIO SRL"
+            placeholder="Numele firmei"
             class="form-input"
             maxlength="200"
             autocomplete="organization"
@@ -202,8 +204,8 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         </p>
         <p class="font-sans text-grey" style="font-size: 0.875rem;">
           Între timp, urmărește-ne pe
-          <a href="#" class="text-accent hover:underline">LinkedIn</a> și
-          <a href="#" class="text-accent hover:underline">Instagram</a>
+          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">LinkedIn</a> și
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">Instagram</a>
           pentru primele imagini din hub.
         </p>
       </div>
