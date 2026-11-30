@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import gsap from 'gsap';
 
 const HERO = readFileSync(new URL('../src/components/HeroSlideshow.astro', import.meta.url), 'utf8');
-const LAYOUT = readFileSync(new URL('../src/layouts/BaseLayout.astro', import.meta.url), 'utf8');
+const GATE = readFileSync(new URL('../src/lib/hero-slideshow.js', import.meta.url), 'utf8');
+const LAYOUT =readFileSync(new URL('../src/layouts/BaseLayout.astro', import.meta.url), 'utf8');
 
 test('hero: Ken Burns dureaza exact un pas (STEP), cu resetul scale la sfarsitul pasului', () => {
   assert.match(HERO, /fromTo\(prev, \{ scale: 1 \}, \{ scale: 1\.08, duration: STEP, ease: 'none', immediateRender: false \}, t0\)/);
@@ -43,11 +44,21 @@ test('hero: aceeasi structura de timeline, cu GSAP real, nu face salt de scale l
   tl.kill();
 });
 
-test('hero: crossfade-ul asteapta imaginea urmatoare neincarcata; sizes tine cont de ecranele portret', () => {
+test('hero: crossfade-ul asteapta imaginea urmatoare neincarcata (prin modulul testat); sizes tine cont de ecranele portret', () => {
   assert.match(HERO, /const SIZES = 'max\(100vw, 140svh\)'/);
-  assert.match(HERO, /isReady\(next\)/);
-  assert.match(HERO, /waitingFor = next;\s*slideshow\.pause\(\)/);
-  assert.match(HERO, /img\.addEventListener\('error'/);
+  // Primul slide (patrat, LCP) are sizes separat, limitat pe mobil; ceilalti folosesc SIZES, transmis prin JSON.
+  assert.match(HERO, /const FIRST_SIZES = '\(max-width: 640px\) 100vw, max\(100vw, 100svh\)'/);
+  assert.match(HERO, /sizes=\{FIRST_SIZES\}/);
+  assert.match(HERO, /sizes: SIZES, width/);
+  assert.match(HERO, /img\.sizes = d\.sizes/);
+  // Asteptarea, eroarea si reluarea sunt in modul (testele de comportament: hero-slideshow.test.mjs).
+  assert.match(HERO, /createSlideGate\(\{ slides, timeline: slideshow, isPaused, load \}\)/);
+  assert.match(HERO, /slideshow\.call\(\(\) => gate\.checkpoint\(i\), \[\], t0 \+ 3\.4\)/);
+  assert.match(HERO, /gate\.start\(\)/);
+  assert.match(HERO, /gate\.setPaused\(paused\)/);
+  assert.match(GATE, /isReady\(next\)/);
+  assert.match(GATE, /timeline\.pause\(\)/);
+  assert.match(GATE, /img\.addEventListener\('error'/);
 });
 
 test('rotator global: flag busy la reluare si id-ul rezervat imediat', () => {
