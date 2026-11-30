@@ -1,23 +1,38 @@
 ---
+import { Image, getImage } from 'astro:assets';
+import { render } from '../lib/renders';
+
 // Toate cele 15 randări — ordinea creează "plimbarea prin clădire"
 // Stăm exterior → intrăm → urcăm → mansardă
-const renders = [
-  '/renders/render-03.jpg', // Exterior fațadă — deschidere cinematografică
-  '/renders/render-04.jpg',
-  '/renders/render-05.jpg',
-  '/renders/render-08.jpg', // Recepție / lobby
-  '/renders/render-09.jpg',
-  '/renders/render-10.jpg',
-  '/renders/render-15.jpg', // Spații de lucru
-  '/renders/render-11.jpg',
-  '/renders/render-12.jpg',
-  '/renders/render-13.jpg',
-  '/renders/render-14.jpg',
-  '/renders/render-01.jpg', // Mansardă — open space cu grinzi
-  '/renders/render-02.jpg',
-  '/renders/render-06.jpg',
-  '/renders/render-07.jpg', // Final — revenim la sentiment de ansamblu
+const order = [
+  'render-03', // Exterior fațadă — deschidere cinematografică
+  'render-04',
+  'render-05',
+  'render-08', // Recepție / lobby
+  'render-09',
+  'render-10',
+  'render-15', // Spații de lucru
+  'render-11',
+  'render-12',
+  'render-13',
+  'render-14',
+  'render-01', // Mansardă — open space cu grinzi
+  'render-02',
+  'render-06',
+  'render-07', // Final — revenim la sentiment de ansamblu
 ];
+
+const WIDTHS = [480, 768, 1280, 1920];
+const SIZES = '100vw';
+
+// Doar primul slide intră în HTML. Restul se generează la build și se atașează din JS,
+// progresiv, după încărcarea paginii (src/components/HeroSlideshow.astro, scriptul de mai jos).
+const rest = await Promise.all(
+  order.slice(1).map(async (id) => {
+    const img = await getImage({ src: render(id), format: 'webp', quality: 70, widths: WIDTHS, sizes: SIZES });
+    return { id, src: img.src, srcset: img.srcSet.attribute, width: img.options.width, height: img.options.height };
+  })
+);
 ---
 
 <section
@@ -28,17 +43,22 @@ const renders = [
 >
   <!-- Slideshow imagini -->
   <div class="hero-slides absolute inset-0" aria-hidden="true">
-    {renders.map((src, i) => (
-      <img
-        src={src}
-        alt=""
-        class="hero-slide absolute inset-0 w-full h-full object-cover"
-        style={`opacity: ${i === 0 ? 1 : 0}; transform: scale(1);`}
-        loading={i === 0 ? 'eager' : 'lazy'}
-        decoding={i === 0 ? 'sync' : 'async'}
-      />
-    ))}
+    <Image
+      src={render(order[0])}
+      alt=""
+      widths={WIDTHS}
+      sizes={SIZES}
+      format="webp"
+      quality={70}
+      loading="eager"
+      fetchpriority="high"
+      decoding="sync"
+      class="hero-slide absolute inset-0 w-full h-full object-cover"
+      style="opacity: 1; transform: scale(1);"
+      data-render-id={order[0]}
+    />
   </div>
+  <script type="application/json" id="hero-slides-data" is:inline set:html={JSON.stringify(rest)} />
 
   <!-- Overlay gradient — permite lizibilitatea textului stânga -->
   <div
@@ -218,37 +238,87 @@ const renders = [
 
   // ── Slideshow Ken Burns ────────────────────────────────────────────────────
 
+  // Doar primul slide e în HTML; restul (14) se atașează din JS după load, când pagina e inactivă,
+  // și primesc src doar cu ~2 slide-uri înainte să fie afișate (nu se descarcă toate deodată).
+  // Cu prefers-reduced-motion rămâne doar primul slide.
   if (!prefersReducedMotion) {
-    const slides = Array.from(
-      document.querySelectorAll<HTMLImageElement>('.hero-slide')
-    );
+    interface HeroSlideData {
+      id: string;
+      src: string;
+      srcset: string;
+    }
 
-    // Timeline separat de cel de intrare a textului: pauza îl oprește doar pe el.
-    // Un ciclu = 4.9s per slide (Ken Burns + crossfade la 3.5s); repeat -1 reia de la primul slide.
-    const STEP = 4.9;
-    const slideshow = gsap.timeline({ repeat: -1, paused: true });
-    slides.forEach((prev, i) => {
-      const next = slides[(i + 1) % slides.length];
-      const t0 = i * STEP;
-      // Ken Burns pe imaginea curentă
-      slideshow.to(prev, { scale: 1.08, duration: 5.5, ease: 'none' }, t0);
-      // Crossfade după 3.5s
-      slideshow.to(next, { opacity: 1, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
-      slideshow.to(prev, { opacity: 0, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
-      // Resetează scale-ul imaginii care tocmai a dispărut
-      slideshow.set(prev, { scale: 1 }, t0 + STEP);
-    });
+    const container = document.querySelector<HTMLElement>('.hero-slides');
+    const dataEl = document.getElementById('hero-slides-data');
+    const first = document.querySelector<HTMLImageElement>('.hero-slide');
 
-    // Pornește slideshow-ul după ce textul apare, dacă nu e în pauză
-    let started = false;
-    window.setTimeout(() => {
-      started = true;
-      if (!isPaused()) slideshow.play();
-    }, 1000);
+    const setupSlideshow = () => {
+      if (!container || !dataEl || !first) return;
+      const data = JSON.parse(dataEl.textContent ?? '[]') as HeroSlideData[];
+      const sizes = first.sizes || '100vw';
 
-    onMotionPause((paused) => {
-      if (paused) slideshow.pause();
-      else if (started) slideshow.play();
-    });
+      // Elementele există de la început (tween-urile le țintesc), dar fără src: nu descarcă nimic.
+      const extra = data.map((d) => {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.className = first.className;
+        img.style.opacity = '0';
+        img.style.transform = 'scale(1)';
+        img.decoding = 'async';
+        img.dataset.renderId = d.id;
+        container.appendChild(img);
+        return img;
+      });
+      const slides = [first, ...extra];
+
+      const load = (index: number) => {
+        const img = slides[index % slides.length];
+        const d = data[(index % slides.length) - 1];
+        if (!d || img.getAttribute('src')) return;
+        img.sizes = sizes;
+        img.srcset = d.srcset;
+        img.src = d.src;
+      };
+
+      // Timeline separat de cel de intrare a textului: pauza îl oprește doar pe el.
+      // Un ciclu = 4.9s per slide (Ken Burns + crossfade la 3.5s); repeat -1 reia de la primul slide.
+      const STEP = 4.9;
+      const slideshow = gsap.timeline({ repeat: -1, paused: true });
+      slides.forEach((prev, i) => {
+        const next = slides[(i + 1) % slides.length];
+        const t0 = i * STEP;
+        // Slide-ul care urmează după următorul începe să se încarce acum (≈8s înainte să apară)
+        slideshow.call(() => load(i + 2), [], t0);
+        // Ken Burns pe imaginea curentă
+        slideshow.to(prev, { scale: 1.08, duration: 5.5, ease: 'none' }, t0);
+        // Crossfade după 3.5s
+        slideshow.to(next, { opacity: 1, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
+        slideshow.to(prev, { opacity: 0, duration: 1.4, ease: 'power2.inOut' }, t0 + 3.5);
+        // Resetează scale-ul imaginii care tocmai a dispărut
+        slideshow.set(prev, { scale: 1 }, t0 + STEP);
+      });
+
+      load(1);
+      load(2);
+
+      // Pornește slideshow-ul după ce textul apare, dacă nu e în pauză
+      let started = false;
+      window.setTimeout(() => {
+        started = true;
+        if (!isPaused()) slideshow.play();
+      }, 1000);
+
+      onMotionPause((paused) => {
+        if (paused) slideshow.pause();
+        else if (started) slideshow.play();
+      });
+    };
+
+    const whenIdle = () => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(setupSlideshow, { timeout: 2000 });
+      else window.setTimeout(setupSlideshow, 300);
+    };
+    if (document.readyState === 'complete') whenIdle();
+    else window.addEventListener('load', whenIdle, { once: true });
   }
 </script>

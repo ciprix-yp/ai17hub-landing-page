@@ -1,11 +1,26 @@
 ---
+import { Image, getImage } from 'astro:assets';
+import { render } from '../lib/renders';
+
 // Imagini pornire pentru galeria MASSTUDIO — vor fi rotite dinamic
 const galleryImages = [
-  { src: '/renders/render-04.jpg', alt: 'Proiect MASSTUDIO — spațiu arhitectural' },
-  { src: '/renders/render-06.jpg', alt: 'Proiect MASSTUDIO — spațiu de lucru' },
-  { src: '/renders/render-09.jpg', alt: 'Proiect MASSTUDIO — interior design' },
-  { src: '/renders/render-11.jpg', alt: 'Proiect MASSTUDIO — detaliu arhitectural' },
+  { id: 'render-04', alt: 'Proiect MASSTUDIO — spațiu arhitectural' },
+  { id: 'render-06', alt: 'Proiect MASSTUDIO — spațiu de lucru' },
+  { id: 'render-09', alt: 'Proiect MASSTUDIO — interior design' },
+  { id: 'render-11', alt: 'Proiect MASSTUDIO — detaliu arhitectural' },
 ];
+
+// Dale pătrate: ~152px pe mobil (2 coloane), ~270px de la md în sus; lățimile acoperă și DPR 2–3.
+const WIDTHS = [320, 560, 800];
+const SIZES = '(min-width: 768px) 270px, 45vw';
+
+// Manifest pentru rotatorul din BaseLayout (JSON, nu script executabil: CSP script-src 'self').
+const manifest = await Promise.all(
+  Array.from({ length: 15 }, (_, i) => `render-${String(i + 1).padStart(2, '0')}`).map(async (id) => {
+    const img = await getImage({ src: render(id), format: 'webp', quality: 70, widths: WIDTHS, sizes: SIZES });
+    return { id, src: img.src, srcset: img.srcSet.attribute };
+  })
+);
 ---
 
 <section id="echipa" class="bg-ink py-20 md:py-28" aria-labelledby="masstudio-title">
@@ -45,12 +60,18 @@ const galleryImages = [
             class="relative overflow-hidden group"
             style="aspect-ratio: 1 / 1;"
           >
-            <img
-              src={img.src}
+            <Image
+              src={render(img.id)}
               alt={img.alt}
+              widths={WIDTHS}
+              sizes={SIZES}
+              format="webp"
+              quality={70}
               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               loading="lazy"
+              decoding="async"
               data-dynamic-img
+              data-render-id={img.id}
             />
             <div
               class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
@@ -63,6 +84,7 @@ const galleryImages = [
 
     </div>
   </div>
+  <script type="application/json" id="render-manifest" is:inline set:html={JSON.stringify(manifest)} />
 </section>
 
 <script>
