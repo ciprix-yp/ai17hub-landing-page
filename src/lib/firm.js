@@ -1,0 +1,69 @@
+// Datele firmei, într-un singur loc. Se completează AICI, când vin datele de la client.
+//
+// - Câmpurile goale se văd în pagină ca {{NUME_CÂMP}} în orice build care nu e de producție.
+// - Build-ul de PRODUCȚIE (Cloudflare Pages, branch main: aceeași detecție ca scripts/guard-build.mjs)
+//   pică cu o eroare care numește câmpurile lipsă, ca să nu apară niciodată text necompletat pe site-ul live.
+// - NU scrie „SAS Group SRL” (sau altă formă juridică) în FIRMA_DENUMIRE până nu vine CUI-ul clientului
+//   (există o altă firmă publică, SAS GROUP SRL, din alt județ).
+// - DATA_PUBLICARII trebuie ținută în pas cu CONSENT_VERSION din server/lead.js
+//   ('confidentialitate-' + DATA_PUBLICARII); un test verifică asta.
+//
+// Doar pentru teste: cu AI17_FIRM_TEST=1, câmpurile se pot suprascrie din process.env.FIRM_<NUME_CÂMP>
+// (ex. FIRM_FIRMA_DENUMIRE). Fără AI17_FIRM_TEST=1 suprascrierile sunt ignorate, deci o variabilă
+// rătăcită din mediu nu poate schimba textele legale.
+
+/**
+ * @typedef {'FIRMA_SCURT'|'FIRMA_DENUMIRE'|'FIRMA_SEDIU'|'FIRMA_RC'|'FIRMA_CUI'|'FIRMA_CAPITAL'|'ZOHO_ENTITATE'} FirmField
+ */
+
+/** @type {Readonly<Record<FirmField, string>>} */
+const VALUES = Object.freeze({
+  FIRMA_SCURT: 'SAS Group',
+  FIRMA_DENUMIRE: '',
+  FIRMA_SEDIU: '',
+  FIRMA_RC: '',
+  FIRMA_CUI: '',
+  FIRMA_CAPITAL: '',
+  ZOHO_ENTITATE: '',
+});
+
+/** @type {ReadonlyArray<FirmField>} */
+export const FIRM_FIELDS = Object.freeze(/** @type {FirmField[]} */ (Object.keys(VALUES)));
+
+/** Data publicării politicilor, ISO. */
+export const DATA_PUBLICARII = '2026-12-03';
+/** Forma afișată în paginile RO. */
+export const DATA_PUBLICARII_RO = '3 decembrie 2026';
+/** Forma afișată în paginile EN (folosită în faza EN). */
+export const DATA_PUBLICARII_EN = '3 December 2026';
+
+/** @param {FirmField} name */
+function resolve(name) {
+  if (process.env.AI17_FIRM_TEST === '1') {
+    const override = process.env[`FIRM_${name}`];
+    if (override !== undefined) return override.trim();
+  }
+  return VALUES[name].trim();
+}
+
+function isProduction() {
+  return process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'main';
+}
+
+/**
+ * Valoarea unui câmp al firmei. În producție, dacă ORICE câmp e gol, aruncă o eroare cu numele câmpurilor
+ * lipsă (fără alte valori). În rest, un câmp gol se întoarce ca literalul `{{NUME_CÂMP}}`.
+ * @param {FirmField} name
+ * @returns {string}
+ */
+export function firm(name) {
+  if (!FIRM_FIELDS.includes(name)) throw new Error(`firm: câmp necunoscut „${String(name)}”`);
+  if (isProduction()) {
+    const missing = FIRM_FIELDS.filter((f) => resolve(f) === '');
+    if (missing.length > 0) {
+      throw new Error(`firm: build de producție oprit, câmpuri goale în src/lib/firm.js: ${missing.join(', ')}`);
+    }
+  }
+  const value = resolve(name);
+  return value === '' ? `{{${name}}}` : value;
+}

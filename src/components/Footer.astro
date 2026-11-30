@@ -1,5 +1,18 @@
 ---
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
+import { firm } from '../lib/firm.js';
+
+interface Props {
+  /**
+   * Varianta compactă (pagini legale, 404): linkurile legale, datele firmei și semnătura, fără ancorele
+   * către secțiunile paginii principale. Implicit: footerul complet.
+   */
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
+
+const firmLinkClass = 'text-grey underline underline-offset-2 hover:text-sand transition-colors inline-block py-1.5';
 
 const navLinks = [
   { label: 'Proiectul 1906', href: '#poveste' },
@@ -25,6 +38,23 @@ const legalLinks = [
 <footer class="py-14 md:py-16" style="background: #111111;" aria-label="Footer AI17 HUB">
 
   <div class="section-container">
+    {compact && (
+      <nav aria-label="Pagini legale" class="mb-8">
+        <ul class="flex flex-wrap gap-x-6 gap-y-1">
+          {legalLinks.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class="font-sans text-grey text-sm hover:text-sand transition-colors inline-block py-1.5"
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )}
+    {!compact && (
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 mb-12">
 
       <!-- Coloana 1: Brand -->
@@ -116,14 +146,20 @@ const legalLinks = [
         </ul>
       </nav>
     </div>
+    )}
 
     <!-- Linie separator -->
     <div class="h-px mb-6" style="background: rgba(255,255,255,0.08);" aria-hidden="true"></div>
 
+    <!-- Datele firmei (pe toate paginile) -->
+    <p class="font-sans text-grey text-xs mb-4" style="line-height: 1.9;" id="firm-details">
+      {firm('FIRMA_DENUMIRE')} · Sediu: {firm('FIRMA_SEDIU')} · Nr. Registrul Comerțului: {firm('FIRMA_RC')} · CUI: {firm('FIRMA_CUI')} · Capital social: {firm('FIRMA_CAPITAL')} · <a href="mailto:office@ai17hub.ro" class={firmLinkClass}>office@ai17hub.ro</a> · <a href="tel:+40746123553" class={firmLinkClass}>+40 746 123 553</a>
+    </p>
+
     <!-- Bara finală -->
     <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
       <p class="font-sans text-grey text-xs">
-        © 2026 MASSTUDIO SRL · Toate drepturile rezervate · ai17hub.ro
+        © 2026 · Toate drepturile rezervate · ai17hub.ro
       </p>
       <p class="font-sans text-grey text-xs">
         Site by <span class="text-sand">Deep Logic</span> · Powered by Astro + Cloudflare

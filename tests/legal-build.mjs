@@ -1,0 +1,138 @@
+// Teste de build pentru datele firmei și textele legale. NU are sufixul .test.mjs: e importat din
+// capture-form.test.mjs, ca toate build-urile `astro build` să ruleze în serie, în același proces
+// (două build-uri paralele în același cache dau eșecuri aleatorii).
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
+const TEST_KEY = '1x00000000000000000000AA';
+
+export const FIELDS = ['FIRMA_SCURT', 'FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL', 'ZOHO_ENTITATE'];
+const FILLED = {
+  FIRMA_SCURT: 'Scurt Test',
+  FIRMA_DENUMIRE: 'Denumire Test SRL',
+  FIRMA_SEDIU: 'Str. Test nr. 1, Oras Test',
+  FIRMA_RC: 'J00/000/2000',
+  FIRMA_CUI: 'RO0000000',
+  FIRMA_CAPITAL: '200 lei',
+  ZOHO_ENTITATE: 'Zoho Test Ltd.',
+};
+
+/** Rulează `astro build` într-un director temporar. Întoarce { status, output, dir }; apelantul șterge dir. */
+export function build({ production = false, filled = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'ai17-legal-'));
+  const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: TEST_KEY };
+  for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST') delete env[k];
+  delete env.CF_PAGES;
+  delete env.CF_PAGES_BRANCH;
+  if (production) {
+    env.CF_PAGES = '1';
+    env.CF_PAGES_BRANCH = 'main';
+  }
+  if (filled) {
+    env.AI17_FIRM_TEST = '1';
+    for (const [k, v] of Object.entries(FILLED)) env[`FIRM_${k}`] = v;
+  }
+  const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: ROOT, env, encoding: 'utf8' });
+  return { status: r.status, output: `${r.stdout}${r.stderr}`, dir };
+}
+
+export function read(dir, rel) {
+  return readFileSync(join(dir, rel), 'utf8');
+}
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+const TEXT_EXT = /\.(html|js|mjs|css|xml|txt|json|webmanifest)$/;
+export function textFiles(dir) {
+  return walk(dir).filter((p) => TEXT_EXT.test(p));
+}
+
+export const PAGES = ['index.html', 'legal/confidentialitate/index.html', 'legal/cookies/index.html', 'legal/termeni/index.html', '404.html'];
+export const LEGAL_PAGES = PAGES.filter((p) => p.startsWith('legal/'));
+
+// Un singur build non-producție (câmpuri goale), refolosit de toate testele care citesc dist.
+let openDist;
+after(() => {
+  if (openDist) rmSync(openDist.dir, { recursive: true, force: true });
+});
+
+export function openBuild() {
+  if (!openDist) {
+    openDist = build();
+    assert.equal(openDist.status, 0, openDist.output);
+  }
+  return openDist.dir;
+}
+
+test('build de producție cu câmpuri goale pică și numește câmpurile lipsă', { timeout: 300_000 }, () => {
+  const r = build({ production: true });
+  try {
+    assert.notEqual(r.status, 0, 'build-ul de producție trebuie să pice');
+    assert.match(r.output, /câmpuri goale/);
+    for (const f of FIELDS.filter((f) => f !== 'FIRMA_SCURT')) assert.ok(r.output.includes(f), `lipsește ${f} din mesaj`);
+  } finally {
+    rmSync(r.dir, { recursive: true, force: true });
+  }
+});
+
+test('build de producție cu toate câmpurile: reușește, fără {{ nicăieri în dist', { timeout: 300_000 }, () => {
+  const r = build({ production: true, filled: true });
+  try {
+    assert.equal(r.status, 0, r.output);
+    for (const p of textFiles(r.dir)) {
+      assert.ok(!readFileSync(p, 'utf8').includes('{{'), `${p} conține {{`);
+    }
+    for (const page of PAGES) {
+      const html = read(r.dir, page);
+      assert.ok(html.includes(FILLED.FIRMA_DENUMIRE), `${page}: denumirea firmei`);
+      assert.ok(html.includes(`Sediu: ${FILLED.FIRMA_SEDIU}`), `${page}: sediul`);
+      assert.ok(html.includes(`CUI: ${FILLED.FIRMA_CUI}`), `${page}: CUI`);
+    }
+    assert.ok(read(r.dir, 'index.html').includes(`"name":"${FILLED.FIRMA_DENUMIRE}"`), 'JSON-LD parentOrganization');
+  } finally {
+    rmSync(r.dir, { recursive: true, force: true });
+  }
+});
+
+test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal și 404', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  const ROW = /Sediu: \{\{FIRMA_SEDIU\}\} · Nr\. Registrul Comerțului: \{\{FIRMA_RC\}\} · CUI: \{\{FIRMA_CUI\}\} · Capital social: \{\{FIRMA_CAPITAL\}\}/;
+  for (const page of PAGES) {
+    const html = read(dir, page);
+    assert.ok(html.includes('id="firm-details"'), `${page}: rândul cu datele firmei`);
+    assert.match(html, ROW, `${page}: textul rândului`);
+    assert.ok(html.includes('href="mailto:office@ai17hub.ro"') && html.includes('href="tel:+40746123553"'), `${page}: mailto/tel`);
+    assert.ok(html.includes('Site by'), `${page}: semnătura`);
+  }
+  assert.ok(read(dir, 'index.html').includes('href="#poveste"'), 'pe / rămâne footerul complet');
+  for (const page of PAGES.filter((p) => p !== 'index.html')) {
+    const html = read(dir, page);
+    assert.ok(!html.includes('href="#poveste"') && !html.includes('href="#spatii"'), `${page}: fără ancore către secțiuni inexistente`);
+    assert.ok(html.includes('href="/legal/confidentialitate"'), `${page}: linkuri legale`);
+  }
+  assert.ok(!PAGES.some((p) => /MASSTUDIO SRL/.test(read(dir, p))), 'MASSTUDIO SRL nu mai apare ca entitate');
+});
+
+test('bifa din formular: text nou, linkul spre politică sub bifă, în afara etichetei', { timeout: 300_000 }, () => {
+  const html = read(openBuild(), 'index.html');
+  assert.ok(html.includes('Sunt de acord ca SAS Group să folosească datele din formular ca să mă contacteze despre interesul ales.'));
+  const label = html.slice(html.indexOf('<label class="flex items-start gap-3'), html.indexOf('</label>', html.indexOf('id="field-gdpr"')));
+  assert.ok(!label.includes('/legal/confidentialitate'), 'eticheta bifei nu conține linkul');
+  assert.ok(label.includes('mailto:office@ai17hub.ro'));
+  assert.match(html, /Cum folosim datele:\s*<a href="\/legal\/confidentialitate"[^>]*target="_blank"[^>]*rel="noopener"/);
+  assert.ok(label.includes('required') || html.includes('aria-required="true"'));
+});

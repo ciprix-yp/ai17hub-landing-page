@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Footer from '../../components/Footer.astro';
+import { firm } from '../../lib/firm.js';
 
 const lastUpdated = '23 mai 2026';
 ---
@@ -30,8 +32,8 @@ const lastUpdated = '23 mai 2026';
               te rugăm să nu utilizezi site-ul.
             </p>
             <p class="mt-3">
-              Site-ul este operat de <strong class="text-sand">SAS Group SRL</strong>,
-              Str. Avram Iancu nr. 17, Constanța, România.
+              Site-ul este operat de <strong class="text-sand">{firm('FIRMA_DENUMIRE')}</strong>,
+              cu sediul în {firm('FIRMA_SEDIU')}.
             </p>
           </section>
 
@@ -49,8 +51,8 @@ const lastUpdated = '23 mai 2026';
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. Proprietate intelectuală</h2>
             <p>
               Toate conținuturile de pe acest site (texte, imagini, randări arhitecturale, logo-uri,
-              grafice) sunt proprietatea SAS Group SRL sau sunt utilizate cu acordul deținătorilor.
-              Reproducerea sau distribuirea fără acordul scris al SAS Group este interzisă.
+              grafice) sunt proprietatea {firm('FIRMA_DENUMIRE')} sau sunt utilizate cu acordul deținătorilor.
+              Reproducerea sau distribuirea fără acordul scris al {firm('FIRMA_SCURT')} este interzisă.
             </p>
           </section>
 
@@ -70,12 +72,12 @@ const lastUpdated = '23 mai 2026';
           <section>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Limitarea răspunderii</h2>
             <p>
-              SAS Group depune eforturi pentru acuratețea informațiilor de pe site,
+              {firm('FIRMA_SCURT')} depune eforturi pentru acuratețea informațiilor de pe site,
               dar nu garantează că acestea sunt complete, corecte sau actualizate în orice moment.
               Prețurile, disponibilitatea și specificațiile spațiilor se pot modifica.
             </p>
             <p class="mt-3">
-              SAS Group nu răspunde pentru daune directe sau indirecte cauzate de utilizarea
+              {firm('FIRMA_SCURT')} nu răspunde pentru daune directe sau indirecte cauzate de utilizarea
               sau imposibilitatea utilizării site-ului.
             </p>
           </section>
@@ -84,7 +86,7 @@ const lastUpdated = '23 mai 2026';
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">6. Link-uri externe</h2>
             <p>
               Site-ul poate conține link-uri către platforme externe (LinkedIn, Instagram, etc.).
-              SAS Group nu este responsabil pentru conținutul sau practicile de confidențialitate
+              {firm('FIRMA_SCURT')} nu este responsabil pentru conținutul sau practicile de confidențialitate
               ale acestor site-uri.
             </p>
           </section>
@@ -114,4 +116,6 @@ const lastUpdated = '23 mai 2026';
       </div>
     </div>
   </main>
+
+  <Footer compact />
 </BaseLayout>

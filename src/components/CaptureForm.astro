@@ -1,6 +1,7 @@
 ---
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import CaptureFormScript from './CaptureFormScript.astro';
+import { firm } from '../lib/firm.js';
 
 // Fără cheie Turnstile la build, formularul ar eșua mereu: în loc de el afișăm contactul direct.
 const hasTurnstileKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim() !== '';
@@ -163,13 +164,15 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
             />
             <span class="gdpr-box flex-shrink-0 mt-0.5" aria-hidden="true"></span>
             <span class="font-sans text-grey" style="font-size: 0.875rem; line-height: 1.6;">
-              Am citit și înțeles
-              <a href="/legal/confidentialitate" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener">
-                Politica de confidențialitate
-              </a>
-              și sunt de acord cu prelucrarea datelor mele în scopul contactării.
+              Sunt de acord ca {firm('FIRMA_SCURT')} să folosească datele din formular ca să mă contacteze despre interesul ales.
+              Pot retrage acordul oricând, la
+              <a href={`mailto:${EMAIL}`} class="text-accent underline underline-offset-2 hover:no-underline">{EMAIL}</a>.
             </span>
           </label>
+          <p class="font-sans text-grey" style="font-size: 0.875rem; line-height: 1.6; padding-left: 30px;">
+            Cum folosim datele:
+            <a href="/legal/confidentialitate" class="text-accent underline underline-offset-2 hover:no-underline inline-block py-2" target="_blank" rel="noopener">Politica de confidențialitate</a>
+          </p>
         </div>
 
         <!-- Capcană anti-bot: invizibilă pentru oameni, nu intră în ordinea de tab. Nume neutru (nu „website”, „url” etc.)

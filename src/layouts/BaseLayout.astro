@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import MotionToggle from '../components/MotionToggle.astro';
+import { firm } from '../lib/firm.js';
 
 interface Props {
   title?: string;
@@ -21,6 +22,27 @@ const {
 } = Astro.props;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+
+// Entitatea juridică vine din src/lib/firm.js (o singură firmă pe tot site-ul).
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: 'Avram Iancu 17 HUB',
+  description: 'Prima infrastructură mixtă din Dobrogea pentru arhitecți, ingineri, designeri și firme tech.',
+  url: 'https://ai17hub.ro',
+  telephone: '+40 746 123 553',
+  email: 'office@ai17hub.ro',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Strada Avram Iancu 17',
+    addressLocality: 'Constanța',
+    addressCountry: 'RO',
+  },
+  parentOrganization: {
+    '@type': 'Organization',
+    name: firm('FIRMA_DENUMIRE'),
+  },
+}).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
@@ -60,27 +82,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
     <meta name="theme-color" content="#1C1C1C" />
 
     <!-- JSON-LD Structured Data -->
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "LocalBusiness",
-        "name": "Avram Iancu 17 HUB",
-        "description": "Prima infrastructură mixtă din Dobrogea pentru arhitecți, ingineri, designeri și firme tech.",
-        "url": "https://ai17hub.ro",
-        "telephone": "+40 746 123 553",
-        "email": "office@ai17hub.ro",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Strada Avram Iancu 17",
-          "addressLocality": "Constanța",
-          "addressCountry": "RO"
-        },
-        "parentOrganization": {
-          "@type": "Organization",
-          "name": "MASSTUDIO SRL"
-        }
-      }
-    </script>
+    <script type="application/ld+json" set:html={jsonLd}></script>
   </head>
 
   <body>

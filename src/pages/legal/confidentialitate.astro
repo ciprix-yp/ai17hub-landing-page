@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Footer from '../../components/Footer.astro';
+import { firm } from '../../lib/firm.js';
 
 // DRAFT — de aprobat de client înainte de merge. Marcajele „[de confirmat de client …]” din text sunt vizibile
 // intenționat și se scot (sau se completează) la aprobare. Data de mai jos este data draftului.
@@ -27,8 +29,8 @@ const lastUpdated = '25 noiembrie 2026';
           <section>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">1. Cine suntem</h2>
             <p>
-              SAS Group SRL, cu sediul în Str. Avram Iancu nr. 17, Constanța, România
-              (<strong class="text-sand">„SAS Group”</strong>, <strong class="text-sand">„noi”</strong>),
+              {firm('FIRMA_DENUMIRE')}, cu sediul în {firm('FIRMA_SEDIU')}
+              (<strong class="text-sand">„{firm('FIRMA_SCURT')}”</strong>, <strong class="text-sand">„noi”</strong>),
               este operatorul de date cu caracter personal pentru serviciile oferite prin platforma
               <strong class="text-sand">ai17hub.ro</strong>.
             </p>
@@ -73,7 +75,7 @@ const lastUpdated = '25 noiembrie 2026';
               Datele tale nu vor fi folosite în afara scopurilor declarate mai sus.
             </p>
             <p class="mt-3">
-              Accesul la datele tale este limitat la echipa SAS Group implicată în procesul de selecție
+              Accesul la datele tale este limitat la echipa {firm('FIRMA_SCURT')} implicată în procesul de selecție
               și comunicare cu potențialii membri ai HUB-ului.
             </p>
           </section>
@@ -163,4 +165,6 @@ const lastUpdated = '25 noiembrie 2026';
       </div>
     </div>
   </main>
+
+  <Footer compact />
 </BaseLayout>

@@ -83,3 +83,6 @@ test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" 
   assert.ok(!html.includes('challenges.cloudflare.com'), 'nicio referinta Turnstile in HTML fara cheie');
   assert.ok(!html.includes('id="turnstile-box"'));
 });
+
+// Build-urile pentru datele firmei și textele legale: importate aici ca să ruleze în serie cu cele de mai sus.
+import './legal-build.mjs';
