@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { submitLead, withTimeout, FIELD_CODES } from '../src/lib/lead-form.js';
+import { submitLead, withTimeout, createSubmitButton, FIELD_CODES } from '../src/lib/lead-form.js';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -142,6 +142,33 @@ test('resetWidget care arunca => butonul tot reactivat, rezultatul pastrat', asy
       },
     }).promise;
     assert.deepEqual(ok, { kind: 'success' });
+  } finally {
+    console.error = quietError;
+  }
+});
+
+test('C2: butonul real (DOM fals) e reactivat cu eticheta de repaus chiar daca resetWidget arunca; la succes ramane blocat', async () => {
+  const quietError = console.error;
+  console.error = () => {};
+  try {
+    for (const [fetchFn, expectDisabled] of [
+      [async () => json(500, { ok: false, error: 'server' }), false],
+      [async () => json(200, { ok: true }), true],
+    ]) {
+      const button = { disabled: false, textContent: 'Trimite' };
+      const submit = createSubmitButton(button, { label: 'Trimite', busyLabel: 'Trimitere…' });
+      submit.busy();
+      assert.deepEqual(button, { disabled: true, textContent: 'Trimitere…' });
+      await run({
+        fetchFn,
+        reenable: submit.idle,
+        resetWidget: () => {
+          throw new Error('reset a aruncat');
+        },
+      }).promise;
+      assert.equal(button.disabled, expectDisabled);
+      assert.equal(button.textContent, expectDisabled ? 'Trimitere…' : 'Trimite');
+    }
   } finally {
     console.error = quietError;
   }

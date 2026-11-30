@@ -54,6 +54,16 @@ test('codurile cu camp vizibil primesc focus: name, email, gdpr prin id; interes
   for (const id of ['field-name', 'field-email', 'field-gdpr']) assert.ok(SOURCE.includes(`id="${id}"`), id);
 });
 
+test('a11y si scroll: aria-invalid pe radiogroup (nu pe radio), scroll-margin pe #form-error, un singur <script> Turnstile', () => {
+  assert.match(MARKUP, /role="radiogroup" aria-labelledby="interest-legend"/);
+  assert.match(MARKUP, /id="interest-legend"/);
+  assert.ok(!/role="group"/.test(MARKUP), 'radio-urile sunt in radiogroup');
+  assert.match(SCRIPT, /field\.closest\('\[role="radiogroup"\]'\) \?\? field/);
+  assert.match(MARKUP, /id="form-error"[^>]*scroll-margin-top: 96px/);
+  // La esec/timeout scriptul vechi se scoate inainte de reincercare, cu handlerele anulate.
+  assert.match(SCRIPT, /script\.onload = null;\s*script\.onerror = null;\s*script\.remove\(\);\s*turnstileLoading = null/);
+});
+
 test('butonul de trimitere: fara aria-label, etichetele de stare cu caracterul … (U+2026)', () => {
   const button = SOURCE.match(/<button\s[^>]*id="submit-btn"[^>]*>/);
   assert.ok(button, 'butonul #submit-btn lipseste');

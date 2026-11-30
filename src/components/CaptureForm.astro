@@ -107,8 +107,8 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
         <!-- Interes -->
         <fieldset class="mb-6">
-          <legend class="form-label mb-3">Mă interesează</legend>
-          <div class="space-y-1" role="group">
+          <legend id="interest-legend" class="form-label mb-3">Mă interesează</legend>
+          <div class="space-y-1" role="radiogroup" aria-labelledby="interest-legend">
             {[
               { value: 'incubare', label: 'Incubare — vreau spațiu de lucru' },
               { value: 'partener', label: 'Parteneriat B2B — reprezentăm o firmă' },
@@ -181,7 +181,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         <div id="turnstile-box"></div>
 
         <!-- Error message -->
-        <div id="form-error" class="hidden mb-4 p-3 font-sans text-sm" style="background: rgba(255,80,80,0.1); border-left: 3px solid #ff5050; color: #ff8080;" role="alert" aria-live="assertive" data-mail={EMAIL} data-phone-tel={PHONE_TEL} data-phone-label={PHONE_LABEL} data-wa-url={WA_URL}></div>
+        <div id="form-error" class="hidden mb-4 p-3 font-sans text-sm" style="background: rgba(255,80,80,0.1); border-left: 3px solid #ff5050; color: #ff8080; scroll-margin-top: 96px;" role="alert" aria-live="assertive" data-mail={EMAIL} data-phone-tel={PHONE_TEL} data-phone-label={PHONE_LABEL} data-wa-url={WA_URL}></div>
 
         <!-- Submit -->
         <button

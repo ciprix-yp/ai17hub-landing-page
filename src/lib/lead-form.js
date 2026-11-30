@@ -37,7 +37,26 @@ export async function withTimeout(promise, ms, message, { setTimeoutFn = setTime
 }
 
 /**
- * @typedef {{ kind: 'success' } | { kind: 'rate' } | { kind: 'field', code: string } | { kind: 'technical', error?: unknown }} SubmitResult
+ * Starea butonului de trimitere: `busy()` la pornire, `idle()` la reactivare (după orice rezultat în afară de succes).
+ * Separat de DOM-ul real ca să poată fi testat cu un obiect minimal (`disabled`, `textContent`).
+ * @param {{ disabled: boolean, textContent: string | null }} button
+ * @param {{ label: string, busyLabel: string }} labels
+ */
+export function createSubmitButton(button, { label, busyLabel }) {
+  return {
+    busy() {
+      button.disabled = true;
+      button.textContent = busyLabel;
+    },
+    idle() {
+      button.disabled = false;
+      button.textContent = label;
+    },
+  };
+}
+
+/**
+ * @typedef {{ kind: 'success' } |{ kind: 'rate' } | { kind: 'field', code: string } | { kind: 'technical', error?: unknown }} SubmitResult
  */
 
 /**

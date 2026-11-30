@@ -4,7 +4,7 @@
 ---
 
 <script>
-  import { submitLead, withTimeout, SCRIPT_LOAD_TIMEOUT_MS } from '../lib/lead-form.js';
+  import { submitLead, withTimeout, createSubmitButton, SCRIPT_LOAD_TIMEOUT_MS } from '../lib/lead-form.js';
 
   const form = document.getElementById('capture-form') as HTMLFormElement | null;
   const successDiv = document.getElementById('form-success') as HTMLElement | null;
@@ -29,6 +29,7 @@
 
     const SUBMIT_LABEL = 'Trimite — te contactăm în 48h';
     const SUBMITTING_LABEL = 'Trimitere…';
+    const submit = createSubmitButton(submitBtn, { label: SUBMIT_LABEL, busyLabel: SUBMITTING_LABEL });
     // Emailul, telefonul și linkul WhatsApp vin din frontmatter (data-*): o singură sursă pentru ele.
     const MAIL = errorDiv.dataset.mail ?? '';
     const PHONE_TEL = errorDiv.dataset.phoneTel ?? '';
@@ -95,8 +96,8 @@
     function loadTurnstile(): Promise<void> {
       if (getTurnstile()) return Promise.resolve();
       if (!turnstileLoading) {
+        const script = document.createElement('script');
         const loading = new Promise<void>((resolve, reject) => {
-          const script = document.createElement('script');
           script.src = TURNSTILE_SRC;
           script.async = true;
           script.defer = true;
@@ -104,8 +105,12 @@
           script.onerror = () => reject(new Error('Turnstile indisponibil'));
           document.head.appendChild(script);
         });
-        // La eroare sau timeout se poate reîncerca la următoarea trimitere.
+        // La eroare sau timeout se poate reîncerca la următoarea trimitere, dar întâi se scoate scriptul vechi
+        // (și handlerele lui), ca reîncercarea să nu adauge un al doilea <script> Turnstile în pagină.
         turnstileLoading = withTimeout(loading, SCRIPT_LOAD_TIMEOUT_MS, 'Turnstile: încărcare depășită').catch((error) => {
+          script.onload = null;
+          script.onerror = null;
+          script.remove();
           turnstileLoading = null;
           throw error;
         });
@@ -174,8 +179,10 @@
         // Mesajul stă imediat deasupra câmpului respins, ca ambele să încapă pe ecran (mobil), apoi câmpul primește focus.
         const wrapper = field.closest('fieldset') ?? field.closest('div');
         if (wrapper) wrapper.before(errorDiv);
-        field.setAttribute('aria-invalid', 'true');
-        field.setAttribute('aria-describedby', 'form-error');
+        // aria-invalid nu e suportat pe radio individual: la grupul de radio-uri se pune pe containerul radiogroup.
+        const invalid = field.closest('[role="radiogroup"]') ?? field;
+        invalid.setAttribute('aria-invalid', 'true');
+        invalid.setAttribute('aria-describedby', 'form-error');
         if (field.classList.contains('form-input')) field.classList.add('error');
         field.focus();
       } else {
@@ -214,8 +221,7 @@
       if (!gdpr) return showError(FIELD_MESSAGES.gdpr, fieldFor('gdpr'));
 
       // UI: loading
-      submitBtn.disabled = true;
-      submitBtn.textContent = SUBMITTING_LABEL;
+      submit.busy();
 
       const params = new URLSearchParams(window.location.search);
       const result = await submitLead({
@@ -231,10 +237,7 @@
           website: honeypot?.value ?? '',
         },
         getToken: getTurnstileToken,
-        reenable: () => {
-          submitBtn.disabled = false;
-          submitBtn.textContent = SUBMIT_LABEL;
-        },
+        reenable: submit.idle,
         resetWidget: resetTurnstile,
       });
 
