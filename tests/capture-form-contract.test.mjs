@@ -1,32 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { parseLead } from '../server/lead.js';
 
 // Contractul dintre server/lead.js si scriptul din CaptureForm.astro, plus cazurile limita ale variantei fara
-// cheie Turnstile. Fara browser: sursa componentei se citeste ca text, iar build-ul real se ruleaza ca in
-// capture-form.test.mjs (valoarea din mediul procesului, chiar si goala, bate orice .env local).
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
+// cheie Turnstile. Fara browser: sursa componentei se citeste ca text. Testele care ruleaza build-ul real sunt in
+// capture-form.test.mjs: doua build-uri paralele (fisiere de test diferite) se calca pe cache-ul Astro.
 const SOURCE = readFileSync(new URL('../src/components/CaptureForm.astro', import.meta.url), 'utf8');
-
-function buildHome(key) {
-  const out = mkdtempSync(join(tmpdir(), 'ai17-contract-'));
-  try {
-    const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: key };
-    delete env.CF_PAGES;
-    delete env.CF_PAGES_BRANCH;
-    const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', out], { cwd: ROOT, env, encoding: 'utf8' });
-    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-    return readFileSync(join(out, 'index.html'), 'utf8');
-  } finally {
-    rmSync(out, { recursive: true, force: true });
-  }
-}
 
 /** Cheile obiectului `const <name>: Record<string, string> = { ... }` din scriptul componentei. */
 function recordKeys(name) {
@@ -92,25 +72,4 @@ test('429 „rate” are ramura proprie, cu mailto; alt 429 (fara JSON) cade pe 
   assert.match(SOURCE, /RATE_ERROR[^]*?\{ mail: MAIL \}/);
   // Codul necunoscut nu poate fi mapat prin prototip (Object.hasOwn, nu `in` / acces direct).
   assert.match(SOURCE, /Object\.hasOwn\(FIELD_MESSAGES, code\)/);
-});
-
-test('cheie doar din spatii: tratata ca lipsa (fara formular, cu bloc de contact), la fel ca in garda', { timeout: 300_000 }, () => {
-  const html = buildHome('   ');
-  assert.ok(!html.includes('id="capture-form"'));
-  assert.ok(html.includes('id="direct-contact"'));
-});
-
-test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" si fara scriptul Turnstile in markup', { timeout: 300_000 }, () => {
-  const html = buildHome('');
-  const block = html.slice(html.indexOf('id="direct-contact"'), html.indexOf('</section>', html.indexOf('id="direct-contact"')));
-  const hrefs = [...block.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(hrefs.length, 3);
-  assert.equal(hrefs[0], 'mailto:office@ai17hub.ro');
-  assert.equal(hrefs[1], 'tel:+40746123553');
-  assert.match(hrefs[2], /^https:\/\/wa\.me\/40746123553\?text=[^\s"]+$/);
-  // linkul WhatsApp se deschide in tab nou, fara window.opener
-  assert.match(block, /target="_blank"\s+rel="noopener noreferrer"/);
-  assert.ok(!/href="#"/.test(html));
-  assert.ok(!html.includes('challenges.cloudflare.com'), 'nicio referinta Turnstile in HTML fara cheie');
-  assert.ok(!html.includes('id="turnstile-box"'));
 });

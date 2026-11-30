@@ -45,3 +45,24 @@ test('cu cheie Turnstile: formular, fara bloc de contact direct', { timeout: 300
   assert.ok(html.includes('id="capture-form"'));
   assert.ok(!html.includes('id="direct-contact"'));
 });
+
+test('cheie doar din spatii: tratata ca lipsa (fara formular, cu bloc de contact), la fel ca in garda', { timeout: 300_000 }, () => {
+  const html = buildHome('   ');
+  assert.ok(!html.includes('id="capture-form"'));
+  assert.ok(html.includes('id="direct-contact"'));
+});
+
+test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" si fara scriptul Turnstile in markup', { timeout: 300_000 }, () => {
+  const html = buildHome('');
+  const block = html.slice(html.indexOf('id="direct-contact"'), html.indexOf('</section>', html.indexOf('id="direct-contact"')));
+  const hrefs = [...block.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(hrefs.length, 3);
+  assert.equal(hrefs[0], 'mailto:office@ai17hub.ro');
+  assert.equal(hrefs[1], 'tel:+40746123553');
+  assert.match(hrefs[2], /^https:\/\/wa\.me\/40746123553\?text=[^\s"]+$/);
+  // linkul WhatsApp se deschide in tab nou, fara window.opener
+  assert.match(block, /target="_blank"\s+rel="noopener noreferrer"/);
+  assert.ok(!/href="#"/.test(html));
+  assert.ok(!html.includes('challenges.cloudflare.com'), 'nicio referinta Turnstile in HTML fara cheie');
+  assert.ok(!html.includes('id="turnstile-box"'));
+});
