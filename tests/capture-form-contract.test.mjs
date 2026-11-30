@@ -126,3 +126,27 @@ test('eroarea tehnica are mailto, tel: si WhatsApp (valorile vin din frontmatter
   assert.match(SOURCE, /data-wa-url=\{WA_URL\}/);
   assert.match(SOURCE, /const PHONE_TEL = '\+40746123553'/);
 });
+
+test('Turnstile se încarcă doar la trimitere: fără focusin/focus în script; URL-ul apare o singură dată, ca sursă lazy', () => {
+  const code = SCRIPT.replace(/(^|[^:])\/\/.*$/gm, '$1'); // fără comentarii, dar nu din „https://”
+  assert.ok(!/focusin|focusout|addEventListener\('focus'/.test(code), 'niciun handler de focus nu încarcă Turnstile');
+  assert.equal(code.split('challenges.cloudflare.com').length - 1, 1);
+  assert.match(code, /script\.src = TURNSTILE_SRC/);
+  // loadTurnstile se apelează doar din getTurnstileToken (apelat de submitLead după validarea locală).
+  assert.equal(code.split('await loadTurnstile()').length - 1, 1);
+  assert.ok(!/challenges\.cloudflare\.com/.test(MARKUP), 'nicio referință în markup (script src/preload)');
+});
+
+test('stare de așteptare: regiune role="status" aria-live="polite" în markup; textele noi grupate în TEXT', () => {
+  assert.match(MARKUP, /<p id="form-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  const text = SCRIPT.match(/const TEXT = \{([\s\S]*?)\};/);
+  assert.ok(text, 'obiectul TEXT lipsește');
+  assert.match(text[1], /antiSpamChecking: 'Verificare anti-spam…'/);
+  assert.match(text[1], /Verificarea anti-spam nu s-a putut încărca\. Scrie-ne la /);
+  assert.match(SCRIPT, /case 'captcha_unavailable':[\s\S]{0,160}showError\(CAPTCHA_UNAVAILABLE\)/);
+  const msg = SCRIPT.match(/const CAPTCHA_UNAVAILABLE: Message = \[([\s\S]*?)\];/);
+  assert.ok(msg, 'CAPTCHA_UNAVAILABLE lipsește');
+  assert.match(msg[1], /\{ mail: MAIL \}/);
+  assert.match(msg[1], /href: `tel:\$\{PHONE_TEL\}`/);
+  assert.match(msg[1], /href: WA_URL/);
+});

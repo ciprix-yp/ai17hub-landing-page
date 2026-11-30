@@ -36,6 +36,33 @@ export async function withTimeout(promise, ms, message, { setTimeoutFn = setTime
   }
 }
 
+/** Scriptul Turnstile nu s-a putut încărca (blocat de extensie/rețea, eroare de rețea sau timeout la încărcare). */
+export class CaptchaUnavailableError extends Error {
+  /** @param {string} message @param {unknown} [cause] */
+  constructor(message, cause) {
+    super(message);
+    this.name = 'CaptchaUnavailableError';
+    this.cause = cause;
+  }
+}
+
+/**
+ * Cronometrează încărcarea scriptului anti-spam; orice eșec (onerror, timeout) devine CaptchaUnavailableError,
+ * ca să se poată deosebi de o eroare tehnică (token expirat, eșec de execuție, server).
+ * @template T
+ * @param {Promise<T>} loading
+ * @param {number} [ms]
+ * @param {Timers} [timers]
+ * @returns {Promise<T>}
+ */
+export async function guardScriptLoad(loading, ms = SCRIPT_LOAD_TIMEOUT_MS, timers = {}) {
+  try {
+    return await withTimeout(loading, ms, 'Turnstile: încărcare depășită', timers);
+  } catch (error) {
+    throw new CaptchaUnavailableError('Turnstile indisponibil', error);
+  }
+}
+
 /**
  * Starea butonului de trimitere: `busy()` la pornire, `idle()` la reactivare (după orice rezultat în afară de succes).
  * Separat de DOM-ul real ca să poată fi testat cu un obiect minimal (`disabled`, `textContent`).
@@ -56,14 +83,15 @@ export function createSubmitButton(button, { label, busyLabel }) {
 }
 
 /**
- * @typedef {{ kind: 'success' } |{ kind: 'rate' } | { kind: 'field', code: string } | { kind: 'technical', error?: unknown }} SubmitResult
+ * @typedef {{ kind: 'success' } |{ kind: 'rate' } | { kind: 'field', code: string } | { kind: 'captcha_unavailable', error?: unknown } | { kind: 'technical', error?: unknown }} SubmitResult
  */
 
 /**
  * Trimite lead-ul și clasifică rezultatul. Nu aruncă niciodată.
  *
  * Succes = răspuns 2xx ȘI corp JSON cu `ok === true`. Redirect, timeout, token indisponibil, corp fără `ok:true`,
- * coduri necunoscute => `technical`.
+ * coduri necunoscute => `technical`. Scriptul anti-spam blocat sau care nu se încarcă la timp
+ * (CaptchaUnavailableError din `getToken`) => `captcha_unavailable`.
  *
  * `reenable` se apelează la orice rezultat în afară de succes, iar `resetWidget` (oricând, într-un try/catch propriu)
  * după ce butonul a fost reactivat, ca un `reset` care aruncă să nu poată bloca butonul.
@@ -95,7 +123,7 @@ export async function submitLead({
   try {
     result = await attempt();
   } catch (error) {
-    result = { kind: 'technical', error };
+    result = error instanceof CaptchaUnavailableError ? { kind: 'captcha_unavailable', error } : { kind: 'technical', error };
   } finally {
     if (result.kind !== 'success') {
       try {

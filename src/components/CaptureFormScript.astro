@@ -4,16 +4,31 @@
 ---
 
 <script>
-  import { submitLead, withTimeout, createSubmitButton, SCRIPT_LOAD_TIMEOUT_MS } from '../lib/lead-form.js';
+  import { submitLead, guardScriptLoad, createSubmitButton } from '../lib/lead-form.js';
 
   const form = document.getElementById('capture-form') as HTMLFormElement | null;
   const successDiv = document.getElementById('form-success') as HTMLElement | null;
   const errorDiv = document.getElementById('form-error') as HTMLElement | null;
   const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+  const statusDiv = document.getElementById('form-status') as HTMLElement | null;
 
-  if (form && successDiv && errorDiv && submitBtn) init(form, successDiv, errorDiv, submitBtn);
+  if (form && successDiv && errorDiv && submitBtn && statusDiv) init(form, successDiv, errorDiv, submitBtn, statusDiv);
 
-  function init(form: HTMLFormElement, successDiv: HTMLElement, errorDiv: HTMLElement, submitBtn: HTMLButtonElement) {
+  function init(
+    form: HTMLFormElement,
+    successDiv: HTMLElement,
+    errorDiv: HTMLElement,
+    submitBtn: HTMLButtonElement,
+    statusDiv: HTMLElement,
+  ) {
+    // Textele noi ale acestei componente, într-un singur loc (de mutat în i18n).
+    const TEXT = {
+      antiSpamChecking: 'Verificare anti-spam…',
+      captchaUnavailableLead: 'Verificarea anti-spam nu s-a putut încărca. Scrie-ne la ',
+      captchaUnavailableCall: ' sau sună-ne la ',
+      captchaUnavailableOr: ' / ',
+    };
+
     // Permite debifarea unui radio prin click din nou
     let lastCheckedRadio: HTMLInputElement | null = null;
     document.querySelectorAll<HTMLInputElement>('input[name="interest"]').forEach((radio) => {
@@ -48,6 +63,15 @@
       { href: WA_URL, label: 'WhatsApp' },
       '.',
     ];
+    const CAPTCHA_UNAVAILABLE: Message = [
+      TEXT.captchaUnavailableLead,
+      { mail: MAIL },
+      TEXT.captchaUnavailableCall,
+      { href: `tel:${PHONE_TEL}`, label: PHONE_LABEL },
+      TEXT.captchaUnavailableOr,
+      { href: WA_URL, label: 'WhatsApp' },
+      '.',
+    ];
     const RATE_ERROR: Message = [
       'Am primit deja mai multe cereri de pe această rețea. Te rugăm să încerci din nou peste puțin timp sau să ne scrii la ',
       { mail: MAIL },
@@ -71,7 +95,7 @@
 
     const honeypot = form.querySelector<HTMLInputElement>('input[name="website"]');
 
-    // Cloudflare Turnstile: scriptul se încarcă la prima interacțiune cu formularul (nu la fiecare vizită).
+    // Cloudflare Turnstile: scriptul se încarcă doar la trimitere, după validarea locală (nu la focus, nu la vizită).
     interface TurnstileApi {
       render(
         container: HTMLElement,
@@ -107,7 +131,7 @@
         });
         // La eroare sau timeout se poate reîncerca la următoarea trimitere, dar întâi se scoate scriptul vechi
         // (și handlerele lui), ca reîncercarea să nu adauge un al doilea <script> Turnstile în pagină.
-        turnstileLoading = withTimeout(loading, SCRIPT_LOAD_TIMEOUT_MS, 'Turnstile: încărcare depășită').catch((error) => {
+        turnstileLoading = guardScriptLoad(loading).catch((error) => {
           script.onload = null;
           script.onerror = null;
           script.remove();
@@ -121,6 +145,10 @@
     function resetTurnstile() {
       const api = getTurnstile();
       if (api && widgetId !== null) api.reset(widgetId);
+    }
+
+    function setStatus(text: string) {
+      statusDiv.textContent = text;
     }
 
     // Timpul total (încărcare + execuție) e limitat în submitLead, de la început.
@@ -143,13 +171,13 @@
         api.reset(widgetId);
       }
       const id = widgetId;
-      return new Promise<string>((resolve, reject) => {
+      const token = await new Promise<string>((resolve, reject) => {
         pending = { resolve, reject };
         api.execute(id);
       });
+      setStatus(''); // tokenul a venit: urmează doar trimiterea, butonul rămâne „Trimitere…”
+      return token;
     }
-
-    form.addEventListener('focusin', () => void loadTurnstile().catch(() => {}), { once: true });
 
     // Locul implicit al mesajului: deasupra butonului.
     function showError(msg: Message, field?: HTMLElement | null) {
@@ -220,8 +248,9 @@
       if (!interest) return showError(FIELD_MESSAGES.interest, fieldFor('interest'));
       if (!gdpr) return showError(FIELD_MESSAGES.gdpr, fieldFor('gdpr'));
 
-      // UI: loading
+      // UI: loading (butonul „Trimitere…” + rândul de stare până vine tokenul)
       submit.busy();
+      setStatus(TEXT.antiSpamChecking);
 
       const params = new URLSearchParams(window.location.search);
       const result = await submitLead({
@@ -240,6 +269,7 @@
         reenable: submit.idle,
         resetWidget: resetTurnstile,
       });
+      setStatus('');
 
       switch (result.kind) {
         case 'success':
@@ -253,6 +283,10 @@
           break;
         case 'field':
           showError(FIELD_MESSAGES[result.code], fieldFor(result.code));
+          break;
+        case 'captcha_unavailable':
+          console.error('Turnstile indisponibil:', result.error);
+          showError(CAPTCHA_UNAVAILABLE);
           break;
         default:
           console.error('Form error:', result.error);

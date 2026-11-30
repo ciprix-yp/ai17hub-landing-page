@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { submitLead, withTimeout, createSubmitButton, FIELD_CODES } from '../src/lib/lead-form.js';
+import { submitLead, withTimeout, createSubmitButton, guardScriptLoad, CaptchaUnavailableError, SCRIPT_LOAD_TIMEOUT_MS, FIELD_CODES } from '../src/lib/lead-form.js';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -182,4 +182,48 @@ test('withTimeout: rezolva cu valoarea, respinge la timeout, curata timerul', as
   const p = withTimeout(new Promise(() => {}), 12_000, 'Turnstile: incarcare depasita', t2);
   t2.list[0].fn();
   await assert.rejects(p, /incarcare depasita/);
+});
+
+test('scriptul anti-spam blocat (onerror) => captcha_unavailable, fara fetch, buton reactivat, widget resetat', async () => {
+  const { calls, promise } = run({
+    getToken: async () => {
+      await guardScriptLoad(Promise.reject(new Error('Turnstile indisponibil')));
+      return 'tok';
+    },
+  });
+  const result = await promise;
+  assert.equal(result.kind, 'captcha_unavailable');
+  assert.ok(result.error instanceof CaptchaUnavailableError);
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.reenable, 1);
+  assert.equal(calls.reset, 1);
+});
+
+test('încărcarea scriptului nu vine în 12 s => captcha_unavailable (timer de 12 s), buton reactivat', async () => {
+  const timers = fakeTimers();
+  const never = new Promise(() => {});
+  const { calls, promise } = run({ getToken: async () => guardScriptLoad(never, SCRIPT_LOAD_TIMEOUT_MS, timers) });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(timers.list.length, 1);
+  assert.equal(timers.list[0].ms, 12_000);
+  timers.list[0].fn();
+  const result = await promise;
+  assert.equal(result.kind, 'captcha_unavailable');
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.reenable, 1);
+});
+
+test('guardScriptLoad: rezolvă cu valoarea când scriptul se încarcă la timp', async () => {
+  assert.equal(await guardScriptLoad(Promise.resolve('ok'), 12_000, fakeTimers()), 'ok');
+});
+
+test('token expirat / eșec de execuție (eroare simplă din getToken) rămâne eroare tehnică, nu captcha_unavailable', async () => {
+  const { calls, promise } = run({
+    getToken: async () => {
+      throw new Error('Turnstile a eșuat');
+    },
+  });
+  assert.equal((await promise).kind, 'technical');
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.reenable, 1);
 });
