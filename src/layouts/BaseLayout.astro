@@ -8,10 +8,13 @@ interface Props {
   ogImage?: string;
   /** Pagini care nu trebuie indexate (ex. 404). */
   noindex?: boolean;
+  /** Pagina are mișcare automată (slideshow, rotator); doar atunci apare butonul de pauză. */
+  motion?: boolean;
 }
 
 const {
   noindex = false,
+  motion = false,
   title = 'Avram Iancu 17 · HUB Constanța — Smart Urban Regeneration',
   description = 'Prima infrastructură mixtă din Dobrogea pentru arhitecți, ingineri, designeri și firme tech. Incubare, Digital Lab, Evenimente, Parteneri B2B. Constanța, 2026.',
   ogImage = 'https://ai17hub.ro/og-image.jpg',
@@ -83,7 +86,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
   <body>
     <a href="#main-content" class="skip-link">Sari la conținut</a>
     <slot />
-    <MotionToggle />
+    {motion && <MotionToggle />}
 
     <!-- Lenis smooth scroll — inițializat global -->
     <script>

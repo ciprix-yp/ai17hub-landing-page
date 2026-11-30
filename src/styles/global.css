@@ -50,6 +50,27 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Rezervă de metrici pentru Barlow: Arial redus la lățimea Barlow (măsurat), ca schimbul de font să nu mute rândurile
+   (CLS în hero). Valorile: lățimea Barlow / lățimea Arial pe același text, la 400, 600 și 700. */
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 400;
+  src: local("Arial");
+  size-adjust: 97.9%;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 91.9%;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 92.7%;
+}
+
 @theme {
   --color-ink: #1C1C1C;
   --color-charcoal: #2A2A2A;
@@ -61,7 +82,7 @@
   --color-cream: #F5F0E8;
   --color-warm: #FAF7F2;
 
-  --font-sans: "Barlow", Arial, sans-serif;
+  --font-sans: "Barlow", "Barlow Fallback", Arial, sans-serif;
   --font-editorial: Georgia, "Times New Roman", serif;
 }
 
@@ -74,7 +95,7 @@
   body {
     background-color: #1C1C1C;
     color: #E8DDD0;
-    font-family: "Barlow", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
     overflow-x: hidden;
   }
 
@@ -116,7 +137,7 @@
     justify-content: center;
     background-color: #00E676;
     color: #1C1C1C;
-    font-family: "Barlow", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
     font-weight: 700;
     font-size: 0.9375rem;
     letter-spacing: 0.02em;
@@ -138,7 +159,7 @@
     justify-content: center;
     border: 1px solid #00E676;
     color: #00E676;
-    font-family: "Barlow", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
     font-weight: 600;
     font-size: 0.9375rem;
     padding: 0.875rem 2rem;
@@ -153,7 +174,7 @@
   }
 
   .eyebrow {
-    font-family: "Barlow", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
     font-weight: 700;
     font-size: 0.6875rem;
     letter-spacing: 0.18em;
