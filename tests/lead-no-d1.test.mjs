@@ -16,7 +16,7 @@ const validBody = () => ({
   company: 'MASSTUDIO SRL',
   gdpr: true,
   turnstileToken: 'tok',
-  website: '',
+  hp_x7: '',
 });
 
 const makeRequest = (body = validBody(), { raw } = {}) =>
@@ -54,13 +54,23 @@ function setup({ env = {}, fetchOpts = {} } = {}) {
   const pending = [];
   const fullEnv = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEAD_NOTIFY_TO: 'office@ai17hub.ro', ...env };
   let counter = 0;
-  const deps = { fetchFn, now: () => NOW, randomId: () => `id-${(counter += 1)}`, waitUntil: (p) => pending.push(p) };
+  // sleep fals: se noteaza pauzele cerute, fara sa astepte
+  const sleeps = [];
+  const deps = {
+    fetchFn,
+    now: () => NOW,
+    randomId: () => `id-${(counter += 1)}`,
+    waitUntil: (p) => pending.push(p),
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
+  };
   const run = async (request = makeRequest()) => {
     const res = await handleLead(request, fullEnv, deps);
     await Promise.all(pending);
     return { res, json: await res.json() };
   };
-  return { fetchFn, run, env: fullEnv };
+  return { fetchFn, run, env: fullEnv, sleeps };
 }
 
 const SERVER_ERROR = { ok: false, error: 'server' };
@@ -91,38 +101,93 @@ test('fara D1: succes = 200 {ok:true}, un singur apel Resend, catre office@, far
   assert.ok(!JSON.stringify(mail.to).includes('ion@firmata.ro'), 'vizitatorul nu e destinatar');
 });
 
-test('fara D1: Resend cazut (500) => 500 server, nu 200', async () => {
-  const { res, json } = await quiet(() => setup({ fetchOpts: { resend: () => new Response('{}', { status: 500 }) } }).run());
-  assert.equal(res.status, 500);
-  assert.deepEqual(json, SERVER_ERROR);
-});
+// 5xx: o singura reincercare (dupa ~1 s), apoi 500 catre vizitator.
+for (const status of [500, 502, 503]) {
+  test(`fara D1: Resend raspunde ${status} => 2 apeluri (o reincercare dupa 1 s), apoi 500 server`, async () => {
+    const { fetchFn, run, sleeps } = setup({ fetchOpts: { resend: () => new Response('{"message":"x"}', { status }) } });
+    const { res, json } = await quiet(() => run());
+    assert.equal(res.status, 500);
+    assert.deepEqual(json, SERVER_ERROR);
+    assert.equal(resendCalls(fetchFn).length, 2);
+    assert.deepEqual(sleeps, [1000]);
+  });
+}
 
-for (const status of [403, 409, 422, 429, 502, 503]) {
-  test(`fara D1: Resend raspunde ${status} => 500 server, nu 200`, async () => {
-    const { fetchFn, run } = setup({ fetchOpts: { resend: () => new Response('{"message":"x"}', { status }) } });
+// 4xx: fara reincercare; 409 (conflict de idempotenta) nu devine niciodata 200.
+for (const status of [401, 403, 409, 422, 429]) {
+  test(`fara D1: Resend raspunde ${status} => 1 apel, fara reincercare, 500 server`, async () => {
+    const { fetchFn, run, sleeps } = setup({ fetchOpts: { resend: () => new Response('{"name":"validation_error","message":"x"}', { status }) } });
     const { res, json } = await quiet(() => run());
     assert.equal(res.status, 500);
     assert.deepEqual(json, SERVER_ERROR);
     assert.equal(resendCalls(fetchFn).length, 1, 'fara reincercari ascunse sau confirmare catre vizitator');
+    assert.deepEqual(sleeps, []);
   });
 }
 
-test('fara D1: Resend timeout (TimeoutError) => 500', async () => {
+test('fara D1: Resend 503 apoi 200 => 200 {ok:true}, acelasi corp si aceeasi cheie de idempotenta la reincercare', async () => {
+  let n = 0;
+  const { fetchFn, run } = setup({ fetchOpts: { resend: () => new Response('{}', { status: (n += 1) === 1 ? 503 : 200 }) } });
+  const { res, json } = await quiet(() => run());
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { ok: true });
+  const [first, second] = resendCalls(fetchFn);
+  assert.equal(resendCalls(fetchFn).length, 2);
+  assert.equal(first.init.body, second.init.body, 'corpul serializat o data');
+  assert.equal(first.init.headers['Idempotency-Key'], 'lead-notify-id-1');
+  assert.equal(second.init.headers['Idempotency-Key'], first.init.headers['Idempotency-Key']);
+  assert.ok(second.init.signal instanceof AbortSignal);
+});
+
+test('fara D1: Resend timeout (TimeoutError) => 2 apeluri, apoi 500', async () => {
   const resend = () => {
     throw new DOMException('The operation timed out.', 'TimeoutError');
   };
-  const { res, json } = await quiet(() => setup({ fetchOpts: { resend } }).run());
+  const { fetchFn, run, sleeps } = setup({ fetchOpts: { resend } });
+  const { res, json } = await quiet(() => run());
   assert.equal(res.status, 500);
   assert.deepEqual(json, SERVER_ERROR);
+  assert.equal(resendCalls(fetchFn).length, 2);
+  assert.deepEqual(sleeps, [1000]);
 });
 
-test('fara D1: Resend exceptie de retea (fetch arunca) => 500', async () => {
+test('fara D1: Resend exceptie de retea (fetch arunca) => 2 apeluri, apoi 500; a doua incercare reuseste => 200', async () => {
   const resend = () => {
     throw new TypeError('fetch failed');
   };
-  const { res, json } = await quiet(() => setup({ fetchOpts: { resend } }).run());
+  const failing = setup({ fetchOpts: { resend } });
+  const { res, json } = await quiet(() => failing.run());
   assert.equal(res.status, 500);
   assert.deepEqual(json, SERVER_ERROR);
+  assert.equal(resendCalls(failing.fetchFn).length, 2);
+  let n = 0;
+  const flaky = setup({
+    fetchOpts: {
+      resend: () => {
+        if ((n += 1) === 1) throw new TypeError('fetch failed');
+        return new Response('{}', { status: 200 });
+      },
+    },
+  });
+  const ok = await quiet(() => flaky.run());
+  assert.equal(ok.res.status, 200);
+  assert.equal(resendCalls(flaky.fetchFn).length, 2);
+});
+
+test('Resend: se logheaza codul si numele erorii, fara date personale; mesajul din raspuns nu se logheaza', async () => {
+  const captured = [];
+  const prev = { error: console.error, warn: console.warn };
+  console.error = (...args) => captured.push(args.join(' '));
+  console.warn = () => {};
+  try {
+    await setup({ fetchOpts: { resend: () => new Response('{"name":"daily_quota_exceeded","message":"ion@firmata.ro"}', { status: 429 }) } }).run();
+  } finally {
+    Object.assign(console, prev);
+  }
+  const line = captured.find((l) => l.includes('Resend'));
+  assert.ok(line, 'linia de log lipseste');
+  assert.match(line, /429 daily_quota_exceeded/);
+  assert.ok(!captured.join('\n').includes('ion@firmata.ro'));
 });
 
 test('fara D1: RESEND_API_KEY lipsa in productie => 500, fara apel Resend', async () => {
@@ -192,7 +257,8 @@ test('D1 prezent dar cade (INSERT arunca) SI Resend cade => 500, nu succes fals'
   const { res, json } = await quiet(() => run());
   assert.equal(res.status, 500);
   assert.deepEqual(json, SERVER_ERROR);
-  assert.equal(resendCalls(fetchFn).length, 1, 'doar notificarea, fara confirmare');
+  assert.equal(resendCalls(fetchFn).length, 2, 'doar notificarea (cu o reincercare), fara confirmare');
+  for (const call of resendCalls(fetchFn)) assert.deepEqual(JSON.parse(call.init.body).to, ['office@ai17hub.ro']);
 });
 
 test('D1 prezent dar cade, Resend functioneaza => 200 (notificarea e urma), fara confirmare catre vizitator', async () => {

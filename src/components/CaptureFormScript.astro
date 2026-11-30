@@ -5,6 +5,7 @@
 
 <script>
   import { submitLead, guardScriptLoad, createSubmitButton } from '../lib/lead-form.js';
+  import { isValidEmail } from '../lib/email.js';
 
   const form = document.getElementById('capture-form') as HTMLFormElement | null;
   const successDiv = document.getElementById('form-success') as HTMLElement | null;
@@ -97,7 +98,7 @@
       return fieldId ? document.getElementById(fieldId) : null;
     }
 
-    const honeypot = form.querySelector<HTMLInputElement>('input[name="website"]');
+    const honeypot = form.querySelector<HTMLInputElement>('input[name="hp_x7"]');
 
     // Cloudflare Turnstile: scriptul se încarcă doar la trimitere, după validarea locală (nu la focus, nu la vizită).
     interface TurnstileApi {
@@ -248,7 +249,7 @@
 
       // Validare client-side
       if (!name) return showError(FIELD_MESSAGES.name, fieldFor('name'));
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError(FIELD_MESSAGES.email, fieldFor('email'));
+      if (!email || !isValidEmail(email)) return showError(FIELD_MESSAGES.email, fieldFor('email'));
       if (!interest) return showError(FIELD_MESSAGES.interest, fieldFor('interest'));
       if (!gdpr) return showError(FIELD_MESSAGES.gdpr, fieldFor('gdpr'));
 
@@ -267,7 +268,7 @@
           utm_source: params.get('utm_source'),
           utm_medium: params.get('utm_medium'),
           utm_campaign: params.get('utm_campaign'),
-          website: honeypot?.value ?? '',
+          hp_x7: honeypot?.value ?? '',
         },
         getToken: getTurnstileToken,
         reenable: submit.idle,

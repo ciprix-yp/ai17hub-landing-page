@@ -18,7 +18,7 @@ const validBody = () => ({
   gdpr: true,
   utm_source: 'qr',
   turnstileToken: 'tok',
-  website: '',
+  hp_x7: '',
 });
 
 function makeRequest(body, { origin = ORIGIN, headers = {}, raw } = {}) {
@@ -83,7 +83,8 @@ function setup(envOverrides = {}, fetchOpts = {}) {
   const pendingWork = [];
   const env = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEAD_NOTIFY_TO: 'office@ai17hub.ro', LEADS_DB: db, ...envOverrides };
   let counter = 0;
-  const deps = { fetchFn, now: () => NOW, randomId: () => `id-${(counter += 1)}`, waitUntil: (p) => pendingWork.push(p) };
+  // sleep fals: reincercarea Resend nu asteapta 1 s in teste
+  const deps = { fetchFn, now: () => NOW, randomId: () => `id-${(counter += 1)}`, waitUntil: (p) => pendingWork.push(p), sleep: async () => {} };
   const run = async (request) => {
     const res = await handleLead(request, env, deps);
     await Promise.all(pendingWork);
@@ -182,13 +183,25 @@ test('Origin gresit sau lipsa => 403 origin, fara efecte', async () => {
   }
 });
 
-test('honeypot completat: 200 fals, fara salvare, fara email, fara Turnstile', async () => {
-  const { db, fetchFn, run } = setup();
-  const { res, json } = await run(makeRequest({ ...validBody(), website: 'http://spam.example' }));
-  assert.equal(res.status, 200);
-  assert.deepEqual(json, { ok: true });
-  assert.equal(db.rows.length, 0);
-  assert.equal(fetchFn.calls.length, 0);
+test('honeypot completat: 400 invalid (nu succes fals), fara salvare, fara email, fara Turnstile', async () => {
+  for (const trap of ['http://spam.example', 'x', true, 5, ['a']]) {
+    const { db, fetchFn, run } = setup();
+    const { res, json } = await run(makeRequest({ ...validBody(), hp_x7: trap }));
+    assert.equal(res.status, 400, JSON.stringify(trap));
+    assert.deepEqual(json, { ok: false, error: 'invalid' });
+    assert.equal(db.rows.length, 0);
+    assert.equal(fetchFn.calls.length, 0, 'tokenul nu se consuma');
+  }
+});
+
+test('honeypot: campul vechi `website` se ignora (pagini din cache), iar hp_x7 gol sau lipsa trece', async () => {
+  for (const patch of [{ website: 'http://spam.example' }, { hp_x7: '   ' }, { hp_x7: null }]) {
+    const { res, json } = await setup().run(makeRequest({ ...validBody(), ...patch }));
+    assert.equal(res.status, 200, JSON.stringify(patch));
+    assert.deepEqual(json, { ok: true });
+  }
+  const { hp_x7: _omit, ...withoutTrap } = validBody();
+  assert.equal((await setup().run(makeRequest(withoutTrap))).res.status, 200);
 });
 
 test('Turnstile invalid => 403 captcha, fara salvare', async () => {
@@ -612,7 +625,7 @@ test('normalizeEmail: litere mici, fara punct final in domeniu, fara +tag, gmail
 
 test('confirmare: variantele aceluiasi email (gmail, +tag, punct final) primesc o singura confirmare', async () => {
   const s = setup();
-  const variants = ['ion.popescu@gmail.com', 'ionpopescu+a@gmail.com', 'IonPopescu@googlemail.com', 'i.o.n.popescu@gmail.com.'];
+  const variants = ['ion.popescu@gmail.com', 'ionpopescu+a@gmail.com', 'IonPopescu@googlemail.com', 'i.o.n.popescu@Gmail.COM'];
   let n = 0;
   for (const email of variants) {
     n += 1;
@@ -733,7 +746,7 @@ test('concurenta: nu depaseste plafonul de randuri per IP chiar cu cereri interc
 test('concurenta: o singura confirmare per email_key, chiar cu cereri intercalate', async () => {
   for (let round = 0; round < 5; round += 1) {
     const s = concurrentSetup();
-    const emails = ['a.b@gmail.com', 'ab+x@gmail.com', 'AB@googlemail.com', 'a.b@gmail.com.', 'ab@gmail.com', 'a.b+y@gmail.com'];
+    const emails = ['a.b@gmail.com', 'ab+x@gmail.com', 'AB@googlemail.com', 'a.b@GMAIL.com', 'ab@gmail.com', 'a.b+y@gmail.com'];
     const statuses = await Promise.all(
       emails.map((email, i) => s.send(makeRequest({ ...validBody(), email }, { headers: { 'CF-Connecting-IP': `203.0.113.${10 + i}` } }))),
     );

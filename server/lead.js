@@ -1,6 +1,8 @@
 // Logica formularului de pre-lansare (POST /api/lead), folosita de functions/api/lead.js.
-// Fara dependente: ruleaza in Cloudflare Pages Functions si in `node --test`.
+// Fara dependente externe: ruleaza in Cloudflare Pages Functions si in `node --test`.
 // Tot ce tine de runtime (fetch, D1, ceas, waitUntil) intra prin parametri, ca sa poata fi inlocuit in teste.
+
+import { isValidEmail } from '../src/lib/email.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
 export const MAX_LEADS_PER_IP_PER_HOUR = 20;
@@ -25,14 +27,16 @@ const PREVIEW_PAGES_HOST = /^[a-z0-9-]+\.ai17hub-landing-page\.pages\.dev$/;
 const TEST_SECRET_KEY = /^[123]x0+AA$/;
 const TEST_HOSTNAME = 'example.com';
 const FETCH_TIMEOUT_MS = 8000;
+const RETRY_DELAY_MS = 1000;
 // Caractere de control, zero-width si bidi (inclusiv separatoarele de linie Unicode): nu au ce cauta in nume/companie.
 // TAB-ul se transforma intai in spatiu (TAB_RE), deci nu se respinge.
 const TAB_RE = /\t/g;
 const CONTROL_OR_BIDI = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/;
 const DEFAULT_TO = 'office@ai17hub.ro';
 const DEFAULT_FROM = 'AI17 HUB <noreply@ai17hub.ro>';
-// Aceeasi regula ca in formular (src/components/CaptureForm.astro).
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Numele campului-capcana: identic in CaptureForm.astro si CaptureFormScript.astro (test de contract).
+// Neutru, ca managerii de parole sa nu-l completeze; vechiul `website` se ignora (pagini din cache).
+export const HONEYPOT_FIELD = 'hp_x7';
 const UTM_REGEX = /^[\w.-]{1,100}$/;
 const TOKEN_MAX_LENGTH = 2048;
 
@@ -164,7 +168,7 @@ export function parseLead(payload) {
   const name = trimmed(payload.name).replace(TAB_RE, ' ');
   if (name.length < 1 || name.length > 120 || CONTROL_OR_BIDI.test(name)) return { ok: false, error: 'name' };
   const email = trimmed(payload.email);
-  if (email.length > 254 || !EMAIL_REGEX.test(email)) return { ok: false, error: 'email' };
+  if (!isValidEmail(email)) return { ok: false, error: 'email' };
   if (typeof payload.interest !== 'string' || !INTERESTS.includes(payload.interest)) return { ok: false, error: 'interest' };
   if (payload.gdpr !== true) return { ok: false, error: 'gdpr' };
 
@@ -227,54 +231,87 @@ export function confirmEmail() {
 
 const addressList = (value) => String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
 
+/** Lista de destinatari; goala (sau doar virgule/spatii) => implicitul, aplicat DUPA parsare. */
+const recipients = (value) => {
+  const list = addressList(value);
+  return list.length > 0 ? list : [DEFAULT_TO];
+};
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Numele erorii Resend (ex. `daily_quota_exceeded`), doar daca are forma asteptata: niciodata mesajul (poate contine adrese). */
+async function resendErrorName(response) {
+  try {
+    const name = (await response.json())?.name;
+    return typeof name === 'string' && /^[a-z_]{1,50}$/.test(name) ? name : '';
+  } catch (_error) {
+    return '';
+  }
+}
+
 /**
  * Trimite un email prin Resend. In afara productiei NU trimite niciodata (nici cu RESEND_API_KEY setat): doar loghează,
  * fara date personale. Poarta e prima instrucțiune, inaintea citirii cheii.
+ * O singura reincercare (dupa ~1 s, acelasi corp si aceeasi cheie de idempotenta) la timeout, eroare de retea sau 5xx;
+ * niciodata pe 4xx (401/403/409/422/429). Buget: 8 s + 1 s + 8 s, sub cele 30 s ale clientului.
  * @returns {Promise<boolean>} true daca a plecat efectiv; false daca a fost doar logat
  */
-async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text }, environment) {
+async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text }, environment, sleep = defaultSleep) {
   if (environment !== 'production') {
     console.log(`lead: email ${kind} simulat (preview), nu a plecat nimic, id=${id}`);
     return false;
   }
   if (!env.RESEND_API_KEY) throw new Error('RESEND_API_KEY lipseste');
-  const response = await fetchFn(RESEND_URL, {
-    method: 'POST',
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': `lead-${kind}-${id}`,
-    },
-    body: JSON.stringify({
-      from: env.LEAD_FROM || DEFAULT_FROM,
-      to,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-      subject,
-      text,
-    }),
+  // Corpul se serializeaza O data: reincercarea trimite exact aceiasi octeti.
+  const body = JSON.stringify({
+    from: env.LEAD_FROM || DEFAULT_FROM,
+    to,
+    ...(replyTo ? { reply_to: replyTo } : {}),
+    subject,
+    text,
   });
-  if (!response.ok) throw new Error(`Resend HTTP ${response.status}`);
-  return true;
+  const headers = {
+    Authorization: `Bearer ${env.RESEND_API_KEY}`,
+    'Content-Type': 'application/json',
+    'Idempotency-Key': `lead-${kind}-${id}`,
+  };
+  for (let attempt = 1; ; attempt += 1) {
+    let response;
+    try {
+      response = await fetchFn(RESEND_URL, { method: 'POST', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers, body });
+    } catch (error) {
+      if (attempt >= 2) throw error;
+      console.warn(`lead: Resend ${kind} fara raspuns (${error?.name ?? 'eroare'}), reincerc o data`);
+      await sleep(RETRY_DELAY_MS);
+      continue;
+    }
+    if (response.ok) return true;
+    const name = await resendErrorName(response);
+    console.error(['lead: Resend', kind, 'a raspuns', response.status, name].filter(Boolean).join(' '));
+    if (response.status < 500 || attempt >= 2) throw new Error(`Resend HTTP ${response.status}`);
+    await sleep(RETRY_DELAY_MS);
+  }
 }
 
 /** Confirmarea catre vizitator: decizia (productie, salvat, primul pe email_key, sub plafon) o ia shouldConfirm. */
 const confirmAllowed = (lead) => lead.sendConfirm === true && lead.environment === 'production';
 
-const sendNotify = (env, fetchFn, lead) =>
+const sendNotify = (env, fetchFn, lead, sleep) =>
   sendEmail(
     env,
     fetchFn,
-    { id: lead.id, kind: 'notify', to: addressList(env.LEAD_NOTIFY_TO || DEFAULT_TO), replyTo: lead.email, ...notifyEmail(lead) },
+    { id: lead.id, kind: 'notify', to: recipients(env.LEAD_NOTIFY_TO), replyTo: lead.email, ...notifyEmail(lead) },
     lead.environment,
+    sleep,
   );
 
-const sendConfirm = (env, fetchFn, lead) =>
+const sendConfirm = (env, fetchFn, lead, sleep) =>
   sendEmail(
     env,
     fetchFn,
-    { id: lead.id, kind: 'confirm', to: [lead.email], replyTo: addressList(env.LEAD_NOTIFY_TO || DEFAULT_TO)[0], ...confirmEmail() },
+    { id: lead.id, kind: 'confirm', to: [lead.email], replyTo: recipients(env.LEAD_NOTIFY_TO)[0], ...confirmEmail() },
     lead.environment,
+    sleep,
   );
 
 async function mark(db, id, column, error, now) {
@@ -299,20 +336,30 @@ async function mark(db, id, column, error, now) {
 }
 
 /** Notificare + confirmare, cu rezultatul notat in D1 (daca exista). Nu arunca niciodata. */
-async function sendBoth(env, fetchFn, lead, now) {
+async function sendBoth(env, fetchFn, lead, now, sleep) {
   try {
-    if (await sendNotify(env, fetchFn, lead)) await mark(env.LEADS_DB, lead.id, 'notify_sent_at', null, now);
+    if (await sendNotify(env, fetchFn, lead, sleep)) await mark(env.LEADS_DB, lead.id, 'notify_sent_at', null, now);
   } catch (error) {
     console.error('lead: notificarea a esuat', error);
     await mark(env.LEADS_DB, lead.id, 'notify_sent_at', error, now);
   }
   if (!confirmAllowed(lead)) return;
   try {
-    if (await sendConfirm(env, fetchFn, lead)) await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', null, now);
+    if (await sendConfirm(env, fetchFn, lead, sleep)) await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', null, now);
   } catch (error) {
     console.error('lead: confirmarea a esuat', error);
     await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', error, now);
   }
+}
+
+// Coduri siteverify care tin de configuratie sau de serviciu (500), nu de vizitator (403).
+const TURNSTILE_SERVER_CODES = new Set(['missing-input-secret', 'invalid-input-secret', 'bad-request', 'internal-error']);
+const TURNSTILE_CODE_FORMAT = /^[a-z-]{1,40}$/;
+
+/** Cel mult 5 coduri `error-codes`, doar sirurile cu forma asteptata (nu se logheaza nimic altceva din raspuns). */
+function turnstileCodes(result) {
+  const list = Array.isArray(result?.['error-codes']) ? result['error-codes'] : [];
+  return list.filter((code) => typeof code === 'string' && TURNSTILE_CODE_FORMAT.test(code)).slice(0, 5);
 }
 
 /** Verifica tokenul Turnstile. @returns {'ok'|'invalid'|'error'} */
@@ -320,16 +367,25 @@ async function verifyTurnstile(env, fetchFn, token, ip, requestHostname) {
   const production = environmentOf(requestHostname) === 'production';
   const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token });
   if (ip) body.set('remoteip', ip);
+  let response;
   let result;
   try {
-    const response = await fetchFn(TURNSTILE_VERIFY_URL, { method: 'POST', body, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (!response.ok) return 'error';
+    response = await fetchFn(TURNSTILE_VERIFY_URL, { method: 'POST', body, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // JSON-ul se citeste INAINTE de response.ok: Cloudflare explica respingerea in `error-codes`, uneori cu status non-2xx.
     result = await response.json();
   } catch (error) {
-    console.error('lead: siteverify a esuat', error);
+    console.error(`lead: siteverify a esuat (retea sau raspuns non-JSON): ${error?.name ?? 'eroare'}`);
     return 'error';
   }
-  if (result?.success !== true) return 'invalid';
+  if (result?.success !== true) {
+    const codes = turnstileCodes(result);
+    console.warn(`lead: siteverify respins (HTTP ${response.status}): ${codes.join(',') || '-'}`);
+    if (codes.some((code) => TURNSTILE_SERVER_CODES.has(code))) return 'error';
+    // Fara niciun cod si cu status non-2xx e o cadere a serviciului, nu un token gresit.
+    if (!response.ok && codes.length === 0) return 'error';
+    return 'invalid';
+  }
+  if (!response.ok) return 'error';
   if (production) {
     // Productia: hostname-ul tokenului == hostul cererii (www nu valideaza apex si invers); cheia de test e respinsa.
     if (result.metadata?.result_with_testing_key === true) return 'invalid';
@@ -421,7 +477,7 @@ async function purgeOldIps(db, now) {
  * Procesarea unei cereri POST /api/lead.
  * @param {Request} request
  * @param {Record<string, any>} env  TURNSTILE_SECRET_KEY, RESEND_API_KEY, LEAD_NOTIFY_TO, LEAD_FROM, LEADS_DB (optionale in afara de secretul Turnstile)
- * @param {{ waitUntil?: (p: Promise<unknown>) => void, fetchFn?: typeof fetch, now?: () => Date, randomId?: () => string }} [deps]
+ * @param {{ waitUntil?: (p: Promise<unknown>) => void, fetchFn?: typeof fetch, now?: () => Date, randomId?: () => string, sleep?: (ms: number) => Promise<void> }} [deps]
  * @returns {Promise<Response>}
  */
 export async function handleLead(request, env, deps = {}) {
@@ -429,6 +485,7 @@ export async function handleLead(request, env, deps = {}) {
   const now = deps.now ?? (() => new Date());
   const randomId = deps.randomId ?? (() => crypto.randomUUID());
   const waitUntil = deps.waitUntil ?? ((promise) => void promise.catch(() => {}));
+  const sleep = deps.sleep ?? defaultSleep;
   const url = new URL(request.url);
   const environment = environmentOf(url.hostname);
   // Preview: raspunsul spune explicit ca nimic nu a plecat; productia raspunde exact { ok: true }.
@@ -450,10 +507,12 @@ export async function handleLead(request, env, deps = {}) {
   }
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return fail('invalid', 400);
 
-  // 3. Honeypot: raspuns "succes" fals, fara efecte
-  if (typeof payload.website === 'string' && payload.website.trim() !== '') {
-    console.warn('lead: honeypot completat, cerere ignorata');
-    return jsonResponse({ ok: true });
+  // 3. Honeypot: 400 invalid (nu succes fals: un om caruia managerul de parole i-a completat campul trebuie sa vada
+  // mesajul cu contactele). Inainte de siteverify, deci tokenul nu se consuma. Vechiul `website` se ignora.
+  const trap = payload[HONEYPOT_FIELD];
+  if (trap !== undefined && trap !== null && (typeof trap !== 'string' || trap.trim() !== '')) {
+    console.warn('lead: honeypot completat, cerere respinsa');
+    return fail('invalid', 400);
   }
 
   // 4. Validarea campurilor, inaintea Turnstile (tokenul e de unica folosinta)
@@ -512,14 +571,14 @@ export async function handleLead(request, env, deps = {}) {
   if (stored) {
     // Decizia de confirmare se ia dupa INSERT; fara D1 sau fara lead salvat nu se confirma niciodata.
     lead.sendConfirm = await shouldConfirm(db, lead, now);
-    waitUntil(sendBoth(env, fetchFn, lead, now));
+    waitUntil(sendBoth(env, fetchFn, lead, now, sleep));
     return okResponse();
   }
 
   // Fara jurnal, notificarea e singura urma: se trimite sincron, iar daca pica, cererea esueaza.
   // Confirmarea catre vizitator se activeaza odata cu D1 (fara jurnal nu exista dedupe, plafon sau rate limit).
   try {
-    await sendNotify(env, fetchFn, lead);
+    await sendNotify(env, fetchFn, lead, sleep);
   } catch (error) {
     console.error('lead: notificarea a esuat si D1 nu e disponibil', error);
     return fail('server', 500);
