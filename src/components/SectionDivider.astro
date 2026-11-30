@@ -1,6 +1,9 @@
 ---
+import { Image } from 'astro:assets';
+import { render } from '../lib/renders';
+
 // Separator grafic între secțiunea narativă și grid-ul de trasee
-// Folosește render-10 ca fundalul cu overlay puternic
+// Fundal: fațada clădirii, cu overlay puternic
 ---
 
 <div
@@ -8,11 +11,16 @@
   aria-hidden="true"
 >
   <!-- Imagine de fundal -->
-  <img
-    src="/renders/hub-exterior.jpg"
+  <Image
+    src={render('hub-exterior')}
     alt="Fațada clădirii Avram Iancu 17 — HUB Constanța"
+    widths={[480, 768, 1280, 1920]}
+    sizes="100vw"
+    format="webp"
+    quality={70}
     class="divider-img absolute inset-0 w-full h-full object-cover"
     loading="lazy"
+    decoding="async"
   />
 
   <!-- Overlay gradient puternic -->

@@ -1,11 +1,14 @@
 ---
+import { Image } from 'astro:assets';
+import { render } from '../lib/renders';
+
 const floors = [
   {
     id: 'parter',
     label: 'Parter',
     title: 'Parter — Public, vibrant, punct de întâlnire.',
     body: 'Bistro · Recepție · Lobby · 2 Săli multifuncționale (65–100 locuri) · Atelier 3D + Plotter. Deschis publicului în zilele de evenimente.',
-    images: ['/renders/parter-01.jpg', '/renders/parter-02.jpg', '/renders/parter-03.jpg'],
+    images: ['parter-01', 'parter-02', 'parter-03'],
     imageAlt: 'Parter AI17 HUB — zona publică și recepție',
     specs: ['2 Săli multifuncționale (65–100 locuri)', 'Bistro: 60 locuri', 'Atelier 3D și machetare', 'Echipamente de scanare'],
   },
@@ -14,12 +17,7 @@ const floors = [
     label: 'Supantă',
     title: 'Supantă — Privată, productivă.',
     body: '',
-    images: [
-      '/renders/supanta-01.jpg', '/renders/supanta-02.jpg', '/renders/supanta-03.jpg',
-      '/renders/supanta-04.jpg', '/renders/supanta-05.jpg', '/renders/supanta-06.jpg',
-      '/renders/supanta-07.jpg', '/renders/supanta-08.jpg', '/renders/supanta-09.jpg',
-      '/renders/supanta-10.jpg',
-    ],
+    images: Array.from({ length: 10 }, (_, i) => `supanta-${String(i + 1).padStart(2, '0')}`),
     imageAlt: 'Supantă AI17 HUB — birouri private și săli de ședință',
     specs: ['Săli de ședință', 'Zonă de relaxare', 'Spațiu de joacă pentru copii', '4 birouri private (2–12 persoane)', 'Acces 24/7'],
   },
@@ -28,7 +26,7 @@ const floors = [
     label: 'Mansardă',
     title: 'Mansardă — Luminoasă, deschisă. Inima comunității.',
     body: 'Open space 36 posturi',
-    images: ['/renders/mansarda-01.jpg', '/renders/mansarda-02.jpg', '/renders/mansarda-03.jpg'],
+    images: ['mansarda-01', 'mansarda-02', 'mansarda-03'],
     imageAlt: 'Mansardă AI17 HUB — open space cu grinzi originale din 1906',
     specs: ['Lab BIM/LIDAR', 'Grinzi de lemn originale 1906', 'Birouri individuale (1–3 locuri)', 'Săli de ședințe', 'Bibliotecă de produse — exclusiv parteneri'],
   },
@@ -117,10 +115,14 @@ const floors = [
             data-floor-id={floor.id}
             style="min-height: 320px;"
           >
-            {floor.images.map((src, j) => (
-              <img
-                src={src}
+            {floor.images.map((id, j) => (
+              <Image
+                src={render(id)}
                 alt={j === 0 ? floor.imageAlt : ''}
+                widths={[480, 768, 1120]}
+                sizes="(min-width: 768px) 560px, calc(100vw - 48px)"
+                format="webp"
+                quality={70}
                 class="floor-slide absolute inset-0 w-full h-full object-cover"
                 style={`opacity: ${j === 0 ? 1 : 0}; transition: opacity 0.7s ease;`}
                 loading={i === 0 && j === 0 ? 'eager' : 'lazy'}

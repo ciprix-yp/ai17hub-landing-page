@@ -1,12 +1,8 @@
 ---
-const statusPhotos = [
-  '/renders/status-01.jpg',
-  '/renders/status-02.jpg',
-  '/renders/status-03.jpg',
-  '/renders/status-04.jpg',
-  '/renders/status-05.jpg',
-  '/renders/status-06.jpg',
-];
+import { Image } from 'astro:assets';
+import { render } from '../lib/renders';
+
+const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'status-05', 'status-06'];
 ---
 
 <section id="jurnal" class="bg-charcoal py-20 md:py-28" aria-labelledby="journal-title">
@@ -28,13 +24,17 @@ const statusPhotos = [
 
     <!-- Slideshow rapid status -->
     <div class="reveal-j relative mx-auto overflow-hidden" style="max-width: 860px; aspect-ratio: 16/9;">
-      {statusPhotos.map((src, i) => (
-        <img
-          src={src}
+      {statusPhotos.map((id, i) => (
+        <Image
+          src={render(id)}
           alt={`Jurnal șantier AI17 HUB — foto ${i + 1}`}
+          widths={[480, 860, 1280]}
+          sizes="(min-width: 908px) 860px, calc(100vw - 48px)"
+          format="webp"
+          quality={70}
           class="journal-slide absolute inset-0 w-full h-full object-cover"
           style={`opacity: ${i === 0 ? 1 : 0}; transition: opacity 0.5s ease;`}
-          loading={i === 0 ? 'eager' : 'lazy'}
+          loading="lazy"
           decoding="async"
         />
       ))}
