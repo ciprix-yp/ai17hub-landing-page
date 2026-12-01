@@ -11,10 +11,10 @@ export const IP_RETENTION_MS = 24 * 3_600_000;
 export const EMAIL_CONFIRM_WINDOW_MS = 24 * 3_600_000;
 /** Plafon global: peste atatea confirmari trimise in ultima ora, restul se omit (notificarea interna merge mereu). */
 export const MAX_CONFIRMATIONS_PER_HOUR = 30;
-// Data publicarii politicii de confidentialitate = DATA_PUBLICARII din src/lib/firm.js (azi 2026-12-01).
+// Data publicarii politicii de confidentialitate = DATA_PUBLICARII din src/lib/firm.js (azi 2026-12-02).
 // Se tine in pas cu ea; tests/legal-consistency.test.mjs pica daca difera. Nu importam firm.js aici: serverul
 // ruleaza in Pages Functions, separat de build-ul site-ului.
-export const CONSENT_VERSION = 'confidentialitate-2026-12-01';
+export const CONSENT_VERSION = 'confidentialitate-2026-12-02';
 export const SOURCE = 'landing-prelaunch';
 export const INTERESTS = ['incubare', 'partener', 'evenimente', 'lab', 'curios'];
 /** Limbile formularului (pagina `/` = ro, `/en/` = en). */
