@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { submitLead, withTimeout, createSubmitButton, guardScriptLoad, CaptchaUnavailableError, SCRIPT_LOAD_TIMEOUT_MS, FIELD_CODES } from '../src/lib/lead-form.js';
+import { submitLead, withTimeout, createSubmitButton, clearConsentErrorOnCheck, guardScriptLoad, CaptchaUnavailableError, SCRIPT_LOAD_TIMEOUT_MS, FIELD_CODES } from '../src/lib/lead-form.js';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -20,7 +20,7 @@ function fakeTimers() {
 }
 
 function run(overrides = {}) {
-  const calls = { reenable: 0, reset: 0, fetch: [] };
+  const calls = { busy: 0, reenable: 0, reset: 0, fetch: [] };
   const timers = fakeTimers();
   const options = {
     payload: { name: 'Ion', email: 'ion@firma.ro' },
@@ -28,6 +28,9 @@ function run(overrides = {}) {
     fetchFn: async (url, init) => {
       calls.fetch.push({ url, init });
       return json(200, { ok: true });
+    },
+    busy: () => {
+      calls.busy += 1;
     },
     reenable: () => {
       calls.reenable += 1;
@@ -169,15 +172,20 @@ test('C2: butonul real (DOM fals) e reactivat cu eticheta de repaus chiar daca r
     ]) {
       const button = { disabled: false, textContent: 'Trimite' };
       const submit = createSubmitButton(button, { label: 'Trimite', busyLabel: 'Trimitere…' });
-      submit.busy();
-      assert.deepEqual(button, { disabled: true, textContent: 'Trimitere…' });
+      let busyDuringToken = null;
       await run({
         fetchFn,
+        getToken: async () => {
+          busyDuringToken = { ...button };
+          return 'tok';
+        },
+        busy: submit.busy,
         reenable: submit.idle,
         resetWidget: () => {
           throw new Error('reset a aruncat');
         },
       }).promise;
+      assert.deepEqual(busyDuringToken, { disabled: true, textContent: 'Trimitere…' }, 'submitLead pune butonul pe busy inainte de token');
       assert.equal(button.disabled, expectDisabled);
       assert.equal(button.textContent, expectDisabled ? 'Trimitere…' : 'Trimite');
     }
@@ -238,4 +246,54 @@ test('token expirat / eșec de execuție (eroare simplă din getToken) rămâne 
   assert.equal((await promise).kind, 'technical');
   assert.equal(calls.fetch.length, 0);
   assert.equal(calls.reenable, 1);
+});
+
+test('busy se apeleaza o data, inaintea tokenului; reenable/resetWidget/busy lipsa => TypeError fara niciun efect', async () => {
+  const order = [];
+  await run({
+    busy: () => order.push('busy'),
+    getToken: async () => {
+      order.push('token');
+      return 'tok';
+    },
+  }).promise;
+  assert.deepEqual(order, ['busy', 'token']);
+  for (const name of ['busy', 'reenable', 'resetWidget']) {
+    const { calls, promise } = run({ [name]: undefined });
+    await assert.rejects(promise, new RegExp(`„${name}” e obligatoriu`));
+    assert.equal(calls.fetch.length, 0, `fara ${name} nu pleaca nicio cerere`);
+  }
+  await assert.rejects(submitLead({ payload: {}, getToken: async () => 'tok' }), TypeError);
+});
+
+test('busy care arunca => esec tehnic, butonul reactivat', async () => {
+  const quietError = console.error;
+  console.error = () => {};
+  try {
+    const { calls, promise } = run({
+      busy: () => {
+        throw new Error('busy a aruncat');
+      },
+    });
+    assert.equal((await promise).kind, 'technical');
+    assert.equal(calls.reenable, 1);
+    assert.equal(calls.fetch.length, 0);
+  } finally {
+    console.error = quietError;
+  }
+});
+
+test('bifarea acordului curata eroarea GDPR (doar cand e bifat si marcat invalid)', () => {
+  let listener = null;
+  const box = { checked: false, attrs: { 'aria-invalid': 'true' }, getAttribute(n) { return this.attrs[n] ?? null; }, addEventListener: (_t, fn) => { listener = fn; } };
+  let cleared = 0;
+  clearConsentErrorOnCheck(box, () => { cleared += 1; });
+  listener(); // inca nebifat
+  assert.equal(cleared, 0);
+  box.checked = true;
+  listener();
+  assert.equal(cleared, 1);
+  box.attrs = {}; // eroarea a fost alta / deja curatata
+  listener();
+  assert.equal(cleared, 1);
 });

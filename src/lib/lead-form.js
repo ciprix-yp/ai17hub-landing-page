@@ -83,25 +83,41 @@ export function createSubmitButton(button, { label, busyLabel }) {
 }
 
 /**
+ * Bifarea acordului curăță eroarea „Este necesar acordul…” (și aria-invalid) imediat: `clear` se apelează doar când
+ * căsuța devine bifată ȘI e marcată invalidă (deci eroarea afișată e cea GDPR, nu alta). Debifarea nu face nimic.
+ * @param {{ checked: boolean, getAttribute(name: string): string | null, addEventListener(type: 'change', listener: () => void): void }} checkbox
+ * @param {() => void} clear
+ */
+export function clearConsentErrorOnCheck(checkbox, clear) {
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked && checkbox.getAttribute('aria-invalid') === 'true') clear();
+  });
+}
+
+/**
  * @typedef {{ kind: 'success', simulated?: boolean } |{ kind: 'rate' } | { kind: 'field', code: string } | { kind: 'captcha_unavailable', error?: unknown } | { kind: 'technical', error?: unknown }} SubmitResult
  */
 
 /**
- * Trimite lead-ul și clasifică rezultatul. Nu aruncă niciodată.
+ * Trimite lead-ul și clasifică rezultatul. Nu aruncă niciodată în rulare (doar TypeError dacă lipsesc `busy`/`reenable`/`resetWidget`).
  *
  * Succes = răspuns 2xx ȘI corp JSON cu `ok === true`. Redirect, timeout, token indisponibil, corp fără `ok:true`,
  * coduri necunoscute => `technical`. Scriptul anti-spam blocat sau care nu se încarcă la timp
  * (CaptchaUnavailableError din `getToken`) => `captcha_unavailable`.
  *
- * `reenable` se apelează la orice rezultat în afară de succes, iar `resetWidget` (oricând, într-un try/catch propriu)
- * după ce butonul a fost reactivat, ca un `reset` care aruncă să nu poată bloca butonul.
+ * `busy` se apelează la pornire (butonul „Trimitere…”), `reenable` la orice rezultat în afară de succes, iar
+ * `resetWidget` (oricând, într-un try/catch propriu) după ce butonul a fost reactivat, ca un `reset` care aruncă să
+ * nu poată bloca butonul. Cele trei sunt OBLIGATORII (fără valori implicite): fără `reenable` un eșec ar lăsa butonul
+ * blocat pe „Trimitere…”, deci lipsa lor aruncă TypeError înainte de orice efect, iar tipurile de mai jos fac ca
+ * `astro check` să prindă omisiunea în scriptul componentei. Atenție: `busy` cu `reenable` merg în pereche.
  *
  * @param {object} options
  * @param {Record<string, unknown>} options.payload Câmpurile formularului, fără tokenul Turnstile
  * @param {() => Promise<string>} options.getToken Încărcarea Turnstile + execuția (cronometrate aici, de la început)
  * @param {typeof fetch} [options.fetchFn]
- * @param {() => void} [options.reenable]
- * @param {() => void} [options.resetWidget]
+ * @param {() => void} options.busy Dezactivează butonul (apelat o dată, la pornire)
+ * @param {() => void} options.reenable Reactivează butonul (apelat la orice rezultat în afară de succes)
+ * @param {() => void} options.resetWidget Resetează Turnstile (apelat mereu, după reactivare)
  * @param {number} [options.tokenTimeoutMs]
  * @param {number} [options.fetchTimeoutMs]
  * @param {Timers} [options.timers]
@@ -112,17 +128,22 @@ export async function submitLead({
   payload,
   getToken,
   fetchFn = (...args) => fetch(...args),
-  reenable = () => {},
-  resetWidget = () => {},
+  busy,
+  reenable,
+  resetWidget,
   tokenTimeoutMs = TOKEN_TIMEOUT_MS,
   fetchTimeoutMs = FETCH_TIMEOUT_MS,
   timers = {},
   allowSimulated = false,
 }) {
+  for (const [name, fn] of Object.entries({ busy, reenable, resetWidget })) {
+    if (typeof fn !== 'function') throw new TypeError(`submitLead: „${name}” e obligatoriu (funcție)`);
+  }
   const { setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = timers;
   /** @type {SubmitResult} */
   let result = { kind: 'technical' };
   try {
+    busy();
     result = await attempt();
   } catch (error) {
     result = error instanceof CaptchaUnavailableError ? { kind: 'captcha_unavailable', error } : { kind: 'technical', error };

@@ -450,7 +450,7 @@ test('preview: simulat, nici notificare, nici confirmare, chiar cu RESEND_API_KE
     assert.equal(res.status, 200);
     assert.deepEqual(json, { ok: true, simulated: true });
     assert.equal(resendCalls(s.fetchFn).length, 0, `cu D1: ${withDb}`);
-    if (withDb) assert.equal(s.db.rows[0].confirm_sent_at, null);
+    if (withDb) assert.equal(s.db.rows.length, 0, 'previewul nu scrie in D1');
   }
 });
 
@@ -586,9 +586,63 @@ test('email doar logat (fara RESEND_API_KEY, preview): nu se seteaza notify_sent
   const s = setup({ RESEND_API_KEY: undefined, TURNSTILE_SECRET_KEY: TEST_SECRET }, { captcha: { success: true, hostname: 'example.com' } });
   const { res } = await s.run(previewRequest());
   assert.equal(res.status, 200);
+  assert.equal(s.db.rows.length, 0, 'previewul nu scrie in D1, deci nu are ce marca');
+  assert.equal(resendCalls(s.fetchFn).length, 0);
+});
+
+test('preview cu binding D1 de productie atasat: niciun rand, niciun rate limit, nicio confirmare suprimata in productie', async () => {
+  const s = setup({ TURNSTILE_SECRET_KEY: TEST_SECRET }, { captcha: { success: true, hostname: 'example.com' } });
+  // 30 de cereri din acelasi IP: peste plafonul per IP, dar previewul nu foloseste jurnalul
+  for (let i = 0; i < 30; i += 1) assert.equal((await s.run(previewRequest())).res.status, 200);
+  assert.equal(s.db.rows.length, 0);
+  // o confirmare de productie pentru acelasi email nu e suprimata de previewuri
+  const prod = setup({ LEADS_DB: s.db });
+  await prod.run(makeRequest(validBody()));
+  assert.equal(resendCalls(prod.fetchFn).length, 2, 'notify + confirm');
+});
+
+test('notificarea si confirmarea pornesc in paralel (buget total ~17 s, nu 34 s)', async () => {
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    if (hostOf(url) === 'challenges.cloudflare.com') return new Response(JSON.stringify({ success: true, hostname: 'ai17hub.ro' }), { status: 200 });
+    calls.push(JSON.parse(init.body).to);
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    inFlight -= 1;
+    return new Response('{}', { status: 200 });
+  };
+  const db = fakeDb();
+  const work = [];
+  const env = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEADS_DB: db };
+  const res = await handleLead(makeRequest(validBody()), env, { fetchFn, now: () => NOW, randomId: () => 'id-p', waitUntil: (p) => work.push(p), sleep: async () => {} });
+  await Promise.all(work);
+  assert.equal(res.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(maxInFlight, 2, 'ambele cereri Resend sunt in zbor in acelasi timp');
+  assert.ok(db.rows[0].notify_sent_at && db.rows[0].confirm_sent_at);
+});
+
+test('409 concurrent_idempotent_requests la Resend: eroare notata, niciodata succes fals, fara reincercare', async () => {
+  const s = setup({}, {});
+  const base = s.fetchFn;
+  const fetchFn = async (url, init) => {
+    if (hostOf(url) === 'api.resend.com') return new Response('{"name":"concurrent_idempotent_requests","message":"x"}', { status: 409 });
+    return base(url, init);
+  };
+  const work = [];
+  const res = await handleLead(makeRequest(validBody()), s.env, { fetchFn, now: () => NOW, randomId: () => 'id-9', waitUntil: (p) => work.push(p), sleep: async () => {} });
+  await Promise.all(work);
+  assert.equal(res.status, 200);
   assert.equal(s.db.rows[0].notify_sent_at, null);
   assert.equal(s.db.rows[0].confirm_sent_at, null);
-  assert.equal(s.db.rows[0].email_error, null);
+  assert.match(s.db.rows[0].email_error, /notify: Resend HTTP 409/);
+  // pe calea fara D1 (sincrona) acelasi 409 inseamna 500, nu 200
+  const sync = await setup({ LEADS_DB: undefined }, {});
+  const r2 = await handleLead(makeRequest(validBody()), sync.env, { fetchFn, now: () => NOW, randomId: () => 'id-10', sleep: async () => {} });
+  assert.equal(r2.status, 500);
 });
 
 test('raspunsurile functiei au CSP restrictiv, HSTS si nosniff', async () => {

@@ -254,7 +254,13 @@ async function resendErrorName(response) {
  * Trimite un email prin Resend. In afara productiei NU trimite niciodata (nici cu RESEND_API_KEY setat): doar loghează,
  * fara date personale. Poarta e prima instrucțiune, inaintea citirii cheii.
  * O singura reincercare (dupa ~1 s, acelasi corp si aceeasi cheie de idempotenta) la timeout, eroare de retea sau 5xx;
- * niciodata pe 4xx (401/403/409/422/429). Buget: 8 s + 1 s + 8 s, sub cele 30 s ale clientului.
+ * niciodata pe 4xx (401/403/409/422/429). Buget per email: 8 s + 1 s + 8 s = 17 s; notificarea si confirmarea ruleaza
+ * IN PARALEL (sendBoth), deci 17 s in total pe calea waitUntil. Pe calea sincrona (fara D1) se aduna siteverify (8 s):
+ * 8 + 17 = 25 s din cele 30 s ale clientului.
+ * 409 la reincercare (`concurrent_idempotent_requests`): daca primul apel a expirat la noi dar Resend il mai
+ * proceseaza, a doua cerere cu aceeasi cheie poate primi 409. Se trateaza ca orice 4xx: EROARE vizibila (cererea
+ * esueaza pe calea sincrona, se noteaza in email_error pe cea cu D1), niciodata succes fals; e preferabil unui email
+ * dublu sau unui succes neverificat.
  * @returns {Promise<boolean>} true daca a plecat efectiv; false daca a fost doar logat
  */
 async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text }, environment, sleep = defaultSleep) {
@@ -336,21 +342,29 @@ async function mark(db, id, column, error, now) {
   }
 }
 
-/** Notificare + confirmare, cu rezultatul notat in D1 (daca exista). Nu arunca niciodata. */
+/**
+ * Notificare + confirmare, in paralel (fiecare are propriul buget de 17 s; in serie ar fi 34 s > ~30 s ai waitUntil),
+ * cu rezultatul notat in D1 (daca exista). Nu arunca niciodata: fiecare ramura isi prinde erorile.
+ */
 async function sendBoth(env, fetchFn, lead, now, sleep) {
-  try {
-    if (await sendNotify(env, fetchFn, lead, sleep)) await mark(env.LEADS_DB, lead.id, 'notify_sent_at', null, now);
-  } catch (error) {
-    console.error('lead: notificarea a esuat', error);
-    await mark(env.LEADS_DB, lead.id, 'notify_sent_at', error, now);
-  }
-  if (!confirmAllowed(lead)) return;
-  try {
-    if (await sendConfirm(env, fetchFn, lead, sleep)) await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', null, now);
-  } catch (error) {
-    console.error('lead: confirmarea a esuat', error);
-    await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', error, now);
-  }
+  const notify = (async () => {
+    try {
+      if (await sendNotify(env, fetchFn, lead, sleep)) await mark(env.LEADS_DB, lead.id, 'notify_sent_at', null, now);
+    } catch (error) {
+      console.error('lead: notificarea a esuat', error);
+      await mark(env.LEADS_DB, lead.id, 'notify_sent_at', error, now);
+    }
+  })();
+  const confirm = (async () => {
+    if (!confirmAllowed(lead)) return;
+    try {
+      if (await sendConfirm(env, fetchFn, lead, sleep)) await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', null, now);
+    } catch (error) {
+      console.error('lead: confirmarea a esuat', error);
+      await mark(env.LEADS_DB, lead.id, 'confirm_sent_at', error, now);
+    }
+  })();
+  await Promise.all([notify, confirm]);
 }
 
 // Coduri siteverify care tin de configuratie sau de serviciu (500), nu de vizitator (403).
@@ -534,8 +548,10 @@ export async function handleLead(request, env, deps = {}) {
   if (captcha === 'invalid') return fail('captcha', 403);
   if (captcha === 'error') return fail('server', 500);
 
-  const db = env.LEADS_DB ?? null;
-  if (!db) console.warn('lead: binding-ul LEADS_DB lipseste: fara jurnal si fara rate limit');
+  // Previewul nu scrie in D1 (un binding de productie atasat si pe preview ar amesteca randuri de test cu cele reale
+  // si ar suprima, prin dedupe/plafon, confirmari din productie): doar productia foloseste jurnalul.
+  const db = environment === 'production' ? (env.LEADS_DB ?? null) : null;
+  if (!db && environment === 'production') console.warn('lead: binding-ul LEADS_DB lipseste: fara jurnal si fara rate limit');
 
   // 6. Curatarea IP-urilor vechi (>24h) + rate limit (daca D1 lipseste sau nu raspunde, cererea trece)
   if (db) {

@@ -159,3 +159,39 @@ test('stare de așteptare: regiune role="status" aria-live="polite" în markup; 
   assert.match(msg[1], /href: `tel:\$\{PHONE_TEL\}`/);
   assert.match(msg[1], /href: WA_URL/);
 });
+
+test('legatura script -> submitLead: busy, reenable si resetWidget sunt date, butonul nu se blocheaza de mana', () => {
+  const call = SCRIPT.match(/await submitLead\(\{([\s\S]*?)\n      \}\);/);
+  assert.ok(call, 'apelul submitLead lipseste din CaptureFormScript.astro');
+  assert.match(call[1], /\bbusy:\s*submit\.busy\b/, 'fara busy: butonul nu se blocheaza la trimitere');
+  assert.match(call[1], /\breenable:\s*submit\.idle\b/, 'fara reenable: dupa o eroare butonul ramane blocat');
+  assert.match(call[1], /\bresetWidget:\s*resetTurnstile\b/, 'fara resetWidget: tokenul Turnstile expirat nu se reseteaza');
+  assert.ok(!/submit\.busy\(\)/.test(SCRIPT), 'submit.busy() se apeleaza in submitLead, nu in script (un singur loc)');
+});
+
+test('submitLead nu are valori implicite pentru busy/reenable/resetWidget (omisiunea se prinde la tipuri si la rulare)', () => {
+  const signature = LIB.slice(LIB.indexOf('export async function submitLead'), LIB.indexOf('}) {', LIB.indexOf('export async function submitLead')));
+  for (const name of ['busy', 'reenable', 'resetWidget']) {
+    assert.match(signature, new RegExp(`\\b${name},`), `${name} lipseste din parametri`);
+    assert.ok(!new RegExp(`\\b${name}\\s*=`).test(signature), `${name} nu are voie sa aiba valoare implicita`);
+    assert.match(LIB, new RegExp(`@param \\{\\(\\) => void\\} options\\.${name}\\b`), `JSDoc: ${name} obligatoriu (fara [])`);
+  }
+});
+
+test('GDPR: eroarea se curata la bifare (script) si linkul politicii are tinta >= 44 px', () => {
+  assert.match(SCRIPT, /clearConsentErrorOnCheck\(gdprBox,\s*hideError\)/);
+  assert.match(SCRIPT, /getElementById\('field-gdpr'\)/);
+  const link = MARKUP.match(/<a href="\/legal\/confidentialitate"[^>]*>/);
+  assert.ok(link, 'linkul politicii lipseste');
+  assert.match(link[0], /min-h-\[44px\]/);
+  assert.match(link[0], /inline-flex items-center/);
+});
+
+test('logo-ul din NavBar (elementul LCP pe desktop) are fetchpriority="high" si decoding="async"', () => {
+  const nav = readFileSync(new URL('../src/components/NavBar.astro', import.meta.url), 'utf8');
+  const img = nav.match(/<img[^>]*src="\/logo\.png"[^>]*>/);
+  assert.ok(img);
+  assert.match(img[0], /fetchpriority="high"/);
+  assert.match(img[0], /decoding="async"/);
+  assert.ok(!/loading="lazy"/.test(img[0]));
+});

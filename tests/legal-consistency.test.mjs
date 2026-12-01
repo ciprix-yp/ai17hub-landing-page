@@ -65,3 +65,27 @@ test('plasa de log: detectează un apel cu date personale (autotest)', () => {
   const ok = consoleCalls("console.error('lead: Resend a esuat pentru email', err);\n");
   assert.ok(!PERSONAL.test(expressionsOnly(ok[0].text)));
 });
+
+// D1 activat = se salveaza date personale (inclusiv cheia IP) si pleaca email de confirmare: textele legale de azi
+// spun contrariul. Plasa: nu se poate activa binding-ul fara sa se rescrie politica.
+const D1_ACTIVE = /^[ \t]*\[\[d1_databases\]\]/m;
+const LEGAL_CLAIMS_NO_D1 = [/nu salvează datele într-o bază de date/, /nu salvăm adresa IP/, /nu trimitem automat un email de confirmare/];
+const d1ConflictsWithPolicy = (wrangler, policy) => D1_ACTIVE.test(wrangler) && LEGAL_CLAIMS_NO_D1.some((claim) => claim.test(policy));
+
+test('D1 activ în wrangler.toml cât timp politica spune că nu salvăm date / IP / nu confirmăm', () => {
+  const wrangler = read('wrangler.toml');
+  const policy = read('src/pages/legal/confidentialitate.astro');
+  // Frazele-cheie trebuie să existe încă, altfel plasa ar tăcea fără rost.
+  for (const claim of LEGAL_CLAIMS_NO_D1) assert.match(policy, claim, `fraza ${claim} nu mai e în politică: actualizează testul`);
+  assert.ok(
+    !d1ConflictsWithPolicy(wrangler, policy),
+    'activarea D1 cere politică nouă și versiune nouă de consimțământ (wrangler.toml are [[d1_databases]] activ, iar confidentialitate.astro spune că datele nu se salvează)',
+  );
+});
+
+test('detecția D1: blocul comentat nu contează, cel decomentat contra politicii pică', () => {
+  const policy = 'Site-ul nu salvează datele într-o bază de date.';
+  assert.equal(d1ConflictsWithPolicy('# [[d1_databases]]\n# binding = "X"', policy), false);
+  assert.equal(d1ConflictsWithPolicy('name = "x"\n[[d1_databases]]\nbinding = "LEADS_DB"', policy), true);
+  assert.equal(d1ConflictsWithPolicy('[[d1_databases]]', 'politică rescrisă, fără frazele vechi'), false);
+});
