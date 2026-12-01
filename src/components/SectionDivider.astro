@@ -37,10 +37,10 @@ const { lang = 'ro' } = Astro.props;
   ></div>
 
   <!-- Text centrat -->
-  <div class="absolute inset-0 flex items-center justify-center">
+  <div class="absolute inset-0 flex items-end justify-center px-6 pb-4 md:pb-6">
     <p
-      class="font-sans font-bold text-accent text-center"
-      style="font-size: 0.75rem; letter-spacing: 0.28em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,0.9);"
+      class="divider-text font-sans font-bold text-sand text-center"
+      style="font-size: 0.75rem; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,0.9);"
     >
       {t(lang, 'divider.text')}
     </p>
@@ -56,9 +56,17 @@ const { lang = 'ro' } = Astro.props;
     object-position: center 40%;
   }
 
+  .divider-text {
+    letter-spacing: 0.05em;
+  }
+
   @media (min-width: 768px) {
     .divider-wrap {
       height: 380px;
+    }
+
+    .divider-text {
+      letter-spacing: 0.2em;
     }
 
     .divider-img {
