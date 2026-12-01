@@ -19,11 +19,19 @@ export type TextKey = keyof typeof roJson;
 const RO: Readonly<Record<string, string>> = roJson;
 const EN: Readonly<Record<string, string>> = enJson;
 
+/** `PUBLIC_EN_ENABLED`: `0`, `false`, `off` sau `no` (fără diferență de majuscule, cu spații) închid engleza; altfel e deschisă. */
+export function parseEnEnabled(value: unknown): boolean {
+  if (typeof value !== 'string') return true;
+  return !['0', 'false', 'off', 'no'].includes(value.trim().toLowerCase());
+}
+
 /**
- * Pasul 1 din 3: engleza nu e publicată. Cât timp e `false`, o valoare EN goală cade pe textul românesc (nicio
- * pagină EN nu există încă). Pasul 2 o face `true`: de atunci o valoare EN goală oprește build-ul.
+ * Comutatorul de build al versiunii engleze, citit din `PUBLIC_EN_ENABLED` (variabilă de build, ca
+ * `PUBLIC_TURNSTILE_SITE_KEY`). Implicit DESCHIS: o valoare EN goală oprește build-ul. Închis: nu se generează
+ * nicio pagină `/en/**`, nu apar comutatorul de limbă, `hreflang="en"` și intrările `/en/` din sitemap, iar
+ * HTML-ul românesc rămâne ca fără EN. (`import.meta.env` lipsește când modulul rulează direct în Node, în teste.)
  */
-export const EN_ENABLED = false;
+export const EN_ENABLED: boolean = parseEnEnabled(import.meta.env?.PUBLIC_EN_ENABLED);
 
 /** Textul cheii în limba cerută. Aruncă dacă cheia lipsește în RO sau (cu EN activat) dacă EN e gol. */
 export function t(lang: Lang, key: TextKey): string {
@@ -90,12 +98,49 @@ export function tSegments(lang: Lang, key: TextKey, params: Readonly<Record<stri
   return segments(t(lang, key), params);
 }
 
+/** Pagina principală în limba dată. */
+export const homePath = (lang: Lang): string => (lang === 'en' ? '/en/' : '/');
+
+export type LegalPage = 'privacy' | 'cookies' | 'terms';
+
+const LEGAL_RO: Readonly<Record<LegalPage, string>> = {
+  privacy: '/legal/confidentialitate',
+  cookies: '/legal/cookies',
+  terms: '/legal/termeni',
+};
 /**
- * URL-ul echivalent în cealaltă limbă, pentru comutator și hreflang; `null` dacă pagina nu are echivalent.
- * Stub în pasul 1: doar pagina principală; pasul 2 îl completează cu restul rutelor.
+ * Paginile legale care au versiune engleză (pasul 3 adaugă `privacy` și `cookies`). Termenii rămân doar în română.
+ * Până atunci, din EN linkurile merg la pagina românească, marcate „(in Romanian)” (vezi `legalLink`).
+ */
+const LEGAL_EN: Readonly<Partial<Record<LegalPage, string>>> = {};
+
+/** Linkul către o pagină legală, pentru limba paginii; `romanian: true` = pagina e în română (EN fără versiune). */
+export function legalLink(lang: Lang, page: LegalPage): { href: string; romanian: boolean } {
+  const en = lang === 'en' ? LEGAL_EN[page] : undefined;
+  if (en !== undefined) return { href: en, romanian: false };
+  return { href: LEGAL_RO[page], romanian: lang === 'en' };
+}
+
+/** Calea fără slash final (cu excepția rădăcinii), ca `/en` și `/en/` să fie aceeași pagină. */
+const trimSlash = (p: string): string => (p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p);
+
+/**
+ * URL-ul echivalent în cealaltă limbă, pentru comutator și hreflang; `null` dacă pagina nu are echivalent
+ * (sau engleza e închisă). Pagina principală: `/` ↔ `/en/`; paginile legale după `LEGAL_EN`.
  */
 export function alternateUrl(lang: Lang, pathname: string): string | null {
-  if (lang === 'ro' && pathname === '/') return '/en/';
-  if (lang === 'en' && (pathname === '/en/' || pathname === '/en')) return '/';
+  if (!EN_ENABLED) return null;
+  const path = trimSlash(pathname);
+  if (lang === 'ro') {
+    if (path === '/') return '/en/';
+    for (const [page, roPath] of Object.entries(LEGAL_RO) as [LegalPage, string][]) {
+      if (path === roPath) return LEGAL_EN[page] ?? null;
+    }
+    return null;
+  }
+  if (path === '/en') return '/';
+  for (const [page, enPath] of Object.entries(LEGAL_EN) as [LegalPage, string][]) {
+    if (path === trimSlash(enPath)) return LEGAL_RO[page];
+  }
   return null;
 }

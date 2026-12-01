@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { t, segments, tSegments, alternateUrl, EN_ENABLED } from '../src/lib/i18n.ts';
+import { t, segments, tSegments, alternateUrl, parseEnEnabled, legalLink, homePath, EN_ENABLED } from '../src/lib/i18n.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -102,12 +102,50 @@ test('i18n: marcajele {link}/{strong} sunt echilibrate în fiecare valoare (RO �
   }
 });
 
-test('i18n: ro.json și en.json au aceleași chei (valorile EN pot fi goale în pasul 1)', () => {
-  assert.deepEqual(Object.keys(EN).sort(), Object.keys(RO).sort());
-  if (EN_ENABLED) {
-    // Cu EN activat: orice valoare EN goală e greșeală, cu excepția șirurilor goale intenționate din RO.
-    const empty = Object.keys(EN).filter((k) => EN[k] === '' && RO[k] !== '');
-    assert.deepEqual(empty, [], `valori EN goale: ${empty.join(', ')}`);
+test('i18n: ro.json și en.json au aceleași chei, în aceeași ordine', () => {
+  assert.deepEqual(Object.keys(EN), Object.keys(RO));
+});
+
+test('i18n: cu EN deschis nicio valoare EN nu e goală (în afară de șirurile goale intenționate din RO)', () => {
+  assert.equal(EN_ENABLED, true, 'în teste, fără PUBLIC_EN_ENABLED, engleza e deschisă');
+  const empty = Object.keys(EN).filter((k) => EN[k].trim() === '' && RO[k] !== '');
+  assert.deepEqual(empty, [], `valori EN goale: ${empty.join(', ')}`);
+  // t() aruncă (cu numele cheii) la o valoare EN goală: build-ul pică; aici, pentru toate cheile, nu aruncă.
+  for (const key of Object.keys(RO)) assert.doesNotThrow(() => t('en', key), key);
+});
+
+test('i18n: aceleași marcaje în RO și EN ({link}, {strong}, parametri, rânduri noi)', () => {
+  const marks = (v) => ({
+    link: (v.match(/\{link\}/g) ?? []).length,
+    strong: (v.match(/\{strong\}/g) ?? []).length,
+    params: [...v.matchAll(/\{(?!\/?(?:link|strong)\})([^}]*)\}/g)].map((m) => m[1]).sort(),
+    br: (v.match(/\n/g) ?? []).length,
+  });
+  for (const key of Object.keys(RO)) assert.deepEqual(marks(EN[key]), marks(RO[key]), `${key}: marcajele diferă între RO și EN`);
+});
+
+// Nume proprii românești permise în engleză (cu diacritice) și șirurile care sunt română intenționat.
+const EN_PROPER_NAMES = ['Constanța', 'CONSTANȚA', 'Patricița', 'Stebingăr'];
+const EN_ROMANIAN_ON_PURPOSE = ['nav.langSwitchAria']; // aria-label-ul linkului către versiunea română, scris în română
+
+test('i18n: EN nu conține diacritice românești în afara numelor proprii; ghilimele englezești în EN, românești în RO', () => {
+  for (const [key, value] of Object.entries(EN)) {
+    if (EN_ROMANIAN_ON_PURPOSE.includes(key)) continue;
+    let rest = value;
+    for (const name of EN_PROPER_NAMES) rest = rest.replaceAll(name, '');
+    assert.ok(!/[ăîâșțĂÎÂȘȚşţŞŢ]/.test(rest), `${key}: diacritice românești în engleză: „${value}”`);
+    assert.ok(!/[„"']/.test(value), `${key}: ghilimele/apostrof drepte sau românești în EN (folosește “ ” și ’)`);
+    // Ghilimelele englezești vin în perechi “ ”.
+    assert.equal((value.match(/“/g) ?? []).length, (value.match(/”/g) ?? []).length, `${key}: ghilimele “ ” nepereche`);
+  }
+  for (const [key, value] of Object.entries(RO)) {
+    assert.ok(!/["]/.test(value), `${key}: ghilimele drepte în RO`);
+    // Singura excepție: citatul în engleză din RO (project.quote) păstrează “ ”.
+    if (/“/.test(value)) {
+      assert.equal(key, 'project.quote', `${key}: “ ” în română (doar citatul englezesc le are)`);
+      continue;
+    }
+    assert.equal((value.match(/„/g) ?? []).length, (value.match(/”/g) ?? []).length, `${key}: ghilimele „ ” nepereche`);
   }
 });
 
@@ -123,10 +161,10 @@ test('i18n: regulile de text românesc (diacritice cu virgulă, fără „...”
 test('i18n: t() și helperii de marcaje', () => {
   assert.equal(t('ro', 'nav.cta'), 'Aplică →');
   assert.throws(() => t('ro', 'nu.exista'), /lipsește din ro\.json/);
-  // En neactivat: valoarea goală cade pe RO; un șir RO gol rămâne gol.
-  assert.equal(EN_ENABLED, false);
-  assert.equal(t('en', 'nav.cta'), 'Aplică →');
-  assert.equal(t('en', 'stats.investmentPrefix'), '');
+  assert.equal(t('en', 'nav.cta'), 'Apply →');
+  assert.equal(t('en', 'stats.investmentPrefix'), '€');
+  assert.equal(t('en', 'footer.inRomanian'), '(in Romanian)');
+  assert.equal(t('ro', 'footer.inRomanian'), '');
   assert.deepEqual(segments('a {link}b{/link} c {strong}d{/strong} {n}\ne', { n: 3 }), [
     { type: 'text', text: 'a ' },
     { type: 'link', text: 'b' },
@@ -145,5 +183,19 @@ test('i18n: t() și helperii de marcaje', () => {
   assert.throws(() => segments('x {link}y'), /dezechilibrat/);
   assert.equal(alternateUrl('ro', '/'), '/en/');
   assert.equal(alternateUrl('en', '/en/'), '/');
+  assert.equal(alternateUrl('en', '/en'), '/');
   assert.equal(alternateUrl('ro', '/legal/termeni'), null);
+  assert.equal(alternateUrl('ro', '/404'), null);
+});
+
+test('i18n: PUBLIC_EN_ENABLED — implicit deschis; 0/false/off/no (fără majuscule, cu spații) îl închid', () => {
+  for (const v of [undefined, '', '1', 'true', 'on', 'yes', 'altceva', ' 1 ']) assert.equal(parseEnEnabled(v), true, `„${v}”`);
+  for (const v of ['0', 'false', 'FALSE', 'off', 'Off', 'no', 'NO', ' 0 ', '\tfalse\n']) assert.equal(parseEnEnabled(v), false, `„${v}”`);
+});
+
+test('i18n: legalLink — EN trimite la paginile românești, marcate, cât timp nu există versiune EN; termenii rămân în română', () => {
+  assert.deepEqual(legalLink('ro', 'privacy'), { href: '/legal/confidentialitate', romanian: false });
+  assert.deepEqual(legalLink('en', 'terms'), { href: '/legal/termeni', romanian: true });
+  assert.equal(homePath('en'), '/en/');
+  assert.equal(homePath('ro'), '/');
 });

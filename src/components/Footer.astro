@@ -1,7 +1,7 @@
 ---
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import { firm } from '../lib/firm.js';
-import { t, type Lang } from '../lib/i18n';
+import { t, legalLink, homePath, type Lang } from '../lib/i18n';
 
 interface Props {
   lang?: Lang;
@@ -30,11 +30,13 @@ const socialLinks = [
   { label: t(lang, 'footer.instagram'), href: INSTAGRAM_URL },
 ];
 
+// Paginile legale fără versiune în limba paginii trimit la cea românească, marcată „(in Romanian)” + hreflang="ro".
 const legalLinks = [
-  { label: t(lang, 'footer.legalPrivacy'), href: '/legal/confidentialitate' },
-  { label: t(lang, 'footer.legalCookies'), href: '/legal/cookies' },
-  { label: t(lang, 'footer.legalTerms'), href: '/legal/termeni' },
+  { label: t(lang, 'footer.legalPrivacy'), ...legalLink(lang, 'privacy') },
+  { label: t(lang, 'footer.legalCookies'), ...legalLink(lang, 'cookies') },
+  { label: t(lang, 'footer.legalTerms'), ...legalLink(lang, 'terms') },
 ];
+const inRomanian = t(lang, 'footer.inRomanian');
 ---
 
 <footer class="py-14 md:py-16" style="background: #111111;" aria-label={t(lang, 'footer.footerAria')}>
@@ -47,9 +49,10 @@ const legalLinks = [
             <li>
               <a
                 href={link.href}
+                hreflang={link.romanian ? 'ro' : undefined}
                 class="font-sans text-grey text-sm hover:text-sand transition-colors inline-block py-1.5"
               >
-                {link.label}
+                {link.romanian ? `${link.label} ${inRomanian}` : link.label}
               </a>
             </li>
           ))}
@@ -62,7 +65,7 @@ const legalLinks = [
       <!-- Coloana 1: Brand -->
       <div class="sm:col-span-2 md:col-span-1">
         <!-- Logo PNG — identic cu header -->
-        <a href="/" aria-label={t(lang, 'nav.logoAria')} class="inline-flex items-center min-h-[44px] mb-2">
+        <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="inline-flex items-center min-h-[44px] mb-2">
           <img
             src="/logo.png"
             alt={t(lang, 'nav.logoAlt')}
@@ -139,9 +142,10 @@ const legalLinks = [
             <li>
               <a
                 href={link.href}
+                hreflang={link.romanian ? 'ro' : undefined}
                 class="font-sans text-grey text-sm hover:text-sand transition-colors inline-block py-1.5"
               >
-                {link.label}
+                {link.romanian ? `${link.label} ${inRomanian}` : link.label}
               </a>
             </li>
           ))}

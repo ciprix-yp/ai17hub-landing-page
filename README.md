@@ -105,6 +105,15 @@ pică intenționat, iar site-ul vechi rămâne live.
 
 ---
 
+## Versiunea engleză (`/en/`)
+
+- Textele stau în `src/i18n/ro.json` și `src/i18n/en.json` (aceleași chei; testul `tests/i18n.test.mjs` verifică paritatea). Pagina `/en/` e aceeași pagină, cu `lang="en"`.
+- Implicit engleza e **deschisă**. Pentru a o închide fără cod: setează `PUBLIC_EN_ENABLED=0` (la fel `false`, `off`, `no`) în variabilele de **build** Cloudflare Pages și redeploy.
+- Închisă: nu se generează nicio pagină `/en/**`, dispar comutatorul de limbă, `hreflang="en"` și intrările `/en/` din sitemap; HTML-ul românesc rămâne cel de dinainte de EN.
+- Deschisă, o valoare EN goală oprește build-ul și numește cheia.
+
+---
+
 ## Deploy
 
 Deploy-ul se face manual, cu `wrangler pages deploy dist`, doar cu acordul lui Ciprian

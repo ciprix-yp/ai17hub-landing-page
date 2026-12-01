@@ -3,7 +3,7 @@ import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import CaptureFormScript from './CaptureFormScript.astro';
 import { firm } from '../lib/firm.js';
 import RichText from './RichText.astro';
-import { t, type Lang } from '../lib/i18n';
+import { t, legalLink, type Lang } from '../lib/i18n';
 
 interface Props {
   lang?: Lang;
@@ -16,6 +16,8 @@ const hasTurnstileKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim()
 const EMAIL = 'office@ai17hub.ro';
 const PHONE_TEL = '+40746123553';
 const PHONE_LABEL = '+40 746 123 553';
+// Pagina de confidențialitate în limba paginii; fără versiune EN (încă), linkul merge la cea românească.
+const privacy = legalLink(lang, 'privacy');
 const WA_MESSAGE = encodeURIComponent(t(lang, 'whatsapp.message'));
 const linkClass = 'text-accent underline underline-offset-2 hover:no-underline';
 const WA_URL = `https://wa.me/${PHONE_TEL.slice(1)}?text=${WA_MESSAGE}`;
@@ -174,7 +176,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
           </label>
           <p class="font-sans text-grey" style="font-size: 0.875rem; line-height: 1.6; padding-left: 30px;">
             {t(lang, 'form.gdprPolicyLead')}
-            <a href="/legal/confidentialitate" class="text-accent underline underline-offset-2 hover:no-underline min-h-[44px] inline-flex items-center" target="_blank" rel="noopener">{t(lang, 'form.gdprPolicyLink')}</a>
+            <a href={privacy.href} hreflang={privacy.romanian ? 'ro' : undefined} class="text-accent underline underline-offset-2 hover:no-underline min-h-[44px] inline-flex items-center" target="_blank" rel="noopener">{privacy.romanian ? `${t(lang, 'form.gdprPolicyLink')} ${t(lang, 'footer.inRomanian')}` : t(lang, 'form.gdprPolicyLink')}</a>
           </p>
         </div>
 

@@ -197,7 +197,9 @@ test('submitLead nu are valori implicite pentru busy/reenable/resetWidget (omisi
 test('GDPR: eroarea se curata la bifare (script) si linkul politicii are tinta >= 44 px', () => {
   assert.match(SCRIPT, /clearConsentErrorOnCheck\(gdprBox,\s*hideError\)/);
   assert.match(SCRIPT, /getElementById\('field-gdpr'\)/);
-  const link = MARKUP.match(/<a href="\/legal\/confidentialitate"[^>]*>/);
+  // Linkul vine din legalLink(lang, 'privacy') (RO: /legal/confidentialitate; EN: pagina EN sau cea românească).
+  assert.match(MARKUP, /legalLink\(lang, 'privacy'\)/);
+  const link = MARKUP.match(/<a href=\{privacy\.href\}[^>]*>/);
   assert.ok(link, 'linkul politicii lipseste');
   assert.match(link[0], /min-h-\[44px\]/);
   assert.match(link[0], /inline-flex items-center/);
