@@ -46,16 +46,15 @@ const events = [
 
         <!-- Events -->
         <div class="grid grid-cols-4 gap-6 relative">
-          {events.map((ev, i) => (
-            <div class={`timeline-item pt-14 ${ev.highlight ? 'text-accent' : ''}`}>
-              <!-- Dot -->
+          {events.map((ev) => (
+            <div class={`timeline-item relative pt-14 ${ev.highlight ? 'text-accent' : ''}`}>
+              <!-- Dot: centrul la 24px, pe linia track-ului (top-6 = 24px), aliniat la stânga cu anul -->
               <div
-                class="absolute top-0 w-3 h-3 rounded-full border-2 timeline-dot"
+                class="absolute left-0 w-3 h-3 rounded-full border-2 timeline-dot"
                 style={`
                   border-color: ${ev.highlight ? '#00E676' : 'rgba(255,255,255,0.3)'};
                   background: ${ev.highlight ? '#00E676' : '#1C1C1C'};
-                  left: ${i === 0 ? '0' : i === 1 ? '25%' : i === 2 ? '50%' : '75%'};
-                  transform: translateX(-50%);
+                  top: 18px;
                 `}
                 aria-hidden="true"
               ></div>
