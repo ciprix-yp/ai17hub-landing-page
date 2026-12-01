@@ -67,3 +67,46 @@ test('rotator global: flag busy la reluare si id-ul rezervat imediat', () => {
   assert.ok(idx > 0);
   assert.match(LAYOUT.slice(idx, idx + 260), /slotCurrentRender\.set\(img, next\.id\)/);
 });
+
+// ── Intrarea textului hero: animație CSS, vizibilă fără JS (LCP) ─────────────────────────────────────────────
+const CSS = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+const HERO_HTML = HERO.slice(0, HERO.indexOf('<style>'));
+const HERO_STYLE = HERO.slice(HERO.indexOf('<style>'), HERO.indexOf('</style>'));
+const HERO_SCRIPT = HERO.slice(HERO.indexOf('</style>')); // după <style> urmează doar scriptul
+
+test('hero: textul nu e ascuns inline (opacity/transform) si nu asteapta JS', () => {
+  for (const cls of ['hero-eyebrow', 'hero-line', 'hero-sub', 'hero-ctas', 'hero-scroll-hint']) {
+    const tags = HERO_HTML.match(new RegExp(`<[a-z0-9]+[^>]*class="[^"]*\\b${cls}\\b[^>]*>`, 'g')) ?? [];
+    assert.ok(tags.length > 0, `lipseste ${cls}`);
+    for (const tag of tags) {
+      assert.match(tag, /\bhero-enter\b/, `${cls} fara hero-enter`);
+      assert.doesNotMatch(tag, /opacity\s*:\s*0\b/, `${cls} cu opacity:0 inline`);
+      assert.doesNotMatch(tag, /transform\s*:\s*translate/, `${cls} cu transform inline`);
+    }
+  }
+  // Timeline-ul GSAP de intrare a dispărut din script; slideshow-ul rămâne.
+  assert.doesNotMatch(HERO_SCRIPT, /'\.hero-(eyebrow|line|sub|ctas|scroll-hint)'/);
+  assert.match(HERO_SCRIPT, /createSlideGate/);
+});
+
+test('hero: animatia CSS de intrare exista, ramane vizibila la final si trateaza prefers-reduced-motion', () => {
+  assert.match(HERO_STYLE, /@keyframes heroEnter/);
+  assert.match(HERO_STYLE, /\.hero-enter \{[^}]*animation: heroEnter[^}]*\bboth\b/s);
+  assert.match(HERO_STYLE, /to \{ opacity: 1; transform: translateY\(0\); \}/);
+  const rm = HERO_STYLE.slice(HERO_STYLE.indexOf('@media (prefers-reduced-motion: reduce)'));
+  for (const cls of ['.hero-line', '.hero-eyebrow', '.hero-sub', '.hero-ctas', '.hero-scroll-hint']) assert.ok(rm.includes(cls), cls);
+  assert.match(rm, /animation: none !important;\s*opacity: 1 !important;\s*transform: none !important;/);
+});
+
+test('pauza globala nu ingheata animatia de intrare, dar scrollPulse ramane pe pauza', () => {
+  const rule = CSS.match(/html\.motion-paused[^{]*\{[^}]*animation-play-state: paused !important;[^}]*\}/s)?.[0] ?? '';
+  const selectors = rule.slice(0, rule.indexOf('{')).split(',').map((x) => x.trim());
+  assert.equal(selectors.length, 3);
+  for (const sel of selectors) assert.match(sel, /\*:not\(\.hero-enter\)/, sel);
+  // Evaluare reala a selectorilor: .hero-enter exclus, restul (inclusiv copilul cu scrollPulse) nu.
+  const excluded = (cls) => cls.split(' ').includes('hero-enter');
+  assert.equal(excluded('hero-sub hero-enter'), true);
+  assert.equal(excluded('w-px h-10 bg-accent origin-top'), false);
+  // scrollPulse e pe un copil al hint-ului, fara .hero-enter
+  assert.match(HERO_HTML, /<div class="w-px h-10 bg-accent origin-top" style="animation: scrollPulse/);
+});

@@ -86,7 +86,7 @@ const rest = await Promise.all(
     aria-hidden="true"
   >
     <div class="section-container">
-      <p class="eyebrow hero-eyebrow" style="opacity: 0; transform: translateY(8px); letter-spacing: 0.18em;">
+      <p class="eyebrow hero-eyebrow hero-enter" style="letter-spacing: 0.18em;">
         CONSTANȚA · 2026 · SMART URBAN REGENERATION
       </p>
     </div>
@@ -106,22 +106,22 @@ const rest = await Promise.all(
         class="font-editorial text-sand leading-[1.05] mb-4"
         style="font-size: clamp(2.75rem, 6.5vw, 5.25rem);"
       >
-        <span class="hero-line block" style="opacity: 0; transform: translateY(24px);">Un hub pentru Constanța</span>
-        <span class="hero-line block" style="opacity: 0; transform: translateY(24px);">de mâine.</span>
+        <span class="hero-line hero-enter block">Un hub pentru Constanța</span>
+        <span class="hero-line hero-enter block">de mâine.</span>
       </h1>
 
       <!-- H2 — tagline principal -->
       <h2
-        class="hero-line font-editorial text-sand mb-8"
-        style="font-size: clamp(1.25rem, 2.5vw, 1.75rem); font-style: italic; opacity: 0; transform: translateY(24px); letter-spacing: 0.01em;"
+        class="hero-line hero-enter font-editorial text-sand mb-8"
+        style="font-size: clamp(1.25rem, 2.5vw, 1.75rem); font-style: italic; letter-spacing: 0.01em;"
       >
         O clădire. Un ecosistem. Un oraș care se schimbă.
       </h2>
 
       <!-- Subtitlu — contrast crescut, text-shadow pentru lizibilitate -->
       <p
-        class="hero-sub font-sans text-sand mb-10 max-w-xl"
-        style="font-size: clamp(0.9375rem, 1.5vw, 1.0625rem); line-height: 1.7; opacity: 0; transform: translateY(16px); text-shadow: 0 1px 12px rgba(0,0,0,0.8);"
+        class="hero-sub hero-enter font-sans text-sand mb-10 max-w-xl"
+        style="font-size: clamp(0.9375rem, 1.5vw, 1.0625rem); line-height: 1.7; text-shadow: 0 1px 12px rgba(0,0,0,0.8);"
       >
         De la depozit agricol la pol creativ. Prima infrastructură mixtă din
         Dobrogea pentru arhitecți, ingineri, designeri și firme tech.<br />
@@ -129,7 +129,7 @@ const rest = await Promise.all(
       </p>
 
       <!-- CTAs -->
-      <div class="hero-ctas flex flex-wrap gap-4" style="opacity: 0; transform: translateY(16px);">
+      <div class="hero-ctas hero-enter flex flex-wrap gap-4">
         <a href="#aplica" class="btn-primary">
           Vreau să fiu printre primii
         </a>
@@ -142,8 +142,8 @@ const rest = await Promise.all(
 
   <!-- Indicator scroll -->
   <div
-    class="hero-scroll-hint absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
-    style="z-index: 2; opacity: 0;"
+    class="hero-scroll-hint hero-enter absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
+    style="z-index: 2;"
     aria-hidden="true"
   >
     <span class="font-sans text-grey text-xs tracking-widest uppercase">Scroll</span>
@@ -152,6 +152,25 @@ const rest = await Promise.all(
 </section>
 
 <style>
+  /* Intrarea textului: animație CSS (rulează fără JS; textul nu așteaptă bundle-ul GSAP). Valorile reproduc fostul
+     timeline: start 0,2 s, eyebrow 0,6 s, linii 0,7 s la 0,1 s distanță, subtitlu, CTA-uri, hint; ease power3.out.
+     `both` ține elementul ascuns doar cât durează întârzierea și îl lasă vizibil la final. Durează < 5 s, deci nu
+     intră sub butonul de pauză (regula din global.css exclude .hero-enter). */
+  @keyframes heroEnter {
+    from { opacity: 0; transform: translateY(var(--hero-y, 16px)); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .hero-enter {
+    animation: heroEnter var(--hero-dur, 0.7s) cubic-bezier(0.215, 0.61, 0.355, 1) var(--hero-delay, 0s) both;
+  }
+  .hero-eyebrow { --hero-y: 8px; --hero-dur: 0.6s; --hero-delay: 0.2s; }
+  .hero-line { --hero-y: 24px; --hero-delay: 0.5s; }
+  .hero-line:nth-of-type(2) { --hero-delay: 0.6s; }
+  h2.hero-line { --hero-delay: 0.7s; }
+  .hero-sub { --hero-dur: 0.6s; --hero-delay: 1.1s; }
+  .hero-ctas { --hero-dur: 0.5s; --hero-delay: 1.5s; }
+  .hero-scroll-hint { --hero-y: 0px; --hero-dur: 0.5s; --hero-delay: 1.9s; }
+
   @keyframes scrollPulse {
     0%, 100% { opacity: 0.3; transform: scaleY(0.6); }
     50% { opacity: 1; transform: scaleY(1); }
@@ -163,6 +182,7 @@ const rest = await Promise.all(
     .hero-sub,
     .hero-ctas,
     .hero-scroll-hint {
+      animation: none !important;
       opacity: 1 !important;
       transform: none !important;
     }
@@ -184,63 +204,7 @@ const rest = await Promise.all(
     '(prefers-reduced-motion: reduce)'
   ).matches;
 
-  // ── Animație intrare text ──────────────────────────────────────────────────
-
-  const tl = gsap.timeline({ delay: 0.2 });
-
-  if (!prefersReducedMotion) {
-    tl.to('.hero-eyebrow', {
-      opacity: 1,
-      y: 0,
-      duration: 0.6,
-      ease: 'power3.out',
-    })
-      .to(
-        '.hero-line',
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: 'power3.out',
-          stagger: 0.1,
-        },
-        '-=0.3'
-      )
-      .to(
-        '.hero-sub',
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.6,
-          ease: 'power3.out',
-        },
-        '-=0.3'
-      )
-      .to(
-        '.hero-ctas',
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.5,
-          ease: 'power3.out',
-        },
-        '-=0.2'
-      )
-      .to(
-        '.hero-scroll-hint',
-        {
-          opacity: 1,
-          duration: 0.5,
-        },
-        '-=0.1'
-      );
-  } else {
-    // Fără animație — arată tot instant
-    gsap.set(
-      ['.hero-eyebrow', '.hero-line', '.hero-sub', '.hero-ctas', '.hero-scroll-hint'],
-      { opacity: 1, y: 0 }
-    );
-  }
+  // Intrarea textului e animație CSS (clasa .hero-enter, în <style>); aici rămâne doar slideshow-ul.
 
   // ── Slideshow Ken Burns ────────────────────────────────────────────────────
 
@@ -286,7 +250,7 @@ const rest = await Promise.all(
         img.src = d.src;
       };
 
-      // Timeline separat de cel de intrare a textului: pauza îl oprește doar pe el.
+      // Timeline propriu: pauza îl oprește doar pe el.
       // Un ciclu = 4.9s per slide (Ken Burns + crossfade la 3.5s); repeat -1 reia de la primul slide.
       const STEP = 4.9;
       const slideshow = gsap.timeline({ repeat: -1, paused: true });
@@ -313,7 +277,7 @@ const rest = await Promise.all(
       load(1);
       load(2);
 
-      // Pornește slideshow-ul după ce textul apare, dacă nu e în pauză
+      // Pornește slideshow-ul la 1 s după idle, dacă nu e în pauză
       window.setTimeout(() => gate.start(), 1000);
 
       onMotionPause((paused) => gate.setPaused(paused));

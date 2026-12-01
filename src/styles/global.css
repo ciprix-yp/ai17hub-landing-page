@@ -111,10 +111,11 @@
     outline-offset: 3px;
   }
 
-  /* Buton de pauză (MotionToggle): oprește animațiile CSS infinite */
-  html.motion-paused *,
-  html.motion-paused *::before,
-  html.motion-paused *::after {
+  /* Buton de pauză (MotionToggle): oprește animațiile CSS infinite.
+     .hero-enter (intrarea textului hero, o singură rulare, < 5 s) e exclusă: pe pauză ar rămâne la jumătate, cu text invizibil. */
+  html.motion-paused *:not(.hero-enter),
+  html.motion-paused *:not(.hero-enter)::before,
+  html.motion-paused *:not(.hero-enter)::after {
     animation-play-state: paused !important;
   }
 
