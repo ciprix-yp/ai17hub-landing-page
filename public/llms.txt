@@ -21,7 +21,7 @@
 
 ## What you can use there
 
-- Incubation: desks in an open-plan workspace and private offices for up to 12 people; packages start at €200/month; applying takes 15 minutes
+- Incubation: desks in an open-plan workspace and private offices for up to 12 people; packages start at €200/month + VAT; applying takes 15 minutes
 - B2B partners: a Product Library for partner brands, with samples and catalogs organized by category; partner packages offer category exclusivity
 - Events: two multipurpose rooms for 65–100 people and a lobby, for conferences, workshops, launches, and performances
 - Digital Lab: technical services for large-scale projects in BIM, LiDAR, urban intelligence, and energy efficiency

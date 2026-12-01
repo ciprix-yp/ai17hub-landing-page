@@ -155,7 +155,7 @@ test('i18n: regulile de text românesc (diacritice cu virgulă, fără „...”
     assert.ok(!value.includes('...'), `${key}: „...” în loc de „…”`);
     assert.ok(!/\d €/.test(value), `${key}: spațiu obișnuit între număr și €`);
   }
-  assert.equal(RO['verticals.incubAccent'], 'De la 200 €/lună');
+  assert.equal(RO['verticals.incubAccent'], 'De la 200 €/lună + TVA');
 });
 
 test('i18n: t() și helperii de marcaje', () => {
