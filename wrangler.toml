@@ -22,7 +22,7 @@ LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 # sau `wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=<cheie de test>`.
 
 # Jurnalul lead-urilor (functions/api/lead.js). Optional: fara binding, formularul merge doar prin email
-# (fara jurnal si fara confirmare; functia loghează un avertisment).
+# (fara jurnal; confirmarea catre vizitator pleaca oricum, prin Resend; functia loghează un avertisment).
 # Binding-ul D1 trebuie declarat AICI (nu doar in dashboard), dupa ce baza exista:
 #   1. wrangler d1 create ai17hub-leads --jurisdiction eu
 #   2. descomenteaza blocul de mai jos si pune database_id-ul primit (un id inventat ar rupe build-ul Pages)

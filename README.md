@@ -47,14 +47,19 @@ Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpuri
 și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
 Corpul cererii poate avea `lang` (`"ro"` sau `"en"`, implicit `ro` dacă lipsește sau e `null`; orice altă valoare dă 400 `invalid` înainte de Turnstile): formularul de pe `/en/` trimite `en`, iar notificarea către echipă rămâne în română și adaugă rândul „Limba formularului”.
 La lansare D1 e dezactivat (`LEADS_DB` comentat): dacă notificarea cade, cererea eșuează (500) și formularul arată
-contactele. Cu D1 activ se adaugă limitarea per IP în aplicație, jurnalul lead-urilor și deduplicarea confirmării
-pe `email_key` (detalii și praguri: runbook-ul intern).
+contactele. Cu D1 activ se adaugă jurnalul lead-urilor (detalii și praguri: runbook-ul intern).
 **Confirmarea către vizitator** (RO/EN după `lang`, text fix, fără câmpurile lui; `server/confirm-email.js`) pleacă doar în
 producție, în fundal (`waitUntil`), după ce notificarea către echipă a reușit; erorile ei nu schimbă răspunsul 200.
-Fără D1 nu stocăm nimic: `Idempotency-Key` = `lead-confirm-` + SHA-256 al emailului normalizat, iar Resend păstrează
-cheile 24 h, deci cel mult o confirmare la 24 h per căsuță (același key cu alt corp, de ex. altă limbă, dă 409
-`invalid_idempotent_request`, tratat ca „deja confirmat”). **Comutator de oprire**: variabila `LEAD_CONFIRM=off`
-(în dashboard-ul Pages, la Variables) oprește confirmarea; notificarea continuă. Fără valoare implicită în `wrangler.toml`.
+Fără D1 nu stocăm nimic: deduplicarea se face prin `Idempotency-Key` la Resend (24 h).
+
+**Oprirea de urgență a confirmării** (notificarea către echipă continuă):
+
+- **Cea mai rapidă:** rollback în Cloudflare Pages (proiectul `ai17hub`) la deploymentul anterior. Readuce împreună codul,
+  politica de confidențialitate și textele de pe site.
+- **Comutator:** `LEAD_CONFIRM = "off"` (acceptate: `off`, `false`, `0`, `no`; fără diferență de litere) în secțiunea `[vars]`
+  din `wrangler.toml`, apoi redeploy pe proiectul `ai17hub`. Cât există `wrangler.toml`, dashboard-ul Pages nu editează
+  variabilele. Nu are valoare implicită în fișier.
+- Cât confirmarea e oprită, textele „Vei primi și o confirmare pe email.” și cele din politică sunt temporar inexacte.
 Endpointul răspunde doar pe calea exactă `/api/lead`; orice altă cale (`/api/lead/`, alte majuscule) primește 404 JSON.
 
 ### Medii și valori
@@ -78,7 +83,7 @@ Variabile (nume în `.env.example`):
 - build: `PUBLIC_TURNSTILE_SITE_KEY`
 - runtime, secrete (dashboard sau `wrangler pages secret put`): `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`
 - runtime, publice (în `wrangler.toml`, secțiunea `[vars]`): `LEAD_NOTIFY_TO`, `LEAD_FROM`
-- runtime, opțional, doar în dashboard (nu în `wrangler.toml`): `LEAD_CONFIRM=off` oprește confirmarea către vizitator
+- runtime, opțional (comutator de oprire, vezi „Oprirea de urgență”): `LEAD_CONFIRM`
 
 Site-ul public ai17hub.ro se publică în proiectul Pages `ai17hub`; `name` din `wrangler.toml` (`ai17hub-landing-page`) e alt proiect (vezi „Deploy”). Cu un `wrangler.toml` care are
 `pages_build_output_dir`, dashboard-ul Pages îl tratează ca sursă de adevăr pentru binding-uri:
