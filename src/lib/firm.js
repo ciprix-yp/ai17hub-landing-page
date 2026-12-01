@@ -3,7 +3,10 @@
 // - Câmpurile goale se văd în pagină ca {{NUME_CÂMP}} în orice build care nu e de producție.
 // - Build-ul de PRODUCȚIE (Cloudflare Pages, branch main: aceeași detecție ca scripts/guard-build.mjs)
 //   pică cu o eroare care numește câmpurile lipsă, ca să nu apară niciodată text necompletat pe site-ul live.
-// - Datele vin de la ANAF (verificate la 01.12.2026); se actualizează aici când se schimbă.
+// - Sursele datelor (verificate la 01.12.2026; se actualizează aici când se schimbă):
+//   - denumire, CUI, sediu, număr de înregistrare (RC): ANAF;
+//   - capitalul social: din bilanțurile ANAF 2021-2025, DE CONFIRMAT la ONRC;
+//   - entitatea Zoho (ZOHO_ENTITATE): pagina oficială Zoho.
 // - Politicile numesc doar operatorul (FIRMA_DENUMIRE); brandul „SAS Group” nu e persoană juridică și nu apare în ele.
 // - DATA_PUBLICARII trebuie ținută în pas cu CONSENT_VERSION din server/lead.js
 //   ('confidentialitate-' + DATA_PUBLICARII); un test verifică asta.

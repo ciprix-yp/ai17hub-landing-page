@@ -85,7 +85,7 @@ Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTI
 
 - Denumirea, sediul, Reg. Com., CUI, capitalul, entitatea Zoho și data publicării se completează într-un singur loc: `src/lib/firm.js`.
 - Pe Pages, build-ul de producție (`CF_PAGES=1` și branch `main`) pică dacă un câmp e gol și numește câmpurile lipsă; în orice alt build câmpul gol apare ca `{{NUME_CÂMP}}`.
-- Datele firmei vin de la ANAF (verificate la 01.12.2026) și se actualizează aici la schimbare. Politicile numesc doar operatorul (`FIRMA_DENUMIRE`), nu brandul.
+- Sursele datelor firmei sunt în comentariul din `src/lib/firm.js` (ANAF, verificate la 01.12.2026; capitalul de confirmat la ONRC) și se actualizează aici la schimbare. Politicile numesc doar operatorul (`FIRMA_DENUMIRE`), nu brandul.
 - `CONSENT_VERSION` din `server/lead.js` trebuie ținut în pas cu `DATA_PUBLICARII`: `confidentialitate-AAAA-LL-ZZ` (un test pică dacă diferă). `CONSENT_VERSION` este comun RO/EN: dacă se schimbă textul politicii în orice limbă, se urcă versiunea și `DATA_PUBLICARII`.
 - Pentru teste, `AI17_FIRM_TEST=1` permite suprascrierea câmpurilor din `FIRM_<NUME_CÂMP>`; fără el, suprascrierile sunt ignorate.
 
@@ -95,10 +95,15 @@ Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTI
 (`CF_PAGES=1` și `CF_PAGES_BRANCH=main`), build-ul pică dacă `PUBLIC_TURNSTILE_SITE_KEY` lipsește sau e cheia
 de test. Local, în CI GitHub, pe preview și pe alte branch-uri nu face nimic.
 
-De setat în dashboard: Pages -> proiectul `ai17hub` -> Settings -> Variables and Secrets ->
+De setat în dashboard: Pages -> proiectul `ai17hub-landing-page` -> Settings -> Variables and Secrets ->
 variabila de **build** `PUBLIC_TURNSTILE_SITE_KEY` (cheia publică reală), la mediul **Production**.
 (`[vars]` din `wrangler.toml` sunt variabile de runtime, nu de build.) Până o setezi, build-ul de producție
 pică intenționat, iar site-ul vechi rămâne live.
+
+Atenție: variabila de build și `guard-build` au efect doar pe proiectul legat de GitHub, `ai17hub-landing-page`,
+care **nu publică domeniul** `ai17hub.ro`. Publicarea reală (secțiunea „Deploy”) se face manual, pe proiectul
+`ai17hub`, fără integrarea Git și deci fără `CF_PAGES`: acolo cheia Turnstile reală vine din Keychain, prin
+`secret run ai17hub-site -- pnpm build`, iar `pnpm check:deploy` cu aceeași cheie în env este singura gardă.
 
 ---
 
