@@ -61,7 +61,7 @@ const SEARCH_BOTS = [
 ];
 const TRAINING_BOTS = [
   'GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'meta-externalagent', 'Amazonbot',
-  'MistralAI-Training', 'Bytespider', '__usage_ai-training',
+  'MistralAI-Training', 'Bytespider', 'FacebookBot', 'Omgilibot', 'anthropic-ai', 'Claude-Web', '__usage_ai-training',
 ];
 
 test('robots.txt: fiecare bot de căutare / vizită cerută de utilizator are acces', () => {
