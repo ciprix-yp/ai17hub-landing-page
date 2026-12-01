@@ -3,8 +3,8 @@
 // - Câmpurile goale se văd în pagină ca {{NUME_CÂMP}} în orice build care nu e de producție.
 // - Build-ul de PRODUCȚIE (Cloudflare Pages, branch main: aceeași detecție ca scripts/guard-build.mjs)
 //   pică cu o eroare care numește câmpurile lipsă, ca să nu apară niciodată text necompletat pe site-ul live.
-// - NU scrie „SAS Group SRL” (sau altă formă juridică) în FIRMA_DENUMIRE până nu vine CUI-ul clientului
-//   (există o altă firmă publică, SAS GROUP SRL, din alt județ).
+// - Datele vin de la ANAF (verificate la 01.12.2026); se actualizează aici când se schimbă.
+// - FIRMA_SCURT e numele de brand („SAS Group”), nu persoana juridică: operatorul se numește prin FIRMA_DENUMIRE.
 // - DATA_PUBLICARII trebuie ținută în pas cu CONSENT_VERSION din server/lead.js
 //   ('confidentialitate-' + DATA_PUBLICARII); un test verifică asta.
 //
@@ -19,12 +19,12 @@
 /** @type {Readonly<Record<FirmField, string>>} */
 const VALUES = Object.freeze({
   FIRMA_SCURT: 'SAS Group',
-  FIRMA_DENUMIRE: '',
-  FIRMA_SEDIU: '',
-  FIRMA_RC: '',
-  FIRMA_CUI: '',
-  FIRMA_CAPITAL: '',
-  ZOHO_ENTITATE: '',
+  FIRMA_DENUMIRE: 'MASSTUDIO SRL',
+  FIRMA_SEDIU: 'Str. Theodor Burada nr. 38A, et. 2, Constanța, jud. Constanța, România',
+  FIRMA_RC: 'J2017002488130',
+  FIRMA_CUI: 'RO37943819',
+  FIRMA_CAPITAL: '400 lei',
+  ZOHO_ENTITATE: 'Zoho Corporation B.V. (NL)',
 });
 
 /** @type {ReadonlyArray<FirmField>} */

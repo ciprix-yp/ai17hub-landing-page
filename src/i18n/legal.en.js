@@ -25,7 +25,7 @@ export const PRIVACY_EN = {
     {
       heading: '1. Who we are',
       blocks: [
-        'The controller of personal data for the services offered through the ai17hub.ro platform is {FIRMA_DENUMIRE} (“{FIRMA_SCURT}”, “we”).',
+        'The controller of personal data for the services offered through the ai17hub.ro platform is {FIRMA_DENUMIRE} (“we”).',
         `{FIRMA_DENUMIRE} · Registered office: {FIRMA_SEDIU} · Trade Register no.: {FIRMA_RC} · Tax ID (CUI): {FIRMA_CUI} · Share capital: {FIRMA_CAPITAL} · ${MAIL} · [+40 746 123 553](tel:+40746123553)`,
       ],
     },

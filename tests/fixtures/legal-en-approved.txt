@@ -4,7 +4,7 @@ Last updated: {{DATA}}
 
 ### 1. Who we are
 
-The controller of personal data for the services offered through the ai17hub.ro platform is {{FIRMA_DENUMIRE}} (“{{FIRMA_SCURT}}”, “we”).
+The controller of personal data for the services offered through the ai17hub.ro platform is {{FIRMA_DENUMIRE}} (“we”).
 
 {{FIRMA_DENUMIRE}} · Registered office: {{FIRMA_SEDIU}} · Trade Register no.: {{FIRMA_RC}} · Tax ID (CUI): {{FIRMA_CUI}} · Share capital: {{FIRMA_CAPITAL}} · office@ai17hub.ro · +40 746 123 553
 
