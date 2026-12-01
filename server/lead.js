@@ -3,6 +3,7 @@
 // Tot ce tine de runtime (fetch, D1, ceas, waitUntil) intra prin parametri, ca sa poata fi inlocuit in teste.
 
 import { isValidEmail } from '../src/lib/email.js';
+import { buildConfirmEmail, confirmIdempotencyKey, CONFIRM_REPLY_TO } from './confirm-email.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
 export const MAX_LEADS_PER_IP_PER_HOUR = 20;
@@ -245,21 +246,9 @@ export function notifyEmail(lead) {
   return { subject, text: lines.join('\n') };
 }
 
-/**
- * Confirmarea catre vizitator: text fix, fara campurile lui; fraza e cea din starea de succes a formularului.
- * Ramane in romana: varianta in engleza (dupa `lead.lang === 'en'`) e de adaugat cand se activeaza D1 si confirmarea.
- */
-export function confirmEmail() {
-  return {
-    subject: 'Am primit datele tale',
-    text: [
-      'Mulțumim!',
-      '',
-      `Am primit datele tale. Te contactăm în maxim 48 de ore de la ${DEFAULT_TO} — verifică și folderul Spam.`,
-      '',
-      'AI17 HUB',
-    ].join('\n'),
-  };
+/** Confirmarea catre vizitator: text fix (RO/EN dupa `lang`), fara campurile lui. Continutul e in server/confirm-email.js. */
+export function confirmEmail(lang = 'ro') {
+  return buildConfirmEmail(lang);
 }
 
 const addressList = (value) => String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -270,7 +259,10 @@ const recipients = (value) => {
   return list.length > 0 ? list : [DEFAULT_TO];
 };
 
-const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Erorile 409 Resend care, pe confirmare, inseamna „casuta are deja una in ultimele 24 h”. */
+const IDEMPOTENCY_CONFLICTS = new Set(['invalid_idempotent_request', 'concurrent_idempotent_requests']);
+
+const defaultSleep =(ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Numele erorii Resend (ex. `daily_quota_exceeded`), doar daca are forma asteptata: niciodata mesajul (poate contine adrese). */
 async function resendErrorName(response) {
@@ -295,7 +287,13 @@ async function resendErrorName(response) {
  * dublu sau unui succes neverificat.
  * @returns {Promise<boolean>} true daca a plecat efectiv; false daca a fost doar logat
  */
-async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text }, environment, sleep = defaultSleep) {
+async function sendEmail(
+  env,
+  fetchFn,
+  { id, kind, to, replyTo, subject, text, html, mailHeaders, idempotencyKey, dedupe409 },
+  environment,
+  sleep = defaultSleep,
+) {
   if (environment !== 'production') {
     console.log(`lead: email ${kind} simulat (preview), nu a plecat nimic, id=${id}`);
     return false;
@@ -308,11 +306,13 @@ async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text },
     ...(replyTo ? { reply_to: replyTo } : {}),
     subject,
     text,
+    ...(html ? { html } : {}),
+    ...(mailHeaders ? { headers: mailHeaders } : {}),
   });
   const headers = {
     Authorization: `Bearer ${env.RESEND_API_KEY}`,
     'Content-Type': 'application/json',
-    'Idempotency-Key': `lead-${kind}-${id}`,
+    'Idempotency-Key': idempotencyKey ?? `lead-${kind}-${id}`,
   };
   for (let attempt = 1; ; attempt += 1) {
     let response;
@@ -326,6 +326,13 @@ async function sendEmail(env, fetchFn, { id, kind, to, replyTo, subject, text },
     }
     if (response.ok) return true;
     const name = await resendErrorName(response);
+    // Confirmarea fara D1: aceeasi cheie (aceeasi casuta) in 24 h => Resend raspunde 409. Nu e eroare: casuta a primit
+    // deja confirmarea (payload diferit, `invalid_idempotent_request`) sau una e in curs (`concurrent_idempotent_requests`).
+    const conflictCode = IDEMPOTENCY_CONFLICTS.has(name) ? name : '';
+    if (dedupe409 && response.status === 409 && conflictCode) {
+      console.log(`lead: confirmare omisa, casuta a primit deja una in ultimele 24 h (${conflictCode})`);
+      return false;
+    }
     console.error(['lead: Resend', kind, 'a raspuns', response.status, name].filter(Boolean).join(' '));
     if (response.status < 500 || attempt >= 2) throw new Error(`Resend HTTP ${response.status}`);
     await sleep(RETRY_DELAY_MS);
@@ -344,14 +351,51 @@ const sendNotify = (env, fetchFn, lead, sleep) =>
     sleep,
   );
 
-const sendConfirm = (env, fetchFn, lead, sleep) =>
-  sendEmail(
+/** Confirmarea cu D1: aceeasi continut RO/EN, cheia de idempotenta pe id-ul lead-ului (dedupe-ul il face D1). */
+const sendConfirm = (env, fetchFn, lead, sleep) => {
+  const { headers, ...mail } = confirmEmail(lead.lang);
+  return sendEmail(
     env,
     fetchFn,
-    { id: lead.id, kind: 'confirm', to: [lead.email], replyTo: recipients(env.LEAD_NOTIFY_TO)[0], ...confirmEmail() },
+    { id: lead.id, kind: 'confirm', to: [lead.email], replyTo: recipients(env.LEAD_NOTIFY_TO)[0], mailHeaders: headers, ...mail },
     lead.environment,
     sleep,
   );
+};
+
+/** Doar numele/mesajul erorilor proprii; nimic din raspunsuri sau din obiecte care ar putea contine adrese. */
+const safeErrorLabel = (error) => {
+  const message = String(error?.message ?? '');
+  return /^(Resend HTTP \d{3}|RESEND_API_KEY lipseste)$/.test(message) ? message : (error?.name ?? 'eroare');
+};
+
+/**
+ * Confirmarea FARA D1 (nu stocam nimic): best-effort, dupa ce notificarea a reusit. Dedupe prin cheia de idempotenta
+ * Resend derivata din emailul normalizat (24 h). Nu arunca niciodata si nu logheaza adrese.
+ */
+async function sendConfirmNoDb(env, fetchFn, lead, sleep) {
+  try {
+    const { headers, ...mail } = confirmEmail(lead.lang);
+    await sendEmail(
+      env,
+      fetchFn,
+      {
+        id: lead.id,
+        kind: 'confirm',
+        to: [lead.email],
+        replyTo: CONFIRM_REPLY_TO,
+        mailHeaders: headers,
+        idempotencyKey: await confirmIdempotencyKey(lead.emailKey),
+        dedupe409: true,
+        ...mail,
+      },
+      lead.environment,
+      sleep,
+    );
+  } catch (error) {
+    console.error(`lead: confirmarea catre vizitator a esuat (${safeErrorLabel(error)}); notificarea a plecat`);
+  }
+}
 
 async function mark(db, id, column, error, now) {
   if (!db) return;
@@ -627,12 +671,14 @@ export async function handleLead(request, env, deps = {}) {
   }
 
   // Fara jurnal, notificarea e singura urma: se trimite sincron, iar daca pica, cererea esueaza.
-  // Confirmarea catre vizitator se activeaza odata cu D1 (fara jurnal nu exista dedupe, plafon sau rate limit).
   try {
     await sendNotify(env, fetchFn, lead, sleep);
   } catch (error) {
     console.error('lead: notificarea a esuat si D1 nu e disponibil', error);
     return fail('server', 500);
   }
+  // Confirmarea catre vizitator pleaca DOAR dupa o notificare reusita, in fundal (nu intarzie si nu schimba raspunsul).
+  // Fara stocare: dedupe-ul e cheia de idempotenta Resend (max. o confirmare / 24 h / casuta). Oprire: LEAD_CONFIRM=off.
+  if (env.LEAD_CONFIRM !== 'off') waitUntil(sendConfirmNoDb(env, fetchFn, lead, sleep));
   return okResponse();
 }

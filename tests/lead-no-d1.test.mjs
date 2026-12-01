@@ -1,7 +1,8 @@
 // Drumul de productie FARA D1 (LEADS_DB ramane comentat in wrangler.toml la lansare):
 // validare -> Turnstile -> notificare sincrona prin Resend catre office@ -> 200.
 // La orice esec raspunsul nu e 200 (formularul arata eroarea cu adresa de email), niciodata succes fals.
-// Fara confirmare catre vizitator si fara rate limit in aplicatie. Testele nu depind de D1 (nici de node:sqlite).
+// Fara rate limit in aplicatie. Setup-ul de aici opreste confirmarea (LEAD_CONFIRM=off); confirmarea e in
+// tests/lead-confirm.test.mjs. Testele nu depind de D1 (nici de node:sqlite).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleLead } from '../server/lead.js';
@@ -52,7 +53,8 @@ const resendCalls = (fetchFn) => fetchFn.calls.filter((c) => hostOf(c.url) === '
 function setup({ env = {}, fetchOpts = {} } = {}) {
   const fetchFn = fakeFetch(fetchOpts);
   const pending = [];
-  const fullEnv = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEAD_NOTIFY_TO: 'office@ai17hub.ro', ...env };
+  // LEAD_CONFIRM=off: aceste teste verifica mecanica notificarii; confirmarea catre vizitator are tests/lead-confirm.test.mjs.
+  const fullEnv = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEAD_NOTIFY_TO: 'office@ai17hub.ro', LEAD_CONFIRM: 'off', ...env };
   let counter = 0;
   // sleep fals: se noteaza pauzele cerute, fara sa astepte
   const sleeps = [];

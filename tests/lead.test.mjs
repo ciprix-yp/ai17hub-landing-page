@@ -110,7 +110,9 @@ test('cerere valida: 200, rand in D1, notificare + confirmare', async () => {
   assert.equal(mails[0].reply_to, 'ion@firmata.ro');
   assert.deepEqual(mails[1].to, ['ion@firmata.ro']);
   assert.ok(!mails[1].text.includes('Ion Popescu'), 'confirmarea nu contine campurile vizitatorului');
-  assert.match(mails[1].text, /Am primit datele tale\. Te contactăm în maxim 48 de ore/);
+  assert.match(mails[1].text, /Am primit mesajul trimis prin formularul de pe ai17hub\.ro/);
+  assert.equal(mails[1].subject, 'Îți mulțumim pentru mesaj – AI17 HUB');
+  assert.ok(mails[1].html.includes('<html lang="ro">'));
 });
 
 test('validare: coduri pe camp', async () => {
@@ -255,8 +257,8 @@ test('rate limit: cererea de peste plafon de la acelasi IP => 429', async () => 
   assert.equal(other.res.status, 200);
 });
 
-test('fara D1: cererea trece, doar notificarea interna, sincron; nicio confirmare', async () => {
-  const { fetchFn, run } = setup({ LEADS_DB: undefined });
+test('fara D1 si LEAD_CONFIRM=off: cererea trece, doar notificarea interna, sincron; nicio confirmare', async () => {
+  const { fetchFn, run } = setup({ LEADS_DB: undefined, LEAD_CONFIRM: 'off' });
   const { res, json } = await run(makeRequest(validBody()));
   assert.equal(res.status, 200);
   assert.deepEqual(json, { ok: true });
@@ -285,12 +287,12 @@ test('cu D1 si emailul cade: 200, eroarea se noteaza in D1', async () => {
 test('D1 care arunca: rate limit omis, cererea trece prin email', async () => {
   const brokenDb = { prepare: () => { throw new Error('D1 jos'); } };
   const { res, fetchFn } = await (async () => {
-    const s = setup({ LEADS_DB: brokenDb });
+    const s = setup({ LEADS_DB: brokenDb, LEAD_CONFIRM: 'off' });
     const r = await s.run(makeRequest(validBody()));
     return { ...r, fetchFn: s.fetchFn };
   })();
   assert.equal(res.status, 200);
-  // fara jurnal nu se poate deduplica pe email: doar notificarea pleaca
+  // cu confirmarea oprita, doar notificarea pleaca (cu confirmarea pornita: tests/lead-confirm.test.mjs)
   assert.equal(resendCalls(fetchFn).length, 1);
 });
 
@@ -746,7 +748,7 @@ test('plafon global: la 30 de confirmari trimise in ultima ora, urmatoarele se o
   }
 });
 
-test('INSERT esuat (D1 prezent): doar notificarea interna, nicio confirmare', async () => {
+test('INSERT esuat (D1 prezent) si LEAD_CONFIRM=off: doar notificarea interna, nicio confirmare', async () => {
   const real = fakeDb();
   const failingInsert = {
     ...real,
@@ -755,7 +757,7 @@ test('INSERT esuat (D1 prezent): doar notificarea interna, nicio confirmare', as
       return real.prepare(sql);
     },
   };
-  const s = setup({ LEADS_DB: failingInsert });
+  const s = setup({ LEADS_DB: failingInsert, LEAD_CONFIRM: 'off' });
   const { res } = await s.run(makeRequest(validBody()));
   assert.equal(res.status, 200);
   const mails = resendCalls(s.fetchFn).map((c) => JSON.parse(c.init.body));
