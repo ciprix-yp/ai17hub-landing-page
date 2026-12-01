@@ -1,8 +1,10 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Footer from '../../components/Footer.astro';
+import { DATA_PUBLICARII_RO } from '../../lib/firm.js';
 
-const lastUpdated = '23 mai 2026';
+// Textul e cel aprobat de client (RO). Data = DATA_PUBLICARII din src/lib/firm.js.
+const lastUpdated = DATA_PUBLICARII_RO;
 ---
 
 <BaseLayout
@@ -33,35 +35,41 @@ const lastUpdated = '23 mai 2026';
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">2. Ce cookie-uri folosim</h2>
-
-            <div class="mt-4 space-y-6">
-              <div class="pl-4" style="border-left: 2px solid #00E676;">
-                <h3 class="font-sans font-semibold text-sand mb-2">Cookie-uri esențiale (mereu active)</h3>
-                <p>
-                  Necesare pentru funcționarea de bază a site-ului: preferințele cookie-urilor
-                  (stocate local în <code style="color: #00E676;">localStorage</code>),
-                  sesiunea de tracking UTM (stocată în <code style="color: #00E676;">sessionStorage</code>
-                  pentru a preveni înregistrările duplicate).
-                  Nu necesită consimțământ, nu identifică utilizatorul.
-                </p>
-              </div>
-
-              <div class="pl-4" style="border-left: 2px solid rgba(255,255,255,0.2);">
-                <h3 class="font-sans font-semibold text-sand mb-2">Cookie-uri de analiză (cu consimțământ)</h3>
-                <p>
-                  Folosim <strong class="text-sand">Plausible Analytics</strong> — o soluție GDPR-friendly
-                  care nu utilizează cookie-uri de tracking și nu colectează date personale.
-                  Colectează date agregate și anonime despre vizite (țară, dispozitiv, pagini accesate).
-                  Nu există profil de utilizator individual.
-                </p>
-              </div>
-            </div>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">2. Ce folosim</h2>
+            <p>
+              Codul site-ului nu setează cookie-uri și nu păstrează preferințe în browserul tău. Nu ai nimic de
+              acceptat, de aceea nu afișăm un banner de cookies.
+            </p>
+            <p class="mt-3">
+              Cloudflare, care găzduiește site-ul, și Cloudflare Turnstile pot folosi tehnologii strict necesare
+              pentru securitate, descrise în
+              <a href="https://www.cloudflare.com/cookie-policy/" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener noreferrer">politica de cookies a Cloudflare</a>.
+            </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. Ce nu folosim</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. Verificarea anti-spam a formularului (Cloudflare Turnstile)</h2>
+            <p>
+              Scriptul Cloudflare Turnstile se încarcă doar când trimiți formularul de contact și este necesar ca să îl
+              poți trimite în siguranță. Deosebește o persoană de un program automat. Primește adresa ta IP și semnale
+              tehnice din browser. Cloudflare le folosește și ca operator separat, ca să își îmbunătățească serviciul
+              (<a href="https://www.cloudflare.com/turnstile-privacy-policy/" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener noreferrer">Turnstile Privacy Addendum</a>).
+              Noi nu îl folosim pentru publicitate sau statistici.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">4. Parametri UTM</h2>
+            <p>
+              Dacă adresa paginii conține parametri UTM (sursa linkului pe care ai intrat), îi citim doar când trimiți
+              formularul de contact. Nu îi păstrăm în browserul tău.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Ce nu folosim</h2>
             <ul class="mt-3 space-y-1.5 ml-4">
+              <li style="list-style: disc;">Nu folosim în paginile site-ului scripturi de analiză a traficului</li>
               <li style="list-style: disc;">Nu folosim cookie-uri de publicitate sau retargeting</li>
               <li style="list-style: disc;">Nu integrăm Facebook Pixel, Google Ads sau platforme similare</li>
               <li style="list-style: disc;">Nu utilizăm cookie-uri de rețele sociale (like/share)</li>
@@ -69,19 +77,15 @@ const lastUpdated = '23 mai 2026';
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">4. Gestionarea preferințelor</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">6. Datele rămase în browser</h2>
             <p>
-              La prima vizită, vei vedea un banner prin care poți accepta sau refuza cookie-urile
-              de analiză. Poți modifica preferința oricând din butonul <strong class="text-sand">„Preferințe cookies”</strong>
-              din footer-ul site-ului.
-            </p>
-            <p class="mt-3">
-              De asemenea, poți gestiona sau șterge cookie-urile direct din setările browserului tău.
+              Versiunea anterioară a site-ului reținea în browser răspunsul la bannerul de cookies. Site-ul nu îl mai
+              folosește. Îl poți șterge, ca și cookie-urile, direct din setările browserului tău.
             </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Contact</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">7. Contact</h2>
             <p>
               Pentru întrebări privind utilizarea cookie-urilor, ne poți contacta la
               <a href="mailto:office@ai17hub.ro" class="text-accent underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a>.

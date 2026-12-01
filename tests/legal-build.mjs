@@ -136,3 +136,64 @@ test('bifa din formular: text nou, linkul spre politică sub bifă, în afara et
   assert.match(html, /Cum folosim datele:\s*<a href="\/legal\/confidentialitate"[^>]*target="_blank"[^>]*rel="noopener"/);
   assert.ok(label.includes('required') || html.includes('aria-required="true"'));
 });
+
+test('data din pagina de confidențialitate (dist) corespunde DATA_PUBLICARII și CONSENT_VERSION', { timeout: 300_000 }, async () => {
+  const { DATA_PUBLICARII, DATA_PUBLICARII_RO } = await import('../src/lib/firm.js');
+  const { CONSENT_VERSION } = await import('../server/lead.js');
+  assert.equal(CONSENT_VERSION, `confidentialitate-${DATA_PUBLICARII}`);
+  const dir = openBuild();
+  for (const page of ['legal/confidentialitate/index.html', 'legal/cookies/index.html']) {
+    assert.match(read(dir, page), new RegExp(`Ultima actualizare: ${DATA_PUBLICARII_RO}`), page);
+  }
+});
+
+function visibleText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/g, ' ')
+    .replace(/<style[\s\S]*?<\/style>/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+}
+
+test('paginile legale: fără marcaje de draft, fără D1/Plausible/MASSTUDIO, fără localStorage activ', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  for (const page of LEGAL_PAGES) {
+    const html = read(dir, page);
+    const text = visibleText(html);
+    for (const needle of ['de confirmat', 'de completat', 'D1', 'Plausible', 'MASSTUDIO', 'DRAFT']) {
+      assert.ok(!text.includes(needle), `${page} conține „${needle}”`);
+    }
+    // Nicio tehnologie de stocare în browser nu e folosită de cod (cookies §6 descrie doar datele rămase de la versiunea veche).
+    assert.ok(!/localStorage|sessionStorage/.test(html), `${page}: localStorage/sessionStorage`);
+  }
+  // Termeni: DOAR §4 e schimbat; restul rămâne.
+  const termeni = visibleText(read(dir, 'legal/termeni/index.html'));
+  assert.ok(termeni.includes('prin bifarea acordului, consimți să fii contactat de echipa noastră'));
+});
+
+test('singurele {{…}} din paginile legale și din index sunt câmpurile cunoscute din firm.js', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  for (const page of PAGES) {
+    const found = [...read(dir, page).matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1]);
+    for (const name of found) assert.ok(FIELDS.includes(name), `${page}: {{${name}}} necunoscut`);
+  }
+});
+
+test('textele aprobate apar în paginile legale (sondaj pe fraze-cheie)', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  const conf = visibleText(read(dir, 'legal/confidentialitate/index.html')).replace(/\s+/g, ' ');
+  for (const phrase of [
+    'Noi nu salvăm adresa IP și nu o includem în emailuri.',
+    'nu trimitem automat un email de confirmare. Site-ul nu salvează datele într-o bază de date.',
+    'Dreptul de opoziție: te poți opune oricând',
+    '11. Modificări ale politicii',
+  ]) assert.ok(conf.includes(phrase), phrase);
+  const cook = visibleText(read(dir, 'legal/cookies/index.html')).replace(/\s+/g, ' ');
+  assert.ok(cook.includes('Nu ai nimic de acceptat, de aceea nu afișăm un banner de cookies.'));
+  assert.ok(cook.includes('6. Datele rămase în browser'));
+  // linkurile externe: nou tab, rel complet
+  const html = read(dir, 'legal/confidentialitate/index.html');
+  for (const host of ['cloudflare.com/turnstile-privacy-policy', 'whatsapp.com/legal', 'www.dataprotection.ro']) {
+    const m = html.match(new RegExp(`<a href="https://[^"]*${host}[^"]*"[^>]*>`));
+    assert.ok(m && /target="_blank"/.test(m[0]) && /rel="noopener noreferrer"/.test(m[0]) && /underline/.test(m[0]), host);
+  }
+});

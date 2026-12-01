@@ -1,11 +1,11 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Footer from '../../components/Footer.astro';
-import { firm } from '../../lib/firm.js';
+import { firm, DATA_PUBLICARII_RO } from '../../lib/firm.js';
 
-// DRAFT — de aprobat de client înainte de merge. Marcajele „[de confirmat de client …]” din text sunt vizibile
-// intenționat și se scot (sau se completează) la aprobare. Data de mai jos este data draftului.
-const lastUpdated = '25 noiembrie 2026';
+// Textul e cel aprobat de client (RO). Data = DATA_PUBLICARII din src/lib/firm.js; CONSENT_VERSION din
+// server/lead.js trebuie să rămână 'confidentialitate-' + DATA_PUBLICARII (verificat de test).
+const lastUpdated = DATA_PUBLICARII_RO;
 ---
 
 <BaseLayout
@@ -29,13 +29,13 @@ const lastUpdated = '25 noiembrie 2026';
           <section>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">1. Cine suntem</h2>
             <p>
-              {firm('FIRMA_DENUMIRE')}, cu sediul în {firm('FIRMA_SEDIU')}
-              (<strong class="text-sand">„{firm('FIRMA_SCURT')}”</strong>, <strong class="text-sand">„noi”</strong>),
-              este operatorul de date cu caracter personal pentru serviciile oferite prin platforma
-              <strong class="text-sand">ai17hub.ro</strong>.
+              Operatorul de date cu caracter personal pentru serviciile oferite prin platforma
+              <strong class="text-sand">ai17hub.ro</strong> este {firm('FIRMA_DENUMIRE')}
+              (<strong class="text-sand">„{firm('FIRMA_SCURT')}”</strong>, <strong class="text-sand">„noi”</strong>).
             </p>
             <p class="mt-3">
-              Contact: <a href="mailto:office@ai17hub.ro" class="text-accent underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a> ·
+              {firm('FIRMA_DENUMIRE')} · Sediu: {firm('FIRMA_SEDIU')} · Nr. Registrul Comerțului: {firm('FIRMA_RC')} · CUI: {firm('FIRMA_CUI')} · Capital social: {firm('FIRMA_CAPITAL')} ·
+              <a href="mailto:office@ai17hub.ro" class="text-accent underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a> ·
               <a href="tel:+40746123553" class="text-accent underline underline-offset-2 hover:no-underline">+40 746 123 553</a>
             </p>
           </section>
@@ -48,23 +48,32 @@ const lastUpdated = '25 noiembrie 2026';
               <li style="list-style: disc;">Adresă de email</li>
               <li style="list-style: disc;">Denumire companie / firmă (opțional)</li>
               <li style="list-style: disc;">Domeniu de interes selectat</li>
-              <li style="list-style: disc;">Parametri UTM (sursă de trafic) — colectați automat din URL</li>
-              <li style="list-style: disc;">Acordul GDPR: data și ora acordului și versiunea politicii acceptate (le înregistrăm noi, pe server)</li>
-              <li style="list-style: disc;">Adresa IP, folosită doar pentru protecția anti-spam (vezi secțiunile 5 și 6)</li>
+              <li style="list-style: disc;">Parametri UTM (sursă de trafic) — colectați automat din URL, la trimiterea formularului, doar dacă adresa paginii îi conține</li>
+              <li style="list-style: disc;">Acordul: data și ora acordului și versiunea politicii în vigoare la acel moment (le adaugă site-ul în emailul pe care îl primim, împreună cu un număr intern al cererii)</li>
             </ul>
+            <p class="mt-3">
+              La orice vizită, Cloudflare, care găzduiește site-ul, prelucrează adresa IP și date tehnice ale cererii,
+              ca să livreze și să protejeze site-ul. La trimiterea formularului, adresa IP este transmisă și către
+              Cloudflare Turnstile. Noi nu salvăm adresa IP și nu o includem în emailuri.
+            </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. De ce colectăm aceste date</h2>
-            <p>Datele tale sunt folosite exclusiv pentru:</p>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. De ce folosim aceste date</h2>
+            <p>Datele tale sunt folosite pentru:</p>
             <ul class="mt-3 space-y-1.5 ml-4">
-              <li style="list-style: disc;">Contactarea ta cu informații despre pachetele de incubare, parteneriat sau servicii AI17 HUB</li>
+              <li style="list-style: disc;">Contactarea ta cu informații despre pachetele de incubare, parteneriat, evenimente sau servicii AI17 HUB, după interesul ales de tine în formular</li>
               <li style="list-style: disc;">Transmiterea de detalii despre calendarul de selecție și vizite ghidate</li>
-              <li style="list-style: disc;">Comunicări de marketing privind evenimente, noutăți și actualizări ale HUB-ului</li>
+              <li style="list-style: disc;">Păstrarea dovezii acordului tău</li>
+              <li style="list-style: disc;">Înțelegerea canalelor care funcționează (parametrii UTM)</li>
+              <li style="list-style: disc;">Livrarea și securitatea site-ului și protecția formularului împotriva mesajelor automate (spam)</li>
             </ul>
             <p class="mt-3">
-              Temeiul legal este <strong class="text-sand">consimțământul explicit</strong> acordat prin bifarea
-              căsuței GDPR înainte de trimiterea formularului (art. 6 alin. 1 lit. a din RGPD).
+              Pentru contactarea ta și transmiterea de detalii, temeiul legal este consimțământul acordat prin
+              bifarea căsuței din formular (art. 6 alin. 1 lit. a din RGPD). Dovada acordului o păstrăm ca să putem
+              demonstra consimțământul (art. 7 alin. 1 din RGPD). Pentru parametrii UTM, livrarea și securitatea
+              site-ului și protecția anti-spam, temeiul este interesul nostru legitim (art. 6 alin. 1 lit. f din RGPD):
+              să știm ce canale funcționează, să livrăm site-ul și să îl protejăm.
             </p>
           </section>
 
@@ -72,88 +81,116 @@ const lastUpdated = '25 noiembrie 2026';
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">4. Nu vindem și nu cedăm datele tale</h2>
             <p>
               Nu vindem, nu închiriem și nu cedăm datele tale personale către terți în scop comercial.
-              Datele tale nu vor fi folosite în afara scopurilor declarate mai sus.
+              Nu folosim datele tale în afara scopurilor declarate în această politică.
             </p>
             <p class="mt-3">
               Accesul la datele tale este limitat la echipa {firm('FIRMA_SCURT')} implicată în procesul de selecție
-              și comunicare cu potențialii membri ai HUB-ului.
+              și comunicare cu potențialii membri ai HUB-ului și la furnizorii din secțiunea 5, în limita serviciului
+              pe care îl prestează.
             </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Furnizori de servicii (procesatori)</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Furnizori de servicii și transferuri</h2>
             <p>
               Folosim următorii furnizori de servicii care procesează date în numele nostru,
               cu garanții adecvate de securitate:
             </p>
             <ul class="mt-3 space-y-1.5 ml-4">
-              <li style="list-style: disc;"><strong class="text-sand">Cloudflare Inc.</strong> — hosting și livrare site (SUA, certificare EU-US Data Privacy Framework)</li>
-              <li style="list-style: disc;"><strong class="text-sand">Cloudflare Turnstile</strong> (Cloudflare Inc.) — verificare anti-spam la trimiterea formularului. Primește adresa ta IP și semnale tehnice din browser, ca să deosebească o persoană de un program automat. Scriptul se încarcă abia când începi să completezi formularul.</li>
-              <li style="list-style: disc;"><strong class="text-sand">Cloudflare D1</strong> (Cloudflare Inc.) — jurnalul lead-urilor trimise prin formular (jurisdicție UE)</li>
-              <li style="list-style: disc;"><strong class="text-sand">Resend Inc.</strong> — trimitere emailuri (SUA)</li>
+              <li style="list-style: disc;">Cloudflare, Inc. — găzduirea și livrarea site-ului, inclusiv primirea formularului (SUA; EU-US Data Privacy Framework și, dacă acesta nu se aplică, clauze contractuale standard)</li>
+              <li style="list-style: disc;">Cloudflare Turnstile (Cloudflare, Inc.) — verificare anti-spam, necesară ca să poți trimite formularul în siguranță. Scriptul se încarcă și verificarea rulează când trimiți formularul. Primește adresa ta IP și semnale tehnice din browser, ca să deosebească o persoană de un program automat. Cloudflare folosește aceste semnale și ca operator separat, ca să își îmbunătățească serviciul (<a href="https://www.cloudflare.com/turnstile-privacy-policy/" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener noreferrer">Turnstile Privacy Addendum</a>).</li>
+              <li style="list-style: disc;">Deep Logic SRL (România) — administrarea tehnică a site-ului și a contului Resend, ca persoană împuternicită</li>
+              <li style="list-style: disc;">Resend (Plus Five Five, Inc., SUA) — trimiterea emailurilor din formular, ca subîmputernicit</li>
+              <li style="list-style: disc;">Zoho ({firm('ZOHO_ENTITATE')}) — furnizorul căsuței office@ai17hub.ro, cont în regiunea europeană a serviciului (zoho.eu)</li>
             </ul>
             <p class="mt-3">
-              Când trimiți formularul, datele tale ajung prin email (trimis prin Resend) la office@ai17hub.ro și sunt
-              salvate în jurnalul Cloudflare D1. De regulă primești și un email scurt de confirmare, cel mult o dată la 24 de ore
-              pe aceeași adresă de email; confirmarea se activează odată cu jurnalul D1.
+              Când trimiți formularul, datele tale ajung prin email (trimis prin Resend) la office@ai17hub.ro.
+              După trimitere vezi pe ecran mesajul că am primit datele; nu trimitem automat un email de confirmare.
+              Site-ul nu salvează datele într-o bază de date.
             </p>
             <p class="mt-3">
-              Resend are sediul în SUA, deci emailurile care conțin datele din formular sunt prelucrate în afara
-              Spațiului Economic European. Garanțiile pentru acest transfer:
-              <strong class="text-accent">[de confirmat de client: clauze contractuale standard și/sau certificare EU-US Data Privacy Framework a furnizorului]</strong>.
+              Resend are sediul în SUA și stochează emailurile acolo, în afara Spațiului Economic European.
+              Transferul către Resend se bazează pe clauzele contractuale standard (art. 46 din RGPD) din acordul Resend.
+              Resend participă și la EU-US Data Privacy Framework, recunoscut printr-o decizie de adecvare a Comisiei
+              Europene (art. 45 din RGPD). Ne poți cere informații despre aceste garanții, inclusiv o copie, la
+              <a href="mailto:office@ai17hub.ro" class="text-accent underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a>.
             </p>
           </section>
 
           <section>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">6. Cât timp păstrăm datele</h2>
             <p>
-              Datele tale sunt păstrate pe o perioadă de <strong class="text-sand">maximum 24 de luni</strong> de la
-              data completării formularului, sau până la retragerea consimțământului.
+              Mesajele trimise prin formular sunt păstrate pe o perioadă de maximum 24 de luni de la data completării
+              formularului, sau până la retragerea consimțământului. Ștergerea din căsuța office@ai17hub.ro se face
+              manual, de o persoană din echipa noastră.
             </p>
             <p class="mt-3">
-              Dacă nu a existat nicio comunicare sau interacțiune timp de 12 luni, îți putem trimite
-              un email de confirmare a interesului. Dacă nu răspunzi, datele vor fi șterse.
-              <strong class="text-accent">[de confirmat de client: mecanismul de ștergere a datelor din jurnalul D1 și din emailurile primite la office@ai17hub.ro]</strong>
-            </p>
-            <p class="mt-3">
-              Adresa IP este păstrată doar pentru protecția anti-spam: pentru IPv4, adresa întreagă;
-              pentru IPv6, doar prefixul /64 (primii 64 de biți ai adresei). Se șterge automat după 24 de ore,
-              la următoarea procesare a formularului.
-              <strong class="text-accent">[de confirmat de client: dacă se cere ștergere garantată la 24h, e nevoie de un job programat]</strong>
+              Dacă îți retragi consimțământul sau ne ceri ștergerea, ștergem datele din căsuță în cel mult 30 de zile.
+              Copia din Resend expiră după 30 de zile de la trimitere, iar copiile de siguranță după încă 7 zile,
+              conform documentației Resend; o ștergere mai devreme se poate face doar printr-o cerere către Resend.
             </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">7. Drepturile tale</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">7. Dacă ne scrii direct sau ne suni</h2>
+            <p>
+              Dacă ne contactezi pe WhatsApp, prin email sau prin telefon, folosim datele pe care ni le dai doar ca să
+              îți răspundem, pe baza interesului nostru legitim de a răspunde mesajului tău (art. 6 alin. 1 lit. f din
+              RGPD). Le păstrăm cel mult 24 de luni. Pentru WhatsApp se aplică și
+              <a href="https://www.whatsapp.com/legal/privacy-policy-eea" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener noreferrer">politica de confidențialitate WhatsApp (Meta)</a>.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">8. Ești obligat să ne dai datele? Decizii automate</h2>
+            <p>
+              Datele nu sunt obligatorii prin lege sau prin contract. Fără nume, email, interes și acord, formularul nu
+              poate fi trimis; compania este opțională.
+            </p>
+            <p class="mt-3">
+              Nu luăm decizii bazate exclusiv pe prelucrare automată care produc efecte juridice asupra ta sau te afectează
+              similar (art. 22 din RGPD). Turnstile poate bloca automat o trimitere; în acest caz, ne poți scrie la
+              <a href="mailto:office@ai17hub.ro" class="text-accent underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a>.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">9. Drepturile tale</h2>
             <p>Conform RGPD, ai dreptul să:</p>
             <ul class="mt-3 space-y-1.5 ml-4">
               <li style="list-style: disc;">Accesezi datele pe care le deținem despre tine</li>
               <li style="list-style: disc;">Corectezi date inexacte</li>
-              <li style="list-style: disc;">Soliciți ștergerea datelor (<em>dreptul de a fi uitat</em>)</li>
+              <li style="list-style: disc;">Soliciți ștergerea datelor (dreptul de a fi uitat)</li>
+              <li style="list-style: disc;">Ceri restricționarea prelucrării datelor</li>
+              <li style="list-style: disc;">Primești datele într-un format care poate fi transferat (portabilitate)</li>
               <li style="list-style: disc;">Retragi consimțământul în orice moment, fără a afecta legalitatea procesării anterioare</li>
-              <li style="list-style: disc;">Depui o plângere la <strong class="text-sand">ANSPDCP</strong> (Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal)</li>
+              <li style="list-style: disc;">Depui o plângere la ANSPDCP (Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal): B-dul G-ral. Gheorghe Magheru 28-30, Sector 1, 010336 București, anspdcp@dataprotection.ro, +40 318 059 211, <a href="https://www.dataprotection.ro" class="text-accent underline underline-offset-2 hover:no-underline" target="_blank" rel="noopener noreferrer">www.dataprotection.ro</a></li>
             </ul>
+            <p class="mt-3">
+              Dreptul de opoziție: te poți opune oricând, din motive legate de situația ta particulară, prelucrării
+              bazate pe interesul nostru legitim (art. 21 din RGPD).
+            </p>
             <p class="mt-3">
               Pentru exercitarea acestor drepturi, scrie-ne la
               <a href="mailto:office@ai17hub.ro" class="text-accent underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a>.
-              Răspundem în termen de 30 de zile.
+              Răspundem în cel mult o lună. Termenul poate fi prelungit cu cel mult două luni; în acest caz te anunțăm
+              în prima lună.
             </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">8. Securitate</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">10. Securitate</h2>
             <p>
-              Datele tale sunt transmise prin conexiune HTTPS criptată și stocate în baza de date
-              Cloudflare D1, cu acces restricționat. Nu stocăm date de plată.
+              Datele tale sunt transmise din formular prin conexiune HTTPS criptată și ajung în căsuța de email
+              office@ai17hub.ro. Nu stocăm date de plată.
             </p>
           </section>
 
           <section>
-            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">9. Modificări ale politicii</h2>
+            <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">11. Modificări ale politicii</h2>
             <p>
-              Orice modificare a acestei politici va fi publicată pe această pagină cu o nouă dată
-              de actualizare. Continuarea utilizării site-ului după publicarea modificărilor
-              constituie acceptarea noii versiuni.
+              Orice modificare a acestei politici va fi publicată pe această pagină cu o nouă dată de actualizare.
+              Versiunea în vigoare la trimiterea formularului este notată în emailul pe care îl primim.
             </p>
           </section>
 

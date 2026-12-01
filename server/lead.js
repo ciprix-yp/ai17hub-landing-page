@@ -10,9 +10,10 @@ export const IP_RETENTION_MS = 24 * 3_600_000;
 export const EMAIL_CONFIRM_WINDOW_MS = 24 * 3_600_000;
 /** Plafon global: peste atatea confirmari trimise in ultima ora, restul se omit (notificarea interna merge mereu). */
 export const MAX_CONFIRMATIONS_PER_HOUR = 30;
-// Data politicii de confidentialitate (src/pages/legal/confidentialitate.astro: "25 Noiembrie 2026", data draftului).
-// Se actualizeaza cand Ciprian publica politica noua (daca aprobarea schimba data, se schimba si aici).
-export const CONSENT_VERSION = 'confidentialitate-2026-11-25';
+// Data publicarii politicii de confidentialitate = DATA_PUBLICARII din src/lib/firm.js (azi 2026-12-03).
+// Se tine in pas cu ea; tests/legal-consistency.test.mjs pica daca difera. Nu importam firm.js aici: serverul
+// ruleaza in Pages Functions, separat de build-ul site-ului.
+export const CONSENT_VERSION = 'confidentialitate-2026-12-03';
 export const SOURCE = 'landing-prelaunch';
 export const INTERESTS = ['incubare', 'partener', 'evenimente', 'lab', 'curios'];
 
