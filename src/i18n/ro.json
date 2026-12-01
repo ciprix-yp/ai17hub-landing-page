@@ -143,7 +143,7 @@
   "form.companyLabel": "Companie / Firmă",
   "form.optional": "(opțional)",
   "form.companyPlaceholder": "Numele firmei",
-  "form.gdprConsent": "Sunt de acord ca {firm} să folosească datele din formular ca să mă contacteze despre interesul ales. Pot retrage acordul oricând, la {link}office@ai17hub.ro{/link}.",
+  "form.gdprConsent": "Sunt de acord ca {firm} („{brand}”) să folosească datele din formular ca să mă contacteze despre interesul ales. Pot retrage acordul oricând, la {link}office@ai17hub.ro{/link}.",
   "form.gdprPolicyLead": "Cum folosim datele:",
   "form.gdprPolicyLink": "Politica de confidențialitate",
   "form.submit": "Trimite — te contactăm în 48h",

@@ -16,6 +16,7 @@ Through the contact form on the website we collect:
 - Email address
 - Company / business name (optional)
 - Selected area of interest
+- The language you used to complete the form
 - UTM parameters (traffic source) — collected automatically from the URL when the form is submitted, only if the page address contains them
 - Your consent: the date and time of consent and the version of the policy in force at that moment (the website adds them to the email we receive, together with an internal request number)
 

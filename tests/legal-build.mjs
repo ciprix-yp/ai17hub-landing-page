@@ -152,7 +152,12 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
 
 test('bifa din formular: text nou, linkul spre politică sub bifă, în afara etichetei', { timeout: 300_000 }, () => {
   const html = read(openBuild(), 'index.html');
-  assert.ok(html.includes('Sunt de acord ca SAS Group să folosească datele din formular ca să mă contacteze despre interesul ales.'));
+  // Bifa numește operatorul prin denumirea legală, cu brandul între ghilimele; în build cu câmpuri goale, denumirea e {{FIRMA_DENUMIRE}}.
+  assert.ok(html.includes('Sunt de acord ca {{FIRMA_DENUMIRE}} („SAS Group”) să folosească datele din formular ca să mă contacteze despre interesul ales.'));
+  const filled = read(filledBuild(), 'index.html');
+  assert.ok(filled.includes(`Sunt de acord ca ${FILLED.FIRMA_DENUMIRE} („${FILLED.FIRMA_SCURT}”) să folosească datele din formular`));
+  const enFilled = decodeEntities(read(filledBuild(), 'en/index.html'));
+  assert.ok(enFilled.includes(`I agree that ${FILLED.FIRMA_DENUMIRE} (“${FILLED.FIRMA_SCURT}”) may use the data in this form to contact me about my selected interest.`));
   const label = html.slice(html.indexOf('<label class="flex items-start gap-3'), html.indexOf('</label>', html.indexOf('id="field-gdpr"')));
   assert.ok(!label.includes('/legal/confidentialitate'), 'eticheta bifei nu conține linkul');
   assert.ok(label.includes('mailto:office@ai17hub.ro'));
@@ -165,7 +170,7 @@ test('data din pagina de confidențialitate (dist) corespunde DATA_PUBLICARII ș
   const { CONSENT_VERSION } = await import('../server/lead.js');
   assert.equal(CONSENT_VERSION, `confidentialitate-${DATA_PUBLICARII}`);
   const dir = openBuild();
-  for (const page of ['legal/confidentialitate/index.html', 'legal/cookies/index.html']) {
+  for (const page of ['legal/confidentialitate/index.html', 'legal/cookies/index.html', 'legal/termeni/index.html']) {
     assert.match(read(dir, page), new RegExp(`Ultima actualizare: ${DATA_PUBLICARII_RO}`), page);
   }
 });
@@ -206,6 +211,7 @@ test('textele aprobate apar în paginile legale (sondaj pe fraze-cheie)', { time
   const conf = visibleText(read(dir, 'legal/confidentialitate/index.html')).replace(/\s+/g, ' ');
   for (const phrase of [
     'Noi nu salvăm adresa IP și nu o includem în emailuri.',
+    'Domeniu de interes selectat Limba în care ai completat formularul Parametri UTM',
     'nu trimitem automat un email de confirmare. Site-ul nu salvează datele într-o bază de date.',
     'Dreptul de opoziție: te poți opune oricând',
     '11. Modificări ale politicii',
