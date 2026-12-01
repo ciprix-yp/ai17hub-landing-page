@@ -21,17 +21,33 @@ export function parseLegalText(source) {
   let last = 0;
   for (const m of source.matchAll(TOKEN)) {
     const index = m.index ?? 0;
-    if (index > last) out.push({ type: 'text', text: source.slice(last, index) });
+    if (index > last) out.push(textSegment(source.slice(last, index)));
     if (m[1] !== undefined) {
       if (!FIRM_FIELDS.includes(/** @type {never} */ (m[1]))) throw new Error(`legal-text: câmp necunoscut „{${m[1]}}”`);
       out.push({ type: 'firm', name: m[1] });
     } else {
       const href = m[3] ?? '';
       if (!ALLOWED_HREF.test(href)) throw new Error(`legal-text: href nepermis „${href}”`);
+      if (href === '' || /[()\s]/.test(href)) throw new Error(`legal-text: href invalid „${m[0]}”`);
       out.push({ type: 'link', text: m[2] ?? '', href, external: href.startsWith('https://') });
     }
     last = index + m[0].length;
   }
-  if (last < source.length) out.push({ type: 'text', text: source.slice(last) });
+  if (last < source.length) out.push(textSegment(source.slice(last)));
   return out;
+}
+
+/**
+ * Un segment de text nu are voie să conțină resturi de marcaj (`{`, `}`, `[`, `]`): înseamnă un marcaj greșit
+ * (ex. `{firma_cui}`, `[x]()`, `[x]( https://…)`), care altfel ar apărea tăcut ca text literal în pagină.
+ * @param {string} text
+ * @returns {LegalSegment}
+ */
+function textSegment(text) {
+  const stray = text.match(/[{}[\]]/);
+  if (stray) {
+    const at = stray.index ?? 0;
+    throw new Error(`legal-text: marcaj greșit lângă „${text.slice(Math.max(0, at - 20), at + 30)}”`);
+  }
+  return { type: 'text', text };
 }
