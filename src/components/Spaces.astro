@@ -31,7 +31,8 @@ const floors = [
     label: t(lang, 'spaces.supantaTab'),
     title: t(lang, 'spaces.supantaTitle'),
     body: '',
-    images: Array.from({ length: 10 }, (_, i) => `supanta-${String(i + 1).padStart(2, '0')}`),
+    // supanta-05 și supanta-10 au „COMPANY NAME” în imagine: nu se afișează (fișierele rămân în repo).
+    images: ['01', '02', '03', '04', '06', '07', '08', '09'].map((n) => `supanta-${n}`),
     imageAlt: t(lang, 'spaces.supantaAlt'),
     specs: [
       t(lang, 'spaces.supantaSpec1'),

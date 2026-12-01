@@ -13,7 +13,7 @@ test('hero: Ken Burns dureaza exact un pas (STEP), cu resetul scale la sfarsitul
 });
 
 test('hero: aceeasi structura de timeline, cu GSAP real, nu face salt de scale la reluarea ciclului si pastreaza opacitatile', () => {
-  const n = 15;
+  const n = 13;
   const STEP = 4.9;
   const slides = Array.from({ length: n }, (_, i) => ({ o: i ? 0 : 1, scale: 1 }));
   gsap.ticker.lagSmoothing(0);
@@ -109,4 +109,23 @@ test('pauza globala nu ingheata animatia de intrare, dar scrollPulse ramane pe p
   assert.equal(excluded('w-px h-10 bg-accent origin-top'), false);
   // scrollPulse e pe un copil al hint-ului, fara .hero-enter
   assert.match(HERO_HTML, /<div class="w-px h-10 bg-accent origin-top" style="animation: scrollPulse/);
+});
+
+// ── Randări cu „COMPANY NAME” în imagine: fișierele rămân în repo, dar nu se afișează nicăieri ─────────────────
+test('randările cu „COMPANY NAME” (render-09, render-15, supanta-05, supanta-10) nu apar în hero, Spații, MassStudio', () => {
+  const read = (f) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), 'utf8');
+  const order = HERO.match(/const order = \[([^\]]*)\]/s)[1];
+  assert.equal((order.match(/'render-\d\d'/g) ?? []).length, 13);
+  assert.match(order, /'render-03'[^']*'render-02'/s, 'fațada (render-02) e al doilea slide, după render-03');
+  for (const id of ['render-09', 'render-15']) assert.ok(!order.includes(id), `${id} în hero`);
+  const gallery = read('MassStudio.astro');
+  assert.doesNotMatch(gallery, /id: 'render-(09|15)'/);
+  assert.match(gallery, /HIDDEN_RENDERS = new Set\(\['render-09', 'render-15'\]\)/);
+  const spaces = read('Spaces.astro');
+  assert.match(spaces, /\['01', '02', '03', '04', '06', '07', '08', '09'\]\.map\(\(n\) => `supanta-\$\{n\}`\)/);
+});
+
+test('renders.ts exclude din build cele 4 imagini cu „COMPANY NAME” (nici originalul brut nu mai ajunge în dist)', () => {
+  const src = readFileSync(new URL('../src/lib/renders.ts', import.meta.url), 'utf8');
+  for (const f of ['render-09', 'render-15', 'supanta-05', 'supanta-10']) assert.ok(src.includes(`'!../assets/renders/${f}.jpg'`), f);
 });

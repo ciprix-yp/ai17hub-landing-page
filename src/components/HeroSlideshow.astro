@@ -9,22 +9,21 @@ interface Props {
 
 const { lang = 'ro' } = Astro.props;
 
-// Toate cele 15 randări — ordinea creează "plimbarea prin clădire"
-// Stăm exterior → intrăm → urcăm → mansardă
+// 13 randări (render-09 și render-15 sunt scoase: au „COMPANY NAME” în imagine; fișierele rămân în repo).
+// Primul slide e barul din mansardă (render-03, LCP); urmează fațada (render-02), apoi intrăm în clădire
+// și urcăm pe etaje, ca o plimbare prin HUB.
 const order = [
-  'render-03', // Exterior fațadă — deschidere cinematografică
+  'render-03', // Mansardă — barul de sub grinzi, deschiderea (LCP)
+  'render-02', // Fațada clădirii
   'render-04',
   'render-05',
-  'render-08', // Recepție / lobby
-  'render-09',
+  'render-08', // Open space mansardă
   'render-10',
-  'render-15', // Spații de lucru
   'render-11',
   'render-12',
   'render-13',
   'render-14',
   'render-01', // Mansardă — open space cu grinzi
-  'render-02',
   'render-06',
   'render-07', // Final — revenim la sentiment de ansamblu
 ];
@@ -214,7 +213,7 @@ const rest = await Promise.all(
 
   // ── Slideshow Ken Burns ────────────────────────────────────────────────────
 
-  // Doar primul slide e în HTML; restul (14) se atașează din JS după load, când pagina e inactivă,
+  // Doar primul slide e în HTML; restul (12) se atașează din JS după load, când pagina e inactivă,
   // și primesc src doar cu ~2 slide-uri înainte să fie afișate (nu se descarcă toate deodată).
   // Cu prefers-reduced-motion rămâne doar primul slide.
   if (!prefersReducedMotion) {

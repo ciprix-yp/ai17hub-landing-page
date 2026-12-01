@@ -2,7 +2,18 @@ import type { ImageMetadata } from 'astro';
 
 // Toate randările din src/assets/renders, indexate după nume fără extensie ("render-03", "status-01").
 // Astro le optimizează la build (webp, mai multe lățimi) prin <Image> sau getImage().
-const modules = import.meta.glob<{ default: ImageMetadata }>('../assets/renders/*.jpg', { eager: true });
+// render-09, render-15, supanta-05 și supanta-10 au „COMPANY NAME” în imagine: rămân în repo, dar sunt excluse de aici,
+// ca să nu fie nici afișate, nici emise (originalul brut) în build.
+const modules = import.meta.glob<{ default: ImageMetadata }>(
+  [
+    '../assets/renders/*.jpg',
+    '!../assets/renders/render-09.jpg',
+    '!../assets/renders/render-15.jpg',
+    '!../assets/renders/supanta-05.jpg',
+    '!../assets/renders/supanta-10.jpg',
+  ],
+  { eager: true }
+);
 
 const byName: Record<string, ImageMetadata> = {};
 for (const [path, mod] of Object.entries(modules)) {

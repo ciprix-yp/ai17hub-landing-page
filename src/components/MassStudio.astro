@@ -14,7 +14,7 @@ const { lang = 'ro' } = Astro.props;
 const galleryImages = [
   { id: 'render-04', alt: t(lang, 'team.image1Alt') },
   { id: 'render-06', alt: t(lang, 'team.image2Alt') },
-  { id: 'render-09', alt: t(lang, 'team.image3Alt') },
+  { id: 'render-10', alt: t(lang, 'team.image3Alt') },
   { id: 'render-11', alt: t(lang, 'team.image4Alt') },
 ];
 
@@ -23,8 +23,10 @@ const WIDTHS = [320, 560, 800];
 const SIZES = '(min-width: 768px) 270px, 45vw';
 
 // Manifest pentru rotatorul din BaseLayout (JSON, nu script executabil: CSP script-src 'self').
+// Cele 13 randări afișabile: render-09 și render-15 au „COMPANY NAME” în imagine și nu apar nicăieri (fișierele rămân în repo).
+const HIDDEN_RENDERS = new Set(['render-09', 'render-15']);
 const manifest = await Promise.all(
-  Array.from({ length: 15 }, (_, i) => `render-${String(i + 1).padStart(2, '0')}`).map(async (id) => {
+  Array.from({ length: 15 }, (_, i) => `render-${String(i + 1).padStart(2, '0')}`).filter((id) => !HIDDEN_RENDERS.has(id)).map(async (id) => {
     const img = await getImage({ src: render(id), format: 'webp', quality: 70, widths: WIDTHS, sizes: SIZES });
     return { id, src: img.src, srcset: img.srcSet.attribute };
   })
