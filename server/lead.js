@@ -16,6 +16,8 @@ export const MAX_CONFIRMATIONS_PER_HOUR = 30;
 export const CONSENT_VERSION = 'confidentialitate-2026-12-03';
 export const SOURCE = 'landing-prelaunch';
 export const INTERESTS = ['incubare', 'partener', 'evenimente', 'lab', 'curios'];
+/** Limbile formularului (pagina `/` = ro, `/en/` = en). */
+const FORM_LANGS = ['ro', 'en'];
 
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -179,6 +181,12 @@ export function parseLead(payload) {
     company = payload.company.replace(TAB_RE, ' ').trim() || null;
     if (company !== null && (company.length > 200 || CONTROL_OR_BIDI.test(company))) return { ok: false, error: 'invalid' };
   }
+  // Limba formularului: optionala, doar 'ro' sau 'en' (sensibil la majuscule); lipsa sau null => 'ro'; orice altceva => invalid.
+  let lang = 'ro';
+  if (payload.lang !== undefined && payload.lang !== null) {
+    if (typeof payload.lang !== 'string' || !FORM_LANGS.includes(payload.lang)) return { ok: false, error: 'invalid' };
+    lang = payload.lang;
+  }
   // Valorile UTM care nu respecta formatul se arunca (nu pierdem un lead din cauza unei campanii cu caractere ciudate).
   const utm = (value) => (typeof value === 'string' && UTM_REGEX.test(value) ? value : null);
   return {
@@ -188,6 +196,7 @@ export function parseLead(payload) {
       email,
       interest: payload.interest,
       company,
+      lang,
       utm_source: utm(payload.utm_source),
       utm_medium: utm(payload.utm_medium),
       utm_campaign: utm(payload.utm_campaign),
@@ -209,6 +218,7 @@ export function notifyEmail(lead) {
     `UTM: ${[lead.utm_source, lead.utm_medium, lead.utm_campaign].map((v) => v ?? '-').join(' / ')}`,
     `Acord GDPR: ${lead.consentAt} (${CONSENT_VERSION})`,
     `Sursa: ${SOURCE}`,
+    `Limba formularului: ${lead.lang === 'en' ? 'EN' : 'RO'}`, // notificarea ramane in romana, indiferent de limba formularului
     `ID: ${lead.id}`,
     '',
     'Raspunde direct la acest email ca sa-i scrii persoanei (Reply-To).',
@@ -216,7 +226,10 @@ export function notifyEmail(lead) {
   return { subject, text: lines.join('\n') };
 }
 
-/** Confirmarea catre vizitator: text fix, fara campurile lui; fraza e cea din starea de succes a formularului. */
+/**
+ * Confirmarea catre vizitator: text fix, fara campurile lui; fraza e cea din starea de succes a formularului.
+ * Ramane in romana: varianta in engleza (dupa `lead.lang === 'en'`) e de adaugat cand se activeaza D1 si confirmarea.
+ */
 export function confirmEmail() {
   return {
     subject: 'Am primit datele tale',

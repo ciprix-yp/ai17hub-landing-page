@@ -177,6 +177,20 @@ test('EN deschis: bifa GDPR din /en/ trimite la /en/legal/privacy, în tab nou',
   assert.ok(read(openBuild(), 'index.html').includes('<a href="/legal/confidentialitate"'));
 });
 
+test('formular: / trimite lang "ro", /en/ trimite lang "en" (din prop-ul formularului); eroarea tehnică (400 invalid) e în limba paginii', () => {
+  const dir = openBuild();
+  const texts = (html) => JSON.parse(decode(html.match(/<script type="application\/json" id="form-texts">([\s\S]*?)<\/script>/)[1]));
+  const ro = texts(read(dir, 'index.html'));
+  const en = texts(read(dir, 'en/index.html'));
+  assert.equal(ro.lang, 'ro');
+  assert.equal(en.lang, 'en');
+  assert.equal(en.errorTechnical, EN['form.errorTechnical']);
+  assert.equal(ro.errorTechnical, RO['form.errorTechnical']);
+  // `invalid` nu are cod de câmp propriu: cade pe eroarea tehnică, în limba paginii (vezi lead-form.js).
+  assert.ok(!readFileSync(join(ROOT, 'src/lib/lead-form.js'), 'utf8').match(/FIELD_CODES = \[[^\]]*'invalid'/));
+  assert.match(readFileSync(join(ROOT, 'src/components/CaptureFormScript.astro'), 'utf8'), /lang: TEXT\.lang,/);
+});
+
 const LEGAL_PAIR_FILES = [
   ['legal/confidentialitate/index.html', 'en/legal/privacy/index.html', '/legal/confidentialitate/', '/en/legal/privacy/'],
   ['legal/cookies/index.html', 'en/legal/cookies/index.html', '/legal/cookies/', '/en/legal/cookies/'],

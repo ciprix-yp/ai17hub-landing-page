@@ -45,6 +45,7 @@ Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
 (Cloudflare Pages Function: `functions/api/lead.js`, logica în `server/lead.js`).
 Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpurile, verifică Cloudflare Turnstile
 și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
+Corpul cererii poate avea `lang` (`"ro"` sau `"en"`, implicit `ro` dacă lipsește sau e `null`; orice altă valoare dă 400 `invalid` înainte de Turnstile): formularul de pe `/en/` trimite `en`, iar notificarea către echipă rămâne în română și adaugă rândul „Limba formularului”.
 La lansare D1 e dezactivat (`LEADS_DB` comentat): **nu există rate limit în aplicație** (îl face regula WAF de mai jos)
 și **nu se trimite confirmare către vizitator**; dacă notificarea cade, cererea eșuează (500) și formularul arată contactele.
 Cu D1 activ se adaugă: rate limit per IP în aplicație (atomic; cheia e IPv4 sau prefixul IPv6 /64), jurnalul lead-urilor și

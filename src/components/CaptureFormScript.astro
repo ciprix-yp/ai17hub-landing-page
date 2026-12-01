@@ -304,7 +304,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           utm_medium: params.get('utm_medium'),
           utm_campaign: params.get('utm_campaign'),
           hp_x7: honeypot?.value ?? '',
-          // Limba paginii: câmp nou, ignorat de server până la pasul 3 (emailul de confirmare în limba vizitatorului).
+          // Limba paginii ('ro' | 'en', din prop-ul `lang` al formularului): serverul o validează și o trece în notificarea către echipă.
           lang: TEXT.lang,
         },
         getToken: getTurnstileToken,
