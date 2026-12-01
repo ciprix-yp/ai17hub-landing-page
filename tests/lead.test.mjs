@@ -686,8 +686,8 @@ test('raspunsurile functiei au CSP restrictiv, HSTS si nosniff', async () => {
   assert.equal(res.headers.get('Content-Security-Policy'), "default-src 'none'; frame-ancestors 'none'");
 });
 
-test('consent_version: politica din 2 decembrie 2026', () => {
-  assert.equal(CONSENT_VERSION, 'confidentialitate-2026-12-02');
+test('consent_version: politica din 1 decembrie 2026', () => {
+  assert.equal(CONSENT_VERSION, 'confidentialitate-2026-12-01');
 });
 
 test('migratia reala: tabela si indexurile; indexul de email serveste interogarea', () => {

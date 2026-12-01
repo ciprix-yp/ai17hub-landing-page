@@ -297,7 +297,7 @@ function approvedText(docTitle, values) {
 
 test('paginile legale EN: textul randat coincide cuvânt cu cuvânt cu textele aprobate (11 secțiuni la confidențialitate, 7 la cookies)', { timeout: 300_000 }, () => {
   const dir = filledBuild();
-  const values = { ...FILLED, DATA: '2 December 2026' };
+  const values = { ...FILLED, DATA: '1 December 2026' };
   for (const [page, title, sections] of [
     ['en/legal/privacy/index.html', 'Privacy policy', 11],
     ['en/legal/cookies/index.html', 'Cookie policy', 7],
