@@ -148,7 +148,7 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
   for (const page of PAGES.filter((p) => p !== 'index.html')) {
     const html = read(dir, page);
     assert.ok(!html.includes('href="#poveste"') && !html.includes('href="#spatii"'), `${page}: fără ancore către secțiuni inexistente`);
-    assert.ok(html.includes('href="/legal/confidentialitate"'), `${page}: linkuri legale`);
+    assert.ok(html.includes('href="/legal/confidentialitate/"'), `${page}: linkuri legale`);
   }
 });
 
@@ -199,7 +199,7 @@ test('bifa din formular: text nou, linkul spre politică sub bifă, în afara et
   const label = html.slice(html.indexOf('<label class="flex items-start gap-3'), html.indexOf('</label>', html.indexOf('id="field-gdpr"')));
   assert.ok(!label.includes('/legal/confidentialitate'), 'eticheta bifei nu conține linkul');
   assert.ok(label.includes('mailto:office@ai17hub.ro'));
-  assert.match(html, /Cum folosim datele:\s*<a href="\/legal\/confidentialitate"[^>]*target="_blank"[^>]*rel="noopener"/);
+  assert.match(html, /Cum folosim datele:\s*<a href="\/legal\/confidentialitate\/"[^>]*target="_blank"[^>]*rel="noopener"/);
   assert.ok(label.includes('required') || html.includes('aria-required="true"'));
 });
 
