@@ -20,8 +20,8 @@ function walk(dir, out = []) {
 }
 const SOURCES = walk('src').filter((f) => f !== 'src/lib/i18n.ts');
 
-// Chei folosite în cod: t(lang, 'cheie'), k="cheie" (RichText), differs('cheie') (StatsBar).
-const KEY_PATTERNS = [/\bt\(\s*(?:lang|'ro'|'en')\s*,\s*'([^']+)'\s*\)/g, /\bk="([^"]+)"/g, /\bdiffers\('([^']+)'\)/g];
+// Chei folosite în cod: t(lang, 'cheie'), tf(lang, 'cheie', {…}), k="cheie" (RichText), differs('cheie') (StatsBar).
+const KEY_PATTERNS = [/\bt\(\s*(?:lang|'ro'|'en')\s*,\s*'([^']+)'\s*\)/g, /\btf\(\s*lang\s*,\s*'([^']+)'/g, /\bk="([^"]+)"/g, /\bdiffers\('([^']+)'\)/g];
 function usedKeys() {
   const used = new Map();
   for (const f of SOURCES) {
@@ -58,6 +58,18 @@ const SENTINELS = {
   'src/components/WhatsAppButton.astro': ['Bună!', 'Contactează-ne', 'WhatsApp —'],
   'src/components/MotionToggle.astro': ['Pauză animații'],
   'src/components/Footer.astro': ['Proiectul 1906', 'Politica de', 'Termeni și', 'Social media', 'Sediu:', 'Registrul Comerțului', 'Capital social', 'Toate drepturile', 'Secțiuni site', 'Telefon AI17'],
+  'src/components/Spaces.astro': ['SPAȚIILE', 'Trei niveluri', 'Nivelurile clădirii', 'Programează un tur', 'Săli de ședință', 'Bistro', 'Grinzi de lemn', 'AI17 HUB —'],
+  'src/components/Timeline1906.astro': ['POVESTEA CLĂDIRII', 'Din 1906, până', 'Construcție inițială', 'Preluare SAS', 'Reabilitare termică', 'Welcome Day', 'Clădirile vechi', 'Stebingăr'],
+  'src/components/JournalSection.astro': ['JURNALUL DE PROIECT', 'Șantierul în timp real', 'Urmărește transformarea', 'Jurnal șantier', 'Mai multe actualizări', 'Instagram →', 'LinkedIn →'],
+  'src/components/MassStudio.astro': ['CINE CONSTRUIEȘTE', 'Proiect SAS Group', 'Experiență națională', 'AI17 Hub este', 'Urmărește jurnalul', 'Proiect MASSTUDIO'],
+  'src/components/CaptureForm.astro': [
+    'FII PRINTRE PRIMII', 'Aplicațiile pentru', 'Lasă-ne datele', 'Scrie-ne', 'Formular de contact', 'Prenume și Nume', 'Ion Popescu', 'Email profesional',
+    'ion@firmata.ro', 'Mă interesează', 'Incubare —', 'Parteneriat B2B', 'Digital Lab —', 'Sunt curios', 'Companie / Firmă', '>(opțional)<', 'Numele firmei',
+    'Sunt de acord', 'Cum folosim', 'Politica de confidențialitate', 'Trimite —', 'Mulțumim', 'Am primit datele', 'Între timp',
+  ],
+  'src/components/CaptureFormScript.astro': [
+    "'Trimite —", "'Trimitere…'", "'Verificare anti-spam", 'nu s-a putut încărca', 'A apărut o eroare', 'Am primit deja', 'TEST: nimic', 'Te rugăm să', "'Este necesar acordul",
+  ],
   'src/pages/404.astro': ['Pagina nu există', 'Adresa e greșită', 'Înapoi la pagina'],
   'src/pages/index.astro': ['Avram Iancu 17', 'Prima infrastructură'],
   'src/components/HomePage.astro': ['Avram Iancu 17', 'Prima infrastructură'],
@@ -70,7 +82,10 @@ test('i18n: niciun text românesc hardcodat în componentele extrase', () => {
   }
 });
 
-test('i18n: marcajele {link}/{strong} sunt echilibrate în fiecare valoare (RO și EN), iar {n} e singurul parametru', () => {
+// {n}: număr (alt foto); {firm}: denumirea firmei (bifa); {mail}/{tel}/{wa}: linkurile construite în scriptul formularului.
+const PARAMS = ['n', 'firm', 'mail', 'tel', 'wa'];
+
+test('i18n: marcajele {link}/{strong} sunt echilibrate în fiecare valoare (RO și EN), iar parametrii sunt cei cunoscuți', () => {
   for (const [lang, dict] of [['ro', RO], ['en', EN]]) {
     for (const [key, value] of Object.entries(dict)) {
       assert.equal(typeof value, 'string', `${lang}:${key} nu e șir`);
@@ -81,8 +96,8 @@ test('i18n: marcajele {link}/{strong} sunt echilibrate în fiecare valoare (RO �
         assert.ok(!new RegExp(`\\{/${tag}\\}[\\s\\S]*?\\{${tag}\\}[\\s\\S]*?\\{/${tag}\\}`).test(value) || open > 1, `${lang}:${key}`);
       }
       const params = [...value.matchAll(/\{(?!\/?(?:link|strong)\})([^}]*)\}/g)].map((m) => m[1]);
-      for (const p of params) assert.equal(p, 'n', `${lang}:${key}: parametru necunoscut {${p}}`);
-      assert.doesNotThrow(() => segments(value, { n: 1 }), `${lang}:${key}`);
+      for (const p of params) assert.ok(PARAMS.includes(p), `${lang}:${key}: parametru necunoscut {${p}}`);
+      assert.doesNotThrow(() => segments(value, { n: 1, firm: 'x', mail: 'x', tel: 'x', wa: 'x' }), `${lang}:${key}`);
     }
   }
 });

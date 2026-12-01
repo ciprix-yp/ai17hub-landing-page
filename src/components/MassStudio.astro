@@ -1,13 +1,21 @@
 ---
 import { Image, getImage } from 'astro:assets';
 import { render } from '../lib/renders';
+import RichText from './RichText.astro';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 
 // Imagini pornire pentru galeria MASSTUDIO — vor fi rotite dinamic
 const galleryImages = [
-  { id: 'render-04', alt: 'Proiect MASSTUDIO — spațiu arhitectural' },
-  { id: 'render-06', alt: 'Proiect MASSTUDIO — spațiu de lucru' },
-  { id: 'render-09', alt: 'Proiect MASSTUDIO — interior design' },
-  { id: 'render-11', alt: 'Proiect MASSTUDIO — detaliu arhitectural' },
+  { id: 'render-04', alt: t(lang, 'team.image1Alt') },
+  { id: 'render-06', alt: t(lang, 'team.image2Alt') },
+  { id: 'render-09', alt: t(lang, 'team.image3Alt') },
+  { id: 'render-11', alt: t(lang, 'team.image4Alt') },
 ];
 
 // Dale pătrate: ~152px pe mobil (2 coloane), ~270px de la md în sus; lățimile acoperă și DPR 2–3.
@@ -29,27 +37,25 @@ const manifest = await Promise.all(
 
       <!-- Text -->
       <div class="reveal-m">
-        <p class="eyebrow mb-6">CINE CONSTRUIEȘTE AI17</p>
+        <p class="eyebrow mb-6">{t(lang, 'team.eyebrow')}</p>
         <h2
           id="masstudio-title"
           class="font-editorial text-sand mb-6"
           style="font-size: clamp(1.75rem, 3.5vw, 2.5rem); line-height: 1.2;"
         >
-          Proiect SAS Group.<br />Experiență națională.<br />Rădăcini în Constanța.
+          <RichText lang={lang} k="team.title" />
         </h2>
         <p class="font-sans text-grey mb-8" style="font-size: 1rem; line-height: 1.75;">
-          AI17 Hub este proiectul fondator al SAS Group, firmă de arhitectură cu proiecte
-          la nivel național. Arhitect coordonator: Mihai Stebingăr — 15+ ani experiență
-          în proiecte civile și industriale.
+          {t(lang, 'team.body')}
         </p>
         <a
           href="https://www.instagram.com/stebingararhitectstudio/"
           target="_blank"
           rel="noopener noreferrer"
           class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] transition-colors"
-          aria-label="Urmărește jurnalul de proiect al AI17 HUB pe Instagram"
+          aria-label={t(lang, 'team.linkAria')}
         >
-          Urmărește jurnalul de proiect →
+          {t(lang, 'team.link')}
         </a>
       </div>
 

@@ -2,15 +2,22 @@
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import CaptureFormScript from './CaptureFormScript.astro';
 import { firm } from '../lib/firm.js';
+import RichText from './RichText.astro';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 
 // Fără cheie Turnstile la build, formularul ar eșua mereu: în loc de el afișăm contactul direct.
 const hasTurnstileKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim() !== '';
 const EMAIL = 'office@ai17hub.ro';
 const PHONE_TEL = '+40746123553';
 const PHONE_LABEL = '+40 746 123 553';
-const WA_MESSAGE = encodeURIComponent(
-  'Bună! Sunt interesat/ă de AI17 HUB Constanța și aș vrea să aflu mai multe detalii despre proiect și posibilitățile de colaborare.'
-);
+const WA_MESSAGE = encodeURIComponent(t(lang, 'whatsapp.message'));
+const linkClass = 'text-accent underline underline-offset-2 hover:no-underline';
 const WA_URL = `https://wa.me/${PHONE_TEL.slice(1)}?text=${WA_MESSAGE}`;
 const contactLinkClass =
   'flex items-center justify-center min-h-[44px] px-4 py-2 font-sans text-sand hover:text-accent transition-colors';
@@ -23,18 +30,16 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
   <div class="section-container pt-14">
     <div class="max-w-2xl mx-auto text-center mb-12">
-      <p class="eyebrow mb-4">FII PRINTRE PRIMII</p>
+      <p class="eyebrow mb-4">{t(lang, 'form.eyebrow')}</p>
       <h2
         id="form-title"
         class="font-editorial text-sand mb-4"
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
-        Aplicațiile pentru prima serie<br />sunt deschise.
+        <RichText lang={lang} k="form.title" />
       </h2>
       <p class="font-sans text-grey-light" style="font-size: 1rem; line-height: 1.7;">
-        {hasTurnstileKey
-          ? 'Lasă-ne datele tale și te contactăm cu detalii despre pachetele disponibile, calendarul de selecție și vizita ghidată la HUB.'
-          : 'Scrie-ne sau sună-ne și îți dăm detalii despre pachetele disponibile, calendarul de selecție și vizita ghidată la HUB.'}
+        {hasTurnstileKey ? t(lang, 'form.intro') : t(lang, 'form.introDirect')}
       </p>
     </div>
 
@@ -46,7 +51,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
       {!hasTurnstileKey && (
         <div id="direct-contact">
-          <h3 class="font-editorial text-sand mb-6 text-center" style="font-size: 1.5rem;">Scrie-ne direct</h3>
+          <h3 class="font-editorial text-sand mb-6 text-center" style="font-size: 1.5rem;">{t(lang, 'form.directTitle')}</h3>
           <ul class="space-y-3">
             <li>
               <a href={`mailto:${EMAIL}`} class={contactLinkClass} style={contactLinkStyle}>{EMAIL}</a>
@@ -72,16 +77,16 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
       {hasTurnstileKey && (
       <Fragment>
       <!-- Stare formular -->
-      <form id="capture-form" novalidate aria-label="Formular de contact pre-lansare AI17 HUB">
+      <form id="capture-form" novalidate aria-label={t(lang, 'form.formAria')}>
 
         <!-- Nume -->
         <div class="form-field mb-6">
-          <label for="field-name" class="form-label">Prenume și Nume</label>
+          <label for="field-name" class="form-label">{t(lang, 'form.nameLabel')}</label>
           <input
             type="text"
             id="field-name"
             name="name"
-            placeholder="Ion Popescu"
+            placeholder={t(lang, 'form.namePlaceholder')}
             class="form-input"
             maxlength="120"
             required
@@ -92,12 +97,12 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
         <!-- Email -->
         <div class="form-field mb-6">
-          <label for="field-email" class="form-label">Email profesional</label>
+          <label for="field-email" class="form-label">{t(lang, 'form.emailLabel')}</label>
           <input
             type="email"
             id="field-email"
             name="email"
-            placeholder="ion@firmata.ro"
+            placeholder={t(lang, 'form.emailPlaceholder')}
             class="form-input"
             maxlength="254"
             required
@@ -108,14 +113,14 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
         <!-- Interes -->
         <fieldset class="mb-6">
-          <legend id="interest-legend" class="form-label mb-3">Mă interesează</legend>
+          <legend id="interest-legend" class="form-label mb-3">{t(lang, 'form.interestLabel')}</legend>
           <div class="space-y-1" role="radiogroup" aria-labelledby="interest-legend">
             {[
-              { value: 'incubare', label: 'Incubare — vreau spațiu de lucru' },
-              { value: 'partener', label: 'Parteneriat B2B — reprezentăm o firmă' },
-              { value: 'evenimente', label: 'Evenimente — organizez sau particip' },
-              { value: 'lab', label: 'Digital Lab — am nevoie de servicii tehnice' },
-              { value: 'curios', label: 'Sunt curios — vreau să știu mai mult' },
+              { value: 'incubare', label: t(lang, 'form.interestIncubare') },
+              { value: 'partener', label: t(lang, 'form.interestPartener') },
+              { value: 'evenimente', label: t(lang, 'form.interestEvenimente') },
+              { value: 'lab', label: t(lang, 'form.interestLab') },
+              { value: 'curios', label: t(lang, 'form.interestCurios') },
             ].map((opt) => (
               <label class="flex items-center gap-3 cursor-pointer group/radio min-h-[44px]">
                 <input
@@ -137,14 +142,14 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         <!-- Companie (opțional) -->
         <div class="form-field mb-8">
           <label for="field-company" class="form-label">
-            Companie / Firmă
-            <span class="text-grey font-normal normal-case tracking-normal ml-1" style="font-size: 0.75rem;">(opțional)</span>
+            {t(lang, 'form.companyLabel')}
+            <span class="text-grey font-normal normal-case tracking-normal ml-1" style="font-size: 0.75rem;">{t(lang, 'form.optional')}</span>
           </label>
           <input
             type="text"
             id="field-company"
             name="company"
-            placeholder="Numele firmei"
+            placeholder={t(lang, 'form.companyPlaceholder')}
             class="form-input"
             maxlength="200"
             autocomplete="organization"
@@ -164,14 +169,12 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
             />
             <span class="gdpr-box flex-shrink-0 mt-0.5" aria-hidden="true"></span>
             <span class="font-sans text-grey" style="font-size: 0.875rem; line-height: 1.6;">
-              Sunt de acord ca {firm('FIRMA_SCURT')} să folosească datele din formular ca să mă contacteze despre interesul ales.
-              Pot retrage acordul oricând, la
-              <a href={`mailto:${EMAIL}`} class="text-accent underline underline-offset-2 hover:no-underline">{EMAIL}</a>.
+              <RichText lang={lang} k="form.gdprConsent" params={{ firm: firm('FIRMA_SCURT') }} links={[`mailto:${EMAIL}`]} linkClass={linkClass} />
             </span>
           </label>
           <p class="font-sans text-grey" style="font-size: 0.875rem; line-height: 1.6; padding-left: 30px;">
-            Cum folosim datele:
-            <a href="/legal/confidentialitate" class="text-accent underline underline-offset-2 hover:no-underline min-h-[44px] inline-flex items-center" target="_blank" rel="noopener">Politica de confidențialitate</a>
+            {t(lang, 'form.gdprPolicyLead')}
+            <a href="/legal/confidentialitate" class="text-accent underline underline-offset-2 hover:no-underline min-h-[44px] inline-flex items-center" target="_blank" rel="noopener">{t(lang, 'form.gdprPolicyLink')}</a>
           </p>
         </div>
 
@@ -203,7 +206,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
           class="w-full btn-primary justify-center"
           style="height: 52px; font-size: 1rem;"
         >
-          Trimite — te contactăm în 48h
+          {t(lang, 'form.submit')}
         </button>
 
         <!-- Stare de așteptare (anti-spam): regiune live prezentă din start, ca anunțul să fie citit -->
@@ -214,19 +217,15 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
       <!-- Stare succes (ascunsă inițial) -->
       <div id="form-success" class="hidden text-center py-8 outline-none" role="status" aria-live="polite" tabindex="-1">
         <div class="text-accent font-editorial font-bold mb-4" style="font-size: 3rem;">✓</div>
-        <h3 class="font-editorial text-sand mb-4" style="font-size: 1.5rem;">Mulțumim!</h3>
+        <h3 class="font-editorial text-sand mb-4" style="font-size: 1.5rem;">{t(lang, 'form.successTitle')}</h3>
         <p class="font-sans text-grey mb-6" style="font-size: 0.9375rem; line-height: 1.7;">
-          Am primit datele tale. Te contactăm în maxim 48 de ore, de la
-          <strong class="text-sand">office@ai17hub.ro</strong>. Dacă nu găsești mesajul, verifică și folderul Spam.
+          <RichText lang={lang} k="form.successBody" strongClass="text-sand" />
         </p>
         <p class="font-sans text-grey" style="font-size: 0.875rem;">
-          Între timp, urmărește-ne pe
-          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-2 hover:no-underline">LinkedIn</a> și
-          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-2 hover:no-underline">Instagram</a>
-          pentru primele imagini din hub.
+          <RichText lang={lang} k="form.successFollow" links={[LINKEDIN_URL, INSTAGRAM_URL]} linkClass={linkClass} linkExternal />
         </p>
       </div>
-      <CaptureFormScript />
+      <CaptureFormScript lang={lang} />
       </Fragment>
       )}
 

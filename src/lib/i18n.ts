@@ -46,16 +46,26 @@ export interface Segment {
 
 const MARKUP = /\{(link|strong)\}([\s\S]*?)\{\/\1\}|\n/g;
 
+/** Înlocuiește `{nume}` din `params`; marcajele `{link}`/`{strong}` rămân. Un parametru lipsă aruncă eroare. */
+function fill(text: string, params: Readonly<Record<string, string | number>>): string {
+  return text.replace(/\{(?!\/?(?:link|strong)\})([A-Za-z]\w*)\}/g, (_m, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error(`i18n: parametrul „{${name}}” lipsește din „${text}”`);
+    return String(value);
+  });
+}
+
+/** Text simplu cu parametri (ex. `alt` cu numărul pozei), fără marcaje. */
+export function tf(lang: Lang, key: TextKey, params: Readonly<Record<string, string | number>>): string {
+  return fill(t(lang, key), params);
+}
+
 /**
  * Desparte un text cu marcaje în segmente. `{n}` (și orice `{nume}`) se înlocuiește din `params`;
  * un parametru lipsă sau un marcaj dezechilibrat aruncă eroare.
  */
 export function segments(text: string, params: Readonly<Record<string, string | number>> = {}): Segment[] {
-  const filled = text.replace(/\{(?!\/?(?:link|strong)\})([A-Za-z]\w*)\}/g, (_m, name: string) => {
-    const value = params[name];
-    if (value === undefined) throw new Error(`i18n: parametrul „{${name}}” lipsește din „${text}”`);
-    return String(value);
-  });
+  const filled = fill(text, params);
   const out: Segment[] = [];
   let last = 0;
   const push = (type: SegmentType, chunk: string) => {

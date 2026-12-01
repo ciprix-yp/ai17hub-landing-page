@@ -12,6 +12,8 @@ const SCRIPT = readFileSync(new URL('../src/components/CaptureFormScript.astro',
 const LIB = readFileSync(new URL('../src/lib/lead-form.js', import.meta.url), 'utf8');
 // Markup + script impreuna, pentru verificarile care nu depind de fisier.
 const SOURCE = `${MARKUP}\n${SCRIPT}`;
+// Textele formularului nu mai sunt in componente: stau in src/i18n/ro.json (aici: varianta RO, cea publicata).
+const RO = JSON.parse(readFileSync(new URL('../src/i18n/ro.json', import.meta.url), 'utf8'));
 
 /** Cheile obiectului `const <name>: Record<string, string> = { ... }` din scriptul componentei. */
 function recordKeys(name) {
@@ -21,7 +23,7 @@ function recordKeys(name) {
   };
   const m = SOURCE.match(patterns[name]);
   assert.ok(m, `${name} lipseste din CaptureForm.astro`);
-  return [...m[1].matchAll(/(\w+)\s*:\s*'/g)].map((x) => x[1]);
+  return [...m[1].matchAll(/(\w+)\s*:\s*(?:'|TEXT\.)/g)].map((x) => x[1]);
 }
 
 const GOOD = { name: 'Ion Popescu', email: 'ion@firmata.ro', interest: 'incubare', gdpr: true };
@@ -68,11 +70,13 @@ test('butonul de trimitere: fara aria-label, etichetele de stare cu caracterul �
   const button = SOURCE.match(/<button\s[^>]*id="submit-btn"[^>]*>/);
   assert.ok(button, 'butonul #submit-btn lipseste');
   assert.ok(!/aria-label/.test(button[0]), 'aria-label ar putea diferi de textul vizibil');
-  assert.match(SOURCE, /SUBMITTING_LABEL = 'Trimitere…'/);
-  assert.ok(!/Trimitere\.\.\./.test(SOURCE), 'trei puncte in loc de …');
-  // Eticheta de repaus din script e identica cu textul din markup (se restaureaza dupa eroare).
-  const label = SOURCE.match(/SUBMIT_LABEL = '([^']+)'/)[1];
-  assert.ok(SOURCE.includes(`>\n          ${label}\n        </button>`), 'textul din buton difera de SUBMIT_LABEL');
+  assert.equal(RO['form.submitting'], 'Trimitere…');
+  assert.ok(!/Trimitere\.\.\./.test(JSON.stringify(RO)), 'trei puncte in loc de …');
+  // Eticheta de repaus din script e identica cu textul din markup (se restaureaza dupa eroare): aceeasi cheie in ambele.
+  assert.match(MARKUP, />\n\s+\{t\(lang, 'form\.submit'\)\}\n\s+<\/button>/, 'textul din buton vine din form.submit');
+  assert.match(SCRIPT, /submit: t\(lang, 'form\.submit'\)/);
+  assert.match(SCRIPT, /submitting: t\(lang, 'form\.submitting'\)/);
+  assert.match(SCRIPT, /createSubmitButton\(submitBtn, \{ label: TEXT\.submit, busyLabel: TEXT\.submitting \}\)/);
 });
 
 test('mesajele de eroare se construiesc fara innerHTML; emailul vine dintr-o singura sursa (frontmatter)', () => {
@@ -86,7 +90,8 @@ test('mesajele de eroare se construiesc fara innerHTML; emailul vine dintr-o sin
 test('codurile de camp din modul coincid cu mesajele din componenta; 429 „rate” are mesaj propriu cu mailto', () => {
   assert.deepEqual([...FIELD_CODES].sort(), recordKeys('FIELD_MESSAGES').sort());
   assert.match(SCRIPT, /case 'rate':\s*showError\(RATE_ERROR\)/);
-  assert.match(SCRIPT, /RATE_ERROR[^]*?\{ mail: MAIL \}/);
+  assert.match(SCRIPT, /const RATE_ERROR: Message = messageFrom\(TEXT\.errorRate\)/);
+  assert.match(RO['form.errorRate'], /\{mail\}/);
 });
 
 test('succesul vine doar din rezultatul „success” al modulului (2xx + ok:true); nu exista alta cale', () => {
@@ -106,7 +111,9 @@ test('allowSimulated se activeaza doar in afara ai17hub.ro / www si afiseaza ran
   assert.match(code, /PRODUCTION_HOSTNAMES = \['ai17hub\.ro', 'www\.ai17hub\.ro'\]/);
   assert.match(code, /allowSimulated = !PRODUCTION_HOSTNAMES\.includes\(window\.location\.hostname\)/);
   assert.match(code, /allowSimulated,\n/);
-  assert.match(SCRIPT, /previewNothingSent: 'TEST: nimic nu a fost trimis\.'/);
+  assert.equal(RO['form.previewNothingSent'], 'TEST: nimic nu a fost trimis.');
+  assert.match(SCRIPT, /previewNothingSent: t\(lang, 'form\.previewNothingSent'\)/);
+  assert.match(code, /note\.textContent = TEXT\.previewNothingSent/);
   assert.match(LIB, /allowSimulated = false/);
 });
 
@@ -118,19 +125,29 @@ test('fetch spre /api/lead are redirect: "error" si semnal de timeout (un 301/30
 });
 
 test('starea de succes nu promite un email de confirmare catre vizitator', () => {
-  const block = SOURCE.match(/<div id="form-success"[\s\S]*?<\/div>\s*<CaptureFormScript \/>/);
+  const block = SOURCE.match(/<div id="form-success"[\s\S]*?<\/div>\s*<CaptureFormScript lang=\{lang\} \/>/);
   assert.ok(block, 'starea de succes lipseste');
-  const text = block[0].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+  // Textele stau in ro.json: starea de succes le ia din cheile form.success*.
+  for (const key of ['form.successTitle', 'form.successBody', 'form.successFollow']) {
+    assert.ok(block[0].includes(`'${key}'`) || block[0].includes(`"${key}"`), `${key} lipseste din starea de succes`);
+  }
+  const text = [RO['form.successTitle'], RO['form.successBody'], RO['form.successFollow']]
+    .join(' ')
+    .replace(/\{\/?(?:strong|link)\}/g, '')
+    .replace(/\s+/g, ' ');
   assert.match(text, /Am primit datele tale\. Te contactăm în maxim 48 de ore, de la office@ai17hub\.ro\./);
   assert.ok(!/(ți-am trimis|am trimis|vei primi|primești) (un )?(email|mesaj|confirmare)/i.test(text), text);
 });
 
 test('eroarea tehnica are mailto, tel: si WhatsApp (valorile vin din frontmatter, prin data-*)', () => {
-  const tech = SOURCE.match(/const TECHNICAL_ERROR: Message = \[([\s\S]*?)\];/);
-  assert.ok(tech, 'TECHNICAL_ERROR lipseste');
-  assert.match(tech[1], /\{ mail: MAIL \}/);
-  assert.match(tech[1], /href: `tel:\$\{PHONE_TEL\}`/);
-  assert.match(tech[1], /href: WA_URL/);
+  // Sabloanele (ro.json) au cele trei marcaje; scriptul le transforma in linkuri mailto / tel / WhatsApp.
+  assert.match(SCRIPT, /const TECHNICAL_ERROR: Message = messageFrom\(TEXT\.errorTechnical\)/);
+  for (const marker of ['{mail}', '{tel}', '{wa}']) assert.ok(RO['form.errorTechnical'].includes(marker), marker);
+  const mapper = SCRIPT.match(/function messageFrom\(template: string\): Message \{([\s\S]*?)\n    \}/);
+  assert.ok(mapper, 'messageFrom lipseste');
+  assert.match(mapper[1], /\{ mail: MAIL \}/);
+  assert.match(mapper[1], /href: `tel:\$\{PHONE_TEL\}`/);
+  assert.match(mapper[1], /href: WA_URL/);
   assert.match(SOURCE, /data-phone-tel=\{PHONE_TEL\}/);
   assert.match(SOURCE, /data-wa-url=\{WA_URL\}/);
   assert.match(SOURCE, /const PHONE_TEL = '\+40746123553'/);
@@ -148,16 +165,15 @@ test('Turnstile se încarcă doar la trimitere: fără focusin/focus în script;
 
 test('stare de așteptare: regiune role="status" aria-live="polite" în markup; textele noi grupate în TEXT', () => {
   assert.match(MARKUP, /<p id="form-status"[^>]*role="status"[^>]*aria-live="polite"/);
-  const text = SCRIPT.match(/const TEXT = \{([\s\S]*?)\};/);
-  assert.ok(text, 'obiectul TEXT lipsește');
-  assert.match(text[1], /antiSpamChecking: 'Verificare anti-spam…'/);
-  assert.match(text[1], /Verificarea anti-spam nu s-a putut încărca\. Scrie-ne la /);
+  // Textele scriptului: JSON generat la build din ro.json (#form-texts), citit in script ca TEXT.
+  assert.match(SCRIPT, /<script type="application\/json" id="form-texts" is:inline set:html=\{textsJson\} \/>/);
+  assert.match(SCRIPT, /const TEXT = JSON\.parse\(textsEl\.textContent \?\? '\{\}'\) as FormTexts/);
+  assert.match(SCRIPT, /antiSpamChecking: t\(lang, 'form\.antiSpamChecking'\)/);
+  assert.equal(RO['form.antiSpamChecking'], 'Verificare anti-spam…');
+  assert.match(RO['form.errorCaptcha'], /^Verificarea anti-spam nu s-a putut încărca\. Scrie-ne la /);
   assert.match(SCRIPT, /case 'captcha_unavailable':[\s\S]{0,160}showError\(CAPTCHA_UNAVAILABLE\)/);
-  const msg = SCRIPT.match(/const CAPTCHA_UNAVAILABLE: Message = \[([\s\S]*?)\];/);
-  assert.ok(msg, 'CAPTCHA_UNAVAILABLE lipsește');
-  assert.match(msg[1], /\{ mail: MAIL \}/);
-  assert.match(msg[1], /href: `tel:\$\{PHONE_TEL\}`/);
-  assert.match(msg[1], /href: WA_URL/);
+  assert.match(SCRIPT, /const CAPTCHA_UNAVAILABLE: Message = messageFrom\(TEXT\.errorCaptcha\)/);
+  for (const marker of ['{mail}', '{tel}', '{wa}']) assert.ok(RO['form.errorCaptcha'].includes(marker), marker);
 });
 
 test('legatura script -> submitLead: busy, reenable si resetWidget sunt date, butonul nu se blocheaza de mana', () => {
@@ -194,4 +210,18 @@ test('logo-ul din NavBar (elementul LCP pe desktop) are fetchpriority="high" si 
   assert.match(img[0], /fetchpriority="high"/);
   assert.match(img[0], /decoding="async"/);
   assert.ok(!/loading="lazy"/.test(img[0]));
+});
+
+test('limba paginii: lang in corpul trimis la /api/lead si language la turnstile.render; textele vin din JSON, nu din bundle', () => {
+  assert.match(SCRIPT, /lang: TEXT\.lang,/);
+  assert.match(SCRIPT, /language: TEXT\.lang,/);
+  assert.match(SCRIPT, /language: 'ro' \| 'en';/);
+  // Bundle-ul nu importa JSON-urile de limba (ar duce ambele limbi in pagina).
+  // (importurile din bundle sunt indentate; cel din frontmatter, pentru t(), e la coloana 0)
+  const bundleImports = SCRIPT.match(/^ {2}import .*$/gm) ?? [];
+  assert.ok(bundleImports.length >= 2, 'importurile din script nu au fost gasite');
+  assert.ok(!bundleImports.some((line) => /i18n/.test(line)), 'scriptul din browser nu importa i18n');
+  // JSON-ul de texte nu e cod executabil (CSP script-src 'self').
+  assert.match(SCRIPT, /type="application\/json" id="form-texts"/);
+  assert.match(SCRIPT, /replace\(\/<\/g, '\\\\u003c'\)/);
 });

@@ -1,34 +1,60 @@
 ---
 import { Image } from 'astro:assets';
 import { render } from '../lib/renders';
+import RichText from './RichText.astro';
+import { t, type Lang } from '../lib/i18n';
 
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
+// Textele etajelor: src/i18n/*.json (chei spaces.*); aici rămân id-urile și imaginile.
 const floors = [
   {
     id: 'parter',
-    label: 'Parter',
-    title: 'Parter — Public, vibrant, punct de întâlnire.',
-    body: 'Bistro · Recepție · Lobby · 2 Săli multifuncționale (65–100 locuri) · Atelier 3D + Plotter. Deschis publicului în zilele de evenimente.',
+    label: t(lang, 'spaces.parterTab'),
+    title: t(lang, 'spaces.parterTitle'),
+    body: t(lang, 'spaces.parterBody'),
     images: ['parter-01', 'parter-02', 'parter-03'],
-    imageAlt: 'Parter AI17 HUB — zona publică și recepție',
-    specs: ['2 Săli multifuncționale (65–100 locuri)', 'Bistro: 60 locuri', 'Atelier 3D și machetare', 'Echipamente de scanare'],
+    imageAlt: t(lang, 'spaces.parterAlt'),
+    specs: [
+      t(lang, 'spaces.parterSpec1'),
+      t(lang, 'spaces.parterSpec2'),
+      t(lang, 'spaces.parterSpec3'),
+      t(lang, 'spaces.parterSpec4'),
+    ],
   },
   {
     id: 'supanta',
-    label: 'Supantă',
-    title: 'Supantă — Privată, productivă.',
+    label: t(lang, 'spaces.supantaTab'),
+    title: t(lang, 'spaces.supantaTitle'),
     body: '',
     images: Array.from({ length: 10 }, (_, i) => `supanta-${String(i + 1).padStart(2, '0')}`),
-    imageAlt: 'Supantă AI17 HUB — birouri private și săli de ședință',
-    specs: ['Săli de ședință', 'Zonă de relaxare', 'Spațiu de joacă pentru copii', '4 birouri private (2–12 persoane)', 'Acces 24/7'],
+    imageAlt: t(lang, 'spaces.supantaAlt'),
+    specs: [
+      t(lang, 'spaces.supantaSpec1'),
+      t(lang, 'spaces.supantaSpec2'),
+      t(lang, 'spaces.supantaSpec3'),
+      t(lang, 'spaces.supantaSpec4'),
+      t(lang, 'spaces.supantaSpec5'),
+    ],
   },
   {
     id: 'mansarda',
-    label: 'Mansardă',
-    title: 'Mansardă — Luminoasă, deschisă. Inima comunității.',
-    body: 'Open space 36 posturi',
+    label: t(lang, 'spaces.mansardaTab'),
+    title: t(lang, 'spaces.mansardaTitle'),
+    body: t(lang, 'spaces.mansardaBody'),
     images: ['mansarda-01', 'mansarda-02', 'mansarda-03'],
-    imageAlt: 'Mansardă AI17 HUB — open space cu grinzi originale din 1906',
-    specs: ['Lab BIM/LIDAR', 'Grinzi de lemn originale 1906', 'Birouri individuale (1–3 locuri)', 'Săli de ședințe', 'Bibliotecă de produse — exclusiv parteneri'],
+    imageAlt: t(lang, 'spaces.mansardaAlt'),
+    specs: [
+      t(lang, 'spaces.mansardaSpec1'),
+      t(lang, 'spaces.mansardaSpec2'),
+      t(lang, 'spaces.mansardaSpec3'),
+      t(lang, 'spaces.mansardaSpec4'),
+      t(lang, 'spaces.mansardaSpec5'),
+    ],
   },
 ];
 ---
@@ -37,17 +63,16 @@ const floors = [
   <div class="section-container">
 
     <div class="mb-12 text-center reveal-s">
-      <p class="eyebrow mb-4">SPAȚIILE</p>
+      <p class="eyebrow mb-4">{t(lang, 'spaces.eyebrow')}</p>
       <h2
         id="spaces-title"
         class="font-editorial text-sand"
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
-        Trei niveluri. Trei caractere.<br />O singură comunitate.
+        <RichText lang={lang} k="spaces.title" />
       </h2>
       <p class="font-sans text-grey mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
-        Parter public · Supantă privată · Mansardă productivă.<br />
-        Toate conectate prin scara elicoidală centrală.
+        <RichText lang={lang} k="spaces.intro" />
       </p>
     </div>
 
@@ -57,7 +82,7 @@ const floors = [
         class="flex gap-0 border-b mb-0"
         style="border-color: rgba(255,255,255,0.1);"
         role="tablist"
-        aria-label="Nivelurile clădirii"
+        aria-label={t(lang, 'spaces.tabsAria')}
       >
         {floors.map((floor, i) => (
           <button
@@ -137,7 +162,7 @@ const floors = [
     <!-- CTA -->
     <div class="mt-10 text-center reveal-s">
       <a href="#aplica" class="btn-outline">
-        Programează un tur ghidat →
+        {t(lang, 'spaces.cta')}
       </a>
     </div>
 

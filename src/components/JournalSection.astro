@@ -1,6 +1,13 @@
 ---
 import { Image } from 'astro:assets';
 import { render } from '../lib/renders';
+import { t, tf, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 
 const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'status-05', 'status-06'];
 ---
@@ -9,16 +16,16 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
   <div class="section-container">
 
     <div class="mb-12 text-center reveal-j">
-      <p class="eyebrow mb-4">JURNALUL DE PROIECT</p>
+      <p class="eyebrow mb-4">{t(lang, 'journal.eyebrow')}</p>
       <h2
         id="journal-title"
         class="font-editorial text-sand"
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
-        Șantierul în timp real.
+        {t(lang, 'journal.title')}
       </h2>
       <p class="font-sans text-grey-light mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
-        Urmărește transformarea clădirii din 1906 pas cu pas.
+        {t(lang, 'journal.intro')}
       </p>
     </div>
 
@@ -27,7 +34,7 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
       {statusPhotos.map((id, i) => (
         <Image
           src={render(id)}
-          alt={`Jurnal șantier AI17 HUB — foto ${i + 1}`}
+          alt={tf(lang, 'journal.photoAlt', { n: i + 1 })}
           widths={[480, 860, 1280]}
           sizes="(min-width: 908px) 860px, calc(100vw - 48px)"
           format="webp"
@@ -62,7 +69,7 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
     <!-- CTA social -->
     <div class="mt-10 text-center reveal-j">
       <p class="font-sans text-grey-light mb-4" style="font-size: 0.9375rem;">
-        Mai multe actualizări pe
+        {t(lang, 'journal.moreOn')}
       </p>
       <div class="flex items-center justify-center gap-6">
         <a
@@ -71,7 +78,7 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
           rel="noopener noreferrer"
           class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] px-2 transition-colors"
         >
-          Instagram →
+          {t(lang, 'journal.instagram')}
         </a>
         <a
           href="https://www.linkedin.com/company/stebingar-arhitect-studio"
@@ -79,7 +86,7 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
           rel="noopener noreferrer"
           class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] px-2 transition-colors"
         >
-          LinkedIn →
+          {t(lang, 'journal.linkedin')}
         </a>
       </div>
     </div>
