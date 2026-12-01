@@ -84,6 +84,14 @@ Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTI
 
 ---
 
+## Datele firmei și textele legale
+
+- Denumirea, sediul, Reg. Com., CUI, capitalul, entitatea Zoho și data publicării se completează într-un singur loc: `src/lib/firm.js`.
+- Pe Pages, build-ul de producție (`CF_PAGES=1` și branch `main`) pică dacă un câmp e gol și numește câmpurile lipsă; în orice alt build câmpul gol apare ca `{{NUME_CÂMP}}`.
+- Nu scrie o formă juridică în `FIRMA_DENUMIRE` până nu vine CUI-ul clientului.
+- `CONSENT_VERSION` din `server/lead.js` trebuie ținut în pas cu `DATA_PUBLICARII`: `confidentialitate-AAAA-LL-ZZ` (un test pică dacă diferă).
+- Pentru teste, `AI17_FIRM_TEST=1` permite suprascrierea câmpurilor din `FIRM_<NUME_CÂMP>`; fără el, suprascrierile sunt ignorate.
+
 ## Build pe Cloudflare Pages (de setat de Ciprian)
 
 `pnpm build` rulează întâi `scripts/guard-build.mjs`. Doar pe Cloudflare Pages, la producție
