@@ -111,6 +111,29 @@ test('JSON-LD: câmpuri noi în ambele limbi, fișiere reale, fără câmpuri ne
   }
 });
 
+test('llms.txt: fără {{, linkurile duc la pagini existente în dist, cifrele se regăsesc pe site', () => {
+  const dir = openBuild();
+  const llms = read(dir, 'llms.txt');
+  assert.ok(!llms.includes('{{'), 'marcaj nefolosit în llms.txt');
+  const urls = [...llms.matchAll(/https:\/\/ai17hub\.ro[^\s),]*/g)].map((m) => m[0]);
+  assert.ok(urls.length >= 4, 'prea puține linkuri');
+  for (const url of urls) {
+    const [path, hash] = url.slice('https://ai17hub.ro'.length).split('#');
+    assert.ok(path.endsWith('/'), `${url}: calea trebuie să se termine cu /`);
+    assert.ok(existsSync(join(dir, path, 'index.html')), `${url}: pagina nu există în dist`);
+    if (hash) assert.ok(read(dir, join(path, 'index.html')).includes(`id="${hash}"`), `${url}: ancora lipsește`);
+  }
+  const copy = Object.values(EN).join('\n');
+  const enHtml = read(dir, 'en/index.html');
+  for (const figure of ['1906', '€200', '36', '60', '65–100']) {
+    assert.ok(llms.includes(figure), `llms.txt nu conține ${figure}`);
+    assert.ok(copy.includes(figure), `${figure} nu se regăsește în en.json`);
+  }
+  // 1,500 m² vine din StatsBar (cifra e formatată la randare).
+  assert.ok(llms.includes('1,500 m²') && enHtml.includes('1,500'), '1,500 lipsește din llms.txt sau din pagina EN');
+  assert.ok(llms.includes('office@ai17hub.ro') && enHtml.includes('office@ai17hub.ro'));
+});
+
 test('EN deschis: comutatorul de limbă în ambele pagini, cu hreflang/lang/aria în limba țintă', () => {
   const dir = openBuild();
   const ro = read(dir, 'index.html').match(SWITCH)?.[0];
