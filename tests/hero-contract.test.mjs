@@ -149,3 +149,9 @@ test('hero pe telefon: eyebrow în flux deasupra H1, hint de scroll doar de la l
   assert.match(toggle, /@media \(min-width: 640px\) \{\s*\.motion-toggle \{ bottom: 1\.5rem; \}/);
   assert.doesNotMatch(toggle, /style="bottom/);
 });
+
+test('voalul hero e clasa .hero-overlay din global.css (fara background inline); sub 768 px e aproape uniform', () => {
+  assert.match(HERO_HTML, /class="hero-overlay absolute inset-0 pointer-events-none"\s+style="z-index: 1;"/);
+  assert.match(CSS, /\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.80\), rgba\(28, 28, 28, 0\.70\) 55%, rgba\(28, 28, 28, 0\.60\)\);/);
+  assert.match(CSS, /@media \(min-width: 768px\) \{\s*\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.88\) 0%, rgba\(28, 28, 28, 0\.55\) 50%, rgba\(28, 28, 28, 0\.1\) 100%\);/);
+});
