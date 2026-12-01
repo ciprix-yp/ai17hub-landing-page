@@ -3,6 +3,7 @@ import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import CaptureFormScript from './CaptureFormScript.astro';
 import { firm } from '../lib/firm.js';
 import RichText from './RichText.astro';
+import InfiniteLine from './InfiniteLine.astro';
 import { t, legalLink, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -27,11 +28,9 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 ---
 
 <section id="aplica" class="bg-charcoal py-20 md:py-28" aria-labelledby="form-title">
-  <!-- Separator verde deasupra -->
-  <div class="w-full h-0.5 bg-accent mb-0" aria-hidden="true"></div>
-
-  <div class="section-container pt-14">
+  <div class="section-container">
     <div class="max-w-2xl mx-auto text-center mb-12">
+      <InfiniteLine class="mx-auto mb-4" />
       <p class="eyebrow mb-4">{t(lang, 'form.eyebrow')}</p>
       <h2
         id="form-title"
@@ -47,7 +46,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 
     <!-- Form container -->
     <div
-      class="max-w-lg mx-auto bg-ink p-8 md:p-12"
+      class="max-w-lg mx-auto bg-ink p-6 sm:p-8 md:p-12"
       style="border: 1px solid rgba(255,255,255,0.08);"
     >
 
@@ -206,7 +205,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
           type="submit"
           id="submit-btn"
           class="w-full btn-primary justify-center"
-          style="height: 52px; font-size: 1rem;"
+          style="min-height: 52px; padding-inline: 0.75rem; font-size: 1rem;"
         >
           {t(lang, 'form.submit')}
         </button>

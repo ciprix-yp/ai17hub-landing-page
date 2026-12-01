@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import { render } from '../lib/renders';
 import RichText from './RichText.astro';
+import InfiniteLine from './InfiniteLine.astro';
 import { t, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -72,6 +73,7 @@ const floors = [
       >
         <RichText lang={lang} k="spaces.title" />
       </h2>
+      <InfiniteLine width="200px" class="mx-auto mt-5" />
       <p class="font-sans text-grey mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
         <RichText lang={lang} k="spaces.intro" />
       </p>

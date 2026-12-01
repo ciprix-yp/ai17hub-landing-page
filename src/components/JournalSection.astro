@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import { render } from '../lib/renders';
 import { t, tf, type Lang } from '../lib/i18n';
+import InfiniteLine from './InfiniteLine.astro';
 
 interface Props {
   lang?: Lang;
@@ -24,6 +25,7 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
       >
         {t(lang, 'journal.title')}
       </h2>
+      <InfiniteLine width="200px" class="mx-auto mt-5" />
       <p class="font-sans text-grey-light mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
         {t(lang, 'journal.intro')}
       </p>

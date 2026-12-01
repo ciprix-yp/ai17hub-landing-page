@@ -1,5 +1,6 @@
 ---
 import RichText from './RichText.astro';
+import InfiniteLine from './InfiniteLine.astro';
 import { t, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -57,6 +58,7 @@ const cards = [
       >
         {t(lang, 'verticals.title')}
       </h2>
+      <InfiniteLine width="200px" class="mx-auto mt-5" />
     </div>
 
     <!-- Grid 2x2 — carduri separate cu floating effect -->
