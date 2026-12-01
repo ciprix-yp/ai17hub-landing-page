@@ -54,7 +54,7 @@ const COPY = Object.freeze({
     subject: 'Thank you for your message – AI17 HUB',
     greeting: 'Hello,',
     thanks: 'Thank you for getting in touch! We received the message you sent through the form on ai17hub.ro.',
-    reply: `We will reply within 48 hours at most, from ${CONFIRM_REPLY_TO}. If you can’t find our message, please check your spam folder too.`,
+    reply: `We will reply within 48 hours from ${CONFIRM_REPLY_TO}. If you can’t find our message, please check your spam folder too.`,
     meanwhile: 'Until then, you can reach us here:',
     phone: 'Phone',
     whatsapp: 'WhatsApp',

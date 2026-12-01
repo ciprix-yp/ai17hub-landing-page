@@ -336,6 +336,8 @@ test('continut: texte cerute (RO/EN), fara marketing; limba necunoscuta => RO', 
   const en = buildConfirmEmail('en');
   assert.ok(en.text.includes('If you did not fill in the form, please ignore this message or write to us at office@ai17hub.ro and we will delete your address.'));
   assert.ok(en.text.includes('The AI17 HUB team'));
+  const enReply = 'We will reply within 48 hours from office@ai17hub.ro.';
+  assert.ok(en.text.includes(enReply) && en.html.includes(enReply), 'EN: acelasi text in text si html');
   assert.deepEqual(buildConfirmEmail('xx'), ro);
   assert.deepEqual(confirmEmail(), ro);
 });
