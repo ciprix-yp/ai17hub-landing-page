@@ -25,6 +25,11 @@ const {
   ogImage = 'https://ai17hub.ro/og-image.jpg',
 } = Astro.props;
 
+// og:* sunt ale paginii: homepage-ul (fără title/description proprii) folosește textele OG dedicate din i18n,
+// restul paginilor (legal, 404) pe cele proprii.
+const ogTitle = Astro.props.title === undefined ? t(lang, 'meta.ogTitle') : title;
+const ogDescription = Astro.props.description === undefined ? t(lang, 'meta.ogDescription') : description;
+
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
 // Echivalentul în cealaltă limbă (null: engleza e închisă sau pagina nu are echivalent). Doar atunci apar hreflang
@@ -39,10 +44,13 @@ const altLocale = t(lang === 'ro' ? 'en' : 'ro', 'meta.ogLocale');
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'LocalBusiness',
+  // Aceeași entitate pe ambele limbi (id-ul apare doar când EN e deschis: două pagini descriu aceeași entitate).
+  ...(EN_ENABLED ? { '@id': 'https://ai17hub.ro/#business' } : {}),
   name: t(lang, 'meta.schemaName'),
   description: t(lang, 'meta.schemaDescription'),
   url: lang === 'en' ? 'https://ai17hub.ro/en/' : 'https://ai17hub.ro',
-  ...(EN_ENABLED ? { knowsLanguage: lang === 'en' ? 'en-GB' : 'ro-RO' } : {}),
+  // Limbile firmei, nu ale paginii: ambele pe orice pagină când EN e deschis, doar româna când e închis.
+  knowsLanguage: EN_ENABLED ? ['ro-RO', 'en-GB'] : 'ro-RO',
   telephone: '+40 746 123 553',
   email: 'office@ai17hub.ro',
   address: {
@@ -80,8 +88,8 @@ const jsonLd = JSON.stringify({
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalURL} />
-    <meta property="og:title" content={t(lang, 'meta.ogTitle')} />
-    <meta property="og:description" content={t(lang, 'meta.ogDescription')} />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={ogDescription} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />

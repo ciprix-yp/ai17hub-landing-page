@@ -82,8 +82,10 @@ test('EN deschis: JSON-LD în limba paginii, cu aceeași structură', () => {
   assert.equal(en.description, EN['meta.schemaDescription']);
   assert.equal(ro.description, RO['meta.schemaDescription']);
   assert.equal(en.url, 'https://ai17hub.ro/en/');
-  assert.equal(en.knowsLanguage, 'en-GB');
-  assert.equal(ro.knowsLanguage, 'ro-RO');
+  assert.deepEqual(en.knowsLanguage, ['ro-RO', 'en-GB']);
+  assert.deepEqual(ro.knowsLanguage, ['ro-RO', 'en-GB']);
+  assert.equal(en['@id'], 'https://ai17hub.ro/#business');
+  assert.equal(ro['@id'], en['@id']);
   assert.equal(en.address.addressLocality, 'Constanța');
 });
 
@@ -289,9 +291,36 @@ test('EN închis: HTML-ul românesc e identic cu cel din build-ul deschis, minus
       .replace(/<div class="mb-8" data-footer-lang>\s*<\/div>/, '') // învelișul din footer rămas după comutator
       .replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*" ?\/?>/g, '')
       .replace(/\s*<meta property="og:locale:alternate" content="[^"]*" ?\/?>/, '')
-      .replace('"knowsLanguage":"ro-RO",', '');
+      .replace('"@id":"https://ai17hub.ro/#business",', '')
+      .replace('"knowsLanguage":["ro-RO","en-GB"],', '"knowsLanguage":"ro-RO",');
   const norm = (s) => hash(s).replace(/\s+/g, ' ');
   for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
     assert.equal(norm(read(closedBuild(), page)), norm(stripEn(read(openBuild(), page))), `${page}: identic cu și fără EN`);
   }
+});
+
+test('og:/twitter: title și description sunt ale paginii pe legal și 404, nu ale homepage-ului', () => {
+  const dir = openBuild();
+  const pages = ['legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html', '404.html', 'en/legal/privacy/index.html', 'en/legal/cookies/index.html', 'en/404.html'];
+  for (const page of pages) {
+    const html = read(dir, page);
+    const title = decode(html.match(/<title>([^<]*)<\/title>/)[1]);
+    const description = meta(html, 'description');
+    assert.equal(description.length, 1, page);
+    assert.deepEqual(meta(html, 'og:title'), [title], `${page}: og:title`);
+    assert.deepEqual(meta(html, 'twitter:title'), [title], `${page}: twitter:title`);
+    assert.deepEqual(meta(html, 'og:description'), description, `${page}: og:description`);
+    assert.deepEqual(meta(html, 'twitter:description'), description, `${page}: twitter:description`);
+    assert.ok(![RO['meta.ogTitle'], EN['meta.ogTitle']].includes(meta(html, 'og:title')[0]), `${page}: nu titlul homepage-ului`);
+  }
+  // homepage-ul își păstrează textele OG dedicate
+  assert.deepEqual(meta(read(dir, 'index.html'), 'og:title'), [RO['meta.ogTitle']]);
+  assert.deepEqual(meta(read(dir, 'en/index.html'), 'og:description'), [EN['meta.ogDescription']]);
+});
+
+test('JSON-LD cu EN închis: un singur limbaj (ro-RO), fără @id comun', () => {
+  const html = read(closedBuild(), 'index.html');
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(ld.knowsLanguage, 'ro-RO');
+  assert.equal(ld['@id'], undefined);
 });
