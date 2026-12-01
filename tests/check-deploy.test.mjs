@@ -24,8 +24,13 @@ const VALUES = {
 };
 // Aceleasi valori, in forma in care le scrie Astro in HTML.
 const ESCAPED = { ...VALUES, FIRMA_SCURT: 'Scurt &amp; Fiii', FIRMA_DENUMIRE: 'Ana &quot;Șoșea&quot; &amp; Fiul O&#39;Neil &lt;SRL&gt;' };
-const firmSource = (empty, values = VALUES) =>
-  `export const emptyFirmFields = () => ${JSON.stringify(empty)};\nexport const firmFileValues = () => (${JSON.stringify(values)});\n`;
+// Fixture-ul firm.js e cod CONSTANT (fără interpolare de date în cod); datele stau într-un JSON alăturat, citit la import.
+const FIRM_MODULE = `import { readFileSync } from 'node:fs';
+const data = JSON.parse(readFileSync(new URL('./firm-fixture.json', import.meta.url), 'utf8'));
+export const emptyFirmFields = () => data.empty;
+export const firmFileValues = () => data.values;
+`;
+const firmSource = (empty, values = VALUES) => ({ empty, values });
 const FIRM_FILLED = firmSource([]);
 const FIRM_EMPTY = firmSource(['FIRMA_DENUMIRE', 'FIRMA_CUI']);
 const FOOTER = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL'];
@@ -46,7 +51,8 @@ function sandbox(root, script, firmSource) {
   mkdirSync(join(root, 'scripts'), { recursive: true });
   mkdirSync(join(root, 'src', 'lib'), { recursive: true });
   writeFileSync(join(root, 'scripts', 'check-deploy.mjs'), script);
-  writeFileSync(join(root, 'src', 'lib', 'firm.js'), firmSource);
+  writeFileSync(join(root, 'src', 'lib', 'firm.js'), FIRM_MODULE);
+  writeFileSync(join(root, 'src', 'lib', 'firm-fixture.json'), JSON.stringify(firmSource));
   return join(root, 'scripts', 'check-deploy.mjs');
 }
 

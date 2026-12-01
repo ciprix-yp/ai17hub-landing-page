@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decodeEntities } from './html-helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
@@ -177,8 +178,8 @@ test('data din pagina de confidențialitate (dist) corespunde DATA_PUBLICARII ș
 
 function visibleText(html) {
   return html
-    .replace(/<script[\s\S]*?<\/script>/g, ' ')
-    .replace(/<style[\s\S]*?<\/style>/g, ' ')
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
 }
 
@@ -229,8 +230,6 @@ test('textele aprobate apar în paginile legale (sondaj pe fraze-cheie)', { time
 
 // ── Paginile legale în engleză ──────────────────────────────────────────────────────────────────────────────────
 
-const decodeEntities = (s) =>
-  s.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
 
 /** Textul vizibil din <main>, cu entitățile decodate și spațiile strânse. */

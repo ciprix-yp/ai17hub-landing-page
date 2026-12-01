@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasLink, mentionsHost } from './html-helpers.mjs';
 
 // Rulează `astro build` direct (nu `pnpm build`, ca să nu intre garda). Valoarea din mediul procesului
 // (chiar și goală) are prioritate față de orice .env local, deci testul e determinist.
@@ -37,7 +38,7 @@ test('fara cheie Turnstile: bloc de contact direct, fara formular', { timeout: 3
   assert.ok(html.includes('id="direct-contact"'));
   assert.ok(html.includes('mailto:office@ai17hub.ro'));
   assert.ok(html.includes('href="tel:+40746123553"'));
-  assert.ok(html.includes('https://wa.me/40746123553'));
+  assert.ok(hasLink(html, 'href', 'https://wa.me', '/40746123553'), 'link WhatsApp: origine și cale exacte');
   // Scriptul formularului nu se livreaza deloc fara cheie (altfel ar rula pe un DOM fara #form-error).
   assert.ok(!html.includes('CaptureFormScript'), 'scriptul formularului nu trebuie referit in HTML fara cheie');
 });
@@ -51,7 +52,7 @@ test('cu cheie Turnstile: formular, fara bloc de contact direct', { timeout: 300
 
 test('Turnstile nu e in HTML (nici script src, nici preload/preconnect): se incarca doar la trimitere', { timeout: 300_000 }, () => {
   const html = buildHome(TEST_KEY);
-  assert.ok(!html.includes('challenges.cloudflare.com'), 'nicio referinta challenges.cloudflare.com in HTML');
+  assert.ok(!mentionsHost(html, 'challenges.cloudflare.com'), 'nicio referinta challenges.cloudflare.com in HTML');
 });
 
 test('fara banner de cookies in build (cu si fara cheie)', { timeout: 300_000 }, () => {
@@ -80,7 +81,7 @@ test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" 
   // linkul WhatsApp se deschide in tab nou, fara window.opener
   assert.match(block, /target="_blank"\s+rel="noopener noreferrer"/);
   assert.ok(!/href="#"/.test(html));
-  assert.ok(!html.includes('challenges.cloudflare.com'), 'nicio referinta Turnstile in HTML fara cheie');
+  assert.ok(!mentionsHost(html, 'challenges.cloudflare.com'), 'nicio referinta Turnstile in HTML fara cheie');
   assert.ok(!html.includes('id="turnstile-box"'));
 });
 

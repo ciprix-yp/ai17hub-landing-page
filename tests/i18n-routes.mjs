@@ -7,6 +7,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, read, openBuild } from './legal-build.mjs';
+import { decodeEntities } from './html-helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EN = JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8'));
@@ -25,7 +26,7 @@ function closedBuild() {
   return closed;
 }
 
-const decode = (s) => s.replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+const decode = decodeEntities; // o singură trecere: fără dublă decodare (&amp;lt; rămâne &lt;)
 const attr = (tag, name) => {
   for (const m of tag.matchAll(/\s([\w:-]+)="([^"]*)"/g)) if (m[1] === name) return decode(m[2]);
   return undefined;

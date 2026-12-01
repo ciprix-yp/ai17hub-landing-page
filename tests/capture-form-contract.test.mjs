@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseLead } from '../server/lead.js';
 import { FIELD_CODES } from '../src/lib/lead-form.js';
+import { mentionsHost, stripHtmlComments } from './html-helpers.mjs';
 
 // Contractul dintre server/lead.js si scriptul din CaptureForm.astro, plus cazurile limita ale variantei fara
 // cheie Turnstile. Fara browser: sursa componentei se citeste ca text. Testele care ruleaza build-ul real sunt in
@@ -80,7 +81,7 @@ test('butonul de trimitere: fara aria-label, etichetele de stare cu caracterul �
 });
 
 test('mesajele de eroare se construiesc fara innerHTML; emailul vine dintr-o singura sursa (frontmatter)', () => {
-  const code = SOURCE.replace(/\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '');
+  const code = stripHtmlComments(SOURCE.replace(/\/\/.*$/gm, ''));
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(code), 'DOM construit prin createElement/textContent');
   const mails = [...SOURCE.matchAll(/const (?:EMAIL|MAIL) = '([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(mails, ['office@ai17hub.ro'], 'adresa oficiala e definita o singura data');
@@ -160,7 +161,7 @@ test('Turnstile se încarcă doar la trimitere: fără focusin/focus în script;
   assert.match(code, /script\.src = TURNSTILE_SRC/);
   // loadTurnstile se apelează doar din getTurnstileToken (apelat de submitLead după validarea locală).
   assert.equal(code.split('await loadTurnstile()').length - 1, 1);
-  assert.ok(!/challenges\.cloudflare\.com/.test(MARKUP), 'nicio referință în markup (script src/preload)');
+  assert.ok(!mentionsHost(MARKUP, 'challenges.cloudflare.com'), 'nicio referință în markup (script src/preload)');
 });
 
 test('stare de așteptare: regiune role="status" aria-live="polite" în markup; textele noi grupate în TEXT', () => {
