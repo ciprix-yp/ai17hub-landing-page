@@ -35,7 +35,7 @@ secret run ai17hub-site -- pnpm check:deploy
 ```
 
 `pnpm check:deploy` verifică artefactul, nu doar variabila: cade dacă `dist/_astro/*.js` conține
-cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei).
+cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei). Oprește și artefactul cu câmpuri `{{…}}` necompletate în vreun `.html`/`.js` din `dist/` și mediul cu `AI17_FIRM_TEST` sau `FIRM_*` (deploy manual: acolo `CF_PAGES` lipsește, iar `firm()` nu mai oprește build-ul).
 
 ---
 

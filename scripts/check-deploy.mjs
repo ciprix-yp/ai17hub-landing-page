@@ -5,9 +5,13 @@
 // Ordinea: build cu cheia reala -> pnpm check:deploy (cu aceeasi cheie in env) -> deploy.
 //   secret run ai17hub-site -- pnpm build
 //   secret run ai17hub-site -- pnpm check:deploy
+// Opreste si artefactul cu campuri {{FIRMA_...}} necompletate (textele legale) sau construit cu override-uri de test
+// (AI17_FIRM_TEST, FIRM_*): garda din firm() cade doar in CF_PAGES=1 pe main, iar la deploy manual CF_PAGES lipseste.
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+
+const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
 
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 const key = (process.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim();
@@ -19,6 +23,10 @@ const fail = (message) => {
   process.exit(1);
 };
 
+const testOverrides = Object.keys(process.env).filter((name) => name === 'AI17_FIRM_TEST' || name.startsWith('FIRM_'));
+if (testOverrides.length > 0) {
+  fail(`in mediu sunt setate override-uri de test pentru datele firmei (${testOverrides.join(', ')}); scoate-le si reconstruieste.`);
+}
 if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
 if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
 if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm build.`);
@@ -36,4 +44,21 @@ for (const name of files) {
 
 if (hasTestKey) fail('dist/ contine cheia de test Cloudflare: reconstruieste cu cheia reala (pnpm build).');
 if (!hasRealKey) fail('dist/ nu contine cheia din PUBLIC_TURNSTILE_SITE_KEY: dist-ul e vechi sau construit cu alta cheie; reconstruieste (pnpm build).');
+// Toate fisierele .html si .js din dist/ (nu doar cateva pagini): numeste fisierul si campul, nu alte valori.
+/** @param {string} dir @returns {string[]} */
+function listFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return listFiles(full);
+    return /\.(html|js)$/.test(entry.name) ? [full] : [];
+  });
+}
+const unfilled = [];
+for (const file of listFiles(distDir)) {
+  const found = new Set(readFileSync(file, 'utf8').match(PLACEHOLDER) ?? []);
+  if (found.size > 0) unfilled.push(`${file}: ${[...found].join(' ')}`);
+}
+if (unfilled.length > 0) {
+  fail(`dist/ contine campuri necompletate ale firmei; completeaza-le (src/lib/firm.js) si reconstruieste:\n  ${unfilled.join('\n  ')}`);
+}
 console.log('check:deploy: ok');
