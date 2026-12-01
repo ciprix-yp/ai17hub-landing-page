@@ -1,32 +1,7 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import Footer from '../components/Footer.astro';
-import { t } from '../lib/i18n';
-
-// Pagina 404 e unică (Cloudflare Pages o servește pentru orice rută), deci rămâne în limba implicită.
-const lang = 'ro';
+import NotFoundPage from '../components/NotFoundPage.astro';
+// Pagina 404 de la rădăcină (Cloudflare Pages o servește pentru orice rută fără 404 mai apropiat): în română.
+// Varianta engleză: src/pages/en/[...slug].astro (/en/404).
 ---
 
-<BaseLayout
-  lang={lang}
-  title={t(lang, 'notFound.metaTitle')}
-  description={t(lang, 'notFound.metaDescription')}
-  noindex
->
-  <main id="main-content" style="background: #1C1C1C; min-height: 100vh; padding-top: 140px; padding-bottom: 80px;">
-    <div class="section-container">
-      <div class="max-w-2xl mx-auto text-center">
-        <p class="eyebrow mb-4">404</p>
-        <h1 class="font-editorial text-sand mb-4" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
-          {t(lang, 'notFound.title')}
-        </h1>
-        <p class="font-sans text-grey mb-10" style="font-size: 1rem; line-height: 1.7;">
-          {t(lang, 'notFound.body')}
-        </p>
-        <a href="/" class="btn-primary">{t(lang, 'notFound.cta')}</a>
-      </div>
-    </div>
-  </main>
-
-  <Footer lang={lang} compact />
-</BaseLayout>
+<NotFoundPage lang="ro" />

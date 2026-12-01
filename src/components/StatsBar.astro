@@ -19,7 +19,8 @@ const sep = t(lang, 'stats.thousandsSep');
 const groupDigits = (n: number): string => (sep ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep) : String(n));
 
 const stats = [
-  { value: 1906, label: t(lang, 'stats.yearLabel'), suffix: '', text: '1906' },
+  // Anul nu se numără de la 0 (un an nu „crește”): se afișează direct.
+  { value: 1906, label: t(lang, 'stats.yearLabel'), suffix: '', text: '1906', fixed: true },
   {
     value: 1000000,
     label: t(lang, 'stats.investmentLabel'),
@@ -45,12 +46,13 @@ const stats = [
 
 <section class="bg-charcoal py-12 md:py-16" aria-label={t(lang, 'stats.sectionAria')}>
   <div class="section-container">
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-8 md:gap-4" role="list">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-8" role="list">
       {stats.map((stat, i) => (
         <div class="stat-item text-center" role="listitem">
           <div
             class="font-editorial text-accent font-bold stat-number"
-            style="font-size: clamp(2.5rem, 5vw, 3.5rem); line-height: 1; min-height: 1em; white-space: nowrap; font-variant-numeric: tabular-nums;"
+            style="font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1; min-height: 1em; white-space: nowrap; font-variant-numeric: tabular-nums;"
+            data-fixed={stat.fixed ? '' : undefined}
             data-value={stat.value}
             data-suffix={stat.suffix}
             data-format={stat.format ?? ''}
@@ -77,7 +79,7 @@ const stats = [
   ).matches;
 
   if (!prefersReducedMotion) {
-    const numbers = document.querySelectorAll<HTMLElement>('.stat-number');
+    const numbers = document.querySelectorAll<HTMLElement>('.stat-number:not([data-fixed])');
 
     const observer = new IntersectionObserver(
       (entries) => {

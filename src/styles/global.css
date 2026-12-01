@@ -189,6 +189,14 @@
     padding: 0 1.5rem;
   }
 
+  /* Logo în bara de navigare: sub 640 px (logo mai îngust de 200 px) se taie tagline-ul din partea de jos a PNG-ului
+     (Brand Manual §2.3); linia verde rămâne. Spațiul imaginii nu se schimbă. */
+  @media (max-width: 639.98px) {
+    .nav-logo {
+      clip-path: inset(0 0 34% 0);
+    }
+  }
+
   /* Skip to content — accesibilitate */
   .skip-link {
     position: absolute;

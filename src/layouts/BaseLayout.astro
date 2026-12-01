@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import MotionToggle from '../components/MotionToggle.astro';
 import { firm } from '../lib/firm.js';
-import { t, type Lang } from '../lib/i18n';
+import { t, alternateUrl, EN_ENABLED, type Lang } from '../lib/i18n';
 
 interface Props {
   /** Limba paginii (atributul `lang` și toate textele din layout). Implicit RO. */
@@ -27,13 +27,22 @@ const {
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
+// Echivalentul în cealaltă limbă (null: engleza e închisă sau pagina nu are echivalent). Doar atunci apar hreflang
+// (ro, en, x-default = versiunea română) și og:locale:alternate; fără EN, HTML-ul românesc rămâne neschimbat.
+const altPath = noindex ? null : alternateUrl(lang, Astro.url.pathname);
+const altURL = altPath === null ? null : new URL(altPath, Astro.site);
+const roURL = lang === 'ro' ? canonicalURL : altURL;
+const enURL = lang === 'en' ? canonicalURL : altURL;
+const altLocale = t(lang === 'ro' ? 'en' : 'ro', 'meta.ogLocale');
+
 // Entitatea juridică vine din src/lib/firm.js (o singură firmă pe tot site-ul).
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'LocalBusiness',
   name: t(lang, 'meta.schemaName'),
   description: t(lang, 'meta.schemaDescription'),
-  url: 'https://ai17hub.ro',
+  url: lang === 'en' ? 'https://ai17hub.ro/en/' : 'https://ai17hub.ro',
+  ...(EN_ENABLED ? { knowsLanguage: lang === 'en' ? 'en-GB' : 'ro-RO' } : {}),
   telephone: '+40 746 123 553',
   email: 'office@ai17hub.ro',
   address: {
@@ -61,6 +70,13 @@ const jsonLd = JSON.stringify({
     {noindex && <meta name="robots" content="noindex" />}
     <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- canonical link nu incarca resurse; SRI nu se aplica -->
     {!noindex && <link rel="canonical" href={canonicalURL} />}
+    {roURL && enURL && (
+      <Fragment>
+        <link rel="alternate" hreflang="ro" href={roURL} />
+        <link rel="alternate" hreflang="en" href={enURL} />
+        <link rel="alternate" hreflang="x-default" href={roURL} />
+      </Fragment>
+    )}
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
@@ -72,6 +88,7 @@ const jsonLd = JSON.stringify({
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={t(lang, 'meta.ogImageAlt')} />
     <meta property="og:locale" content={t(lang, 'meta.ogLocale')} />
+    {altURL && <meta property="og:locale:alternate" content={altLocale} />}
     <meta property="og:site_name" content={t(lang, 'meta.siteName')} />
 
     <!-- Twitter Card -->

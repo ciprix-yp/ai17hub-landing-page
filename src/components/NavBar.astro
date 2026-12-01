@@ -1,5 +1,5 @@
 ---
-import { t, alternateUrl, type Lang } from '../lib/i18n';
+import { t, alternateUrl, homePath, type Lang } from '../lib/i18n';
 
 interface Props {
   lang?: Lang;
@@ -7,16 +7,17 @@ interface Props {
 
 const { lang = 'ro' } = Astro.props;
 
-// Comutatorul RO/EN e ascuns până vine decizia despre pagina EN (acum /en/ dă 404).
-const showLangSwitch = false;
+// Comutatorul RO/EN apare doar când engleza e deschisă și pagina are echivalent (altfel `alternateUrl` dă null).
 const altHref = alternateUrl(lang, Astro.url.pathname);
+const switchBox = 'inline-flex items-center justify-center min-h-[44px] min-w-[28px]';
+const targetLang: Lang = lang === 'ro' ? 'en' : 'ro';
 ---
 
 <header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
   <nav class="section-container flex items-center justify-between py-5" aria-label={t(lang, 'nav.mainAria')}>
 
-    <!-- Logo PNG transparent — versiunea dark -->
-    <a href="/" aria-label={t(lang, 'nav.logoAria')} style="display:flex;align-items:center;">
+    <!-- Logo PNG transparent — versiunea dark; sub 640 px fără tagline (clasa .nav-logo, Brand Manual §2.3) -->
+    <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="flex items-center min-w-0">
       <img
         src="/logo.png"
         alt={t(lang, 'nav.logoAlt')}
@@ -24,23 +25,28 @@ const altHref = alternateUrl(lang, Astro.url.pathname);
         height="29"
         fetchpriority="high"
         decoding="async"
+        class="nav-logo"
         style="width: 200px; max-width: 100%; height: auto;"
       />
     </a>
 
     <!-- CTA dreapta -->
-    <div class="flex items-center gap-4">
-      <!-- Comutator limbă RO / EN -->
-      {showLangSwitch && altHref && (
-        <div class="hidden sm:flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" aria-label={t(lang, 'nav.langAria')}>
-          <span class="text-sand">{t(lang, 'nav.langRo')}</span>
-          <span class="text-grey">·</span>
-          <a href={altHref} class="text-grey hover:text-sand transition-colors" hreflang="en" aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langEn')}</a>
+    <div class="flex items-center flex-shrink-0 gap-3">
+      <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
+      {altHref && (
+        <div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" role="group" aria-label={t(lang, 'nav.langAria')}>
+          {lang === 'ro'
+            ? <span class={`${switchBox} text-sand`} aria-current="true">{t(lang, 'nav.langRo')}</span>
+            : <a href={altHref} class={`${switchBox} text-grey-light hover:text-sand transition-colors`} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langRo')}</a>}
+          <span class="text-grey" aria-hidden="true">·</span>
+          {lang === 'en'
+            ? <span class={`${switchBox} text-sand`} aria-current="true">{t(lang, 'nav.langEn')}</span>
+            : <a href={altHref} class={`${switchBox} text-grey-light hover:text-sand transition-colors`} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langEn')}</a>}
         </div>
       )}
       <a
         href="#aplica"
-        class="btn-primary text-sm px-5 py-3"
+        class="btn-primary text-sm px-4 sm:px-5 py-3"
         aria-label={t(lang, 'nav.ctaAria')}
       >
         {t(lang, 'nav.cta')}

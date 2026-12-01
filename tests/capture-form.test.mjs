@@ -86,3 +86,5 @@ test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" 
 
 // Build-urile pentru datele firmei și textele legale: importate aici ca să ruleze în serie cu cele de mai sus.
 import './legal-build.mjs';
+// Build-urile pentru versiunea engleză (rute, hreflang, sitemap, comutatorul de build), tot în serie.
+import './i18n-routes.mjs';
