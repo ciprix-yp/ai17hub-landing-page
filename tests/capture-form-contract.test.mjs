@@ -227,3 +227,12 @@ test('limba paginii: lang in corpul trimis la /api/lead si language la turnstile
   assert.match(SCRIPT, /type="application\/json" id="form-texts"/);
   assert.match(SCRIPT, /replace\(\/<\/g, '\\\\u003c'\)/);
 });
+
+test('focus de tastatura vizibil pe .form-input (contur 2px accent, nu doar linia de jos)', () => {
+  const rule = MARKUP.match(/\.form-input:focus-visible\s*\{([^}]*)\}/);
+  assert.ok(rule, 'lipseste .form-input:focus-visible');
+  assert.match(rule[1], /outline:\s*2px solid #00E676/);
+  assert.match(rule[1], /outline-offset:\s*2px/);
+  const base = MARKUP.match(/\n  \.form-input\s*\{([^}]*)\}/)[1];
+  assert.match(base, /outline:\s*none/, 'aspectul in repaus ramane neschimbat');
+});
