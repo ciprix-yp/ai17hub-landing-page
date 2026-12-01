@@ -151,6 +151,20 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
   assert.ok(!PAGES.some((p) => /MASSTUDIO SRL/.test(read(dir, p))), 'MASSTUDIO SRL nu mai apare ca entitate');
 });
 
+test('JSON-LD: url-ul organizației e identic cu canonical-ul paginii principale (cu slash final), RO și EN', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  for (const [page, expected] of [['index.html', 'https://ai17hub.ro/'], ['en/index.html', 'https://ai17hub.ro/en/']]) {
+    const html = read(dir, page);
+    const open = '<script type="application/ld+json">';
+    const start = html.indexOf(open) + open.length;
+    assert.ok(start > open.length, `${page}: are JSON-LD`);
+    const ld = JSON.parse(html.slice(start, html.indexOf('</script>', start)));
+    assert.equal(ld.url, expected, `${page}: JSON-LD url`);
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)[1];
+    assert.equal(ld.url, canonical, `${page}: JSON-LD url == canonical`);
+  }
+});
+
 test('bifa din formular: text nou, linkul spre politică sub bifă, în afara etichetei', { timeout: 300_000 }, () => {
   const html = read(openBuild(), 'index.html');
   // Bifa numește operatorul doar prin denumirea legală (brandul nu e persoană juridică); în build cu câmpuri goale, denumirea e {{FIRMA_DENUMIRE}}.
