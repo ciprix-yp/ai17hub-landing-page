@@ -92,12 +92,12 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (ch) => ENTITIES[ch]);
 const FOOTER_FIELDS = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL'];
 const PAGES_CHECKED = [
   { page: 'index.html', fields: FOOTER_FIELDS },
-  { page: 'legal/confidentialitate/index.html', fields: [...FOOTER_FIELDS, 'FIRMA_SCURT', 'ZOHO_ENTITATE'] },
+  { page: 'legal/confidentialitate/index.html', fields: [...FOOTER_FIELDS, 'ZOHO_ENTITATE'] },
 ];
 if (!allowNoEn || existsSync(join(distDir, 'en'))) {
   PAGES_CHECKED.push(
     { page: 'en/index.html', fields: FOOTER_FIELDS },
-    { page: 'en/legal/privacy/index.html', fields: [...FOOTER_FIELDS, 'FIRMA_SCURT', 'ZOHO_ENTITATE'] },
+    { page: 'en/legal/privacy/index.html', fields: [...FOOTER_FIELDS, 'ZOHO_ENTITATE'] },
   );
 }
 const fileValues = firmFileValues();

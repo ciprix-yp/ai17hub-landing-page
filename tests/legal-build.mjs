@@ -14,9 +14,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
 const TEST_KEY = '1x00000000000000000000AA';
 
-export const FIELDS = ['FIRMA_SCURT', 'FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL', 'ZOHO_ENTITATE'];
+export const FIELDS = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL', 'ZOHO_ENTITATE'];
 export const FILLED = {
-  FIRMA_SCURT: 'Scurt Test',
   FIRMA_DENUMIRE: 'Denumire Test SRL',
   FIRMA_SEDIU: 'Str. Test nr. 1, Oras Test',
   FIRMA_RC: 'J00/000/2000',
@@ -38,9 +37,9 @@ export function build({ production = false, filled = false, extraEnv = {} } = {}
     env.CF_PAGES_BRANCH = 'main';
   }
   // Build-urile de test nu depind de ce e completat în src/lib/firm.js: sau toate câmpurile completate cu FILLED,
-  // sau toate goale (FIRMA_SCURT = „SAS Group”, ca în fișier), prin override-urile de test din firm.js.
+  // sau toate goale, prin override-urile de test din firm.js.
   env.AI17_FIRM_TEST = '1';
-  const EMPTY = { ...Object.fromEntries(FIELDS.map((k) => [k, ''])), FIRMA_SCURT: 'SAS Group' };
+  const EMPTY = Object.fromEntries(FIELDS.map((k) => [k, '']));
   for (const [k, v] of Object.entries(filled ? FILLED : EMPTY)) env[`FIRM_${k}`] = v;
   const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: ROOT, env, encoding: 'utf8' });
   return { status: r.status, output: `${r.stdout}${r.stderr}`, dir };
@@ -99,7 +98,7 @@ test('build de producție cu câmpuri goale pică și numește câmpurile lipsă
   try {
     assert.notEqual(r.status, 0, 'build-ul de producție trebuie să pice');
     assert.match(r.output, /câmpuri goale/);
-    for (const f of FIELDS.filter((f) => f !== 'FIRMA_SCURT')) assert.ok(r.output.includes(f), `lipsește ${f} din mesaj`);
+    for (const f of FIELDS) assert.ok(r.output.includes(f), `lipsește ${f} din mesaj`);
   } finally {
     rmSync(r.dir, { recursive: true, force: true });
   }
@@ -325,4 +324,13 @@ test('paginile legale EN: plasa shift-left (fără draft, D1, Plausible, MASSTUD
   // Fixture-ul conține doar texte aprobate, fără note interne.
   const fixture = readFileSync(new URL('./fixtures/legal-en-approved.txt', import.meta.url), 'utf8');
   for (const needle of ['D1', 'Plausible', 'MASSTUDIO', 'de confirmat', 'Condiții']) assert.ok(!fixture.includes(needle), `fixture: „${needle}”`);
+});
+
+test('„SAS Group” (brand, nu persoană juridică) nu apare în nicio pagină legală din dist, RO și EN, subsol inclus', { timeout: 300_000 }, () => {
+  for (const dir of [openBuild(), filledBuild()]) {
+    for (const page of [...LEGAL_PAGES, ...EN_LEGAL_PAGES]) {
+      const html = decodeEntities(read(dir, page));
+      assert.ok(!/SAS\s+Group/i.test(html), `${page}: conține „SAS Group”`);
+    }
+  }
 });

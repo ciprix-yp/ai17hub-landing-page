@@ -3,7 +3,7 @@
 // tests/fixtures/legal-en-approved.txt. NU se reformulează aici: o modificare de text o aprobă clientul.
 //
 // Marcaje în șiruri (parsate de src/lib/legal-text.js, randate fără `set:html`):
-//   {FIRMA_DENUMIRE}        câmp din src/lib/firm.js (FIRMA_SCURT, FIRMA_DENUMIRE, FIRMA_SEDIU, FIRMA_RC, FIRMA_CUI,
+//   {FIRMA_DENUMIRE}        câmp din src/lib/firm.js (FIRMA_DENUMIRE, FIRMA_SEDIU, FIRMA_RC, FIRMA_CUI,
 //                           FIRMA_CAPITAL, ZOHO_ENTITATE)
 //   [text](https://…)       link extern (se deschide în tab nou); `mailto:` și `tel:` rămân în pagină
 // Un bloc șir = paragraf; un bloc listă (array) = listă cu buline. Data „Last updated” vine din DATA_PUBLICARII_EN.
@@ -63,7 +63,7 @@ export const PRIVACY_EN = {
       heading: '4. We do not sell or pass on your data',
       blocks: [
         'We do not sell, rent or pass on your personal data to third parties for commercial purposes. We do not use your data outside the purposes stated in this policy.',
-        'Access to your data is limited to the {FIRMA_SCURT} team involved in the selection process and in communicating with potential members of the HUB, and to the providers in section 5, within the limits of the service they provide.',
+        'Access to your data is limited to our team involved in the selection process and in communicating with potential members of the HUB, and to the providers in section 5, within the limits of the service they provide.',
       ],
     },
     {

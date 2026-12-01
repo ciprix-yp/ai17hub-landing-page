@@ -4,7 +4,7 @@
 // - Build-ul de PRODUCȚIE (Cloudflare Pages, branch main: aceeași detecție ca scripts/guard-build.mjs)
 //   pică cu o eroare care numește câmpurile lipsă, ca să nu apară niciodată text necompletat pe site-ul live.
 // - Datele vin de la ANAF (verificate la 01.12.2026); se actualizează aici când se schimbă.
-// - FIRMA_SCURT e numele de brand („SAS Group”), nu persoana juridică: operatorul se numește prin FIRMA_DENUMIRE.
+// - Politicile numesc doar operatorul (FIRMA_DENUMIRE); brandul „SAS Group” nu e persoană juridică și nu apare în ele.
 // - DATA_PUBLICARII trebuie ținută în pas cu CONSENT_VERSION din server/lead.js
 //   ('confidentialitate-' + DATA_PUBLICARII); un test verifică asta.
 //
@@ -13,12 +13,11 @@
 // rătăcită din mediu nu poate schimba textele legale.
 
 /**
- * @typedef {'FIRMA_SCURT'|'FIRMA_DENUMIRE'|'FIRMA_SEDIU'|'FIRMA_RC'|'FIRMA_CUI'|'FIRMA_CAPITAL'|'ZOHO_ENTITATE'} FirmField
+ * @typedef {'FIRMA_DENUMIRE'|'FIRMA_SEDIU'|'FIRMA_RC'|'FIRMA_CUI'|'FIRMA_CAPITAL'|'ZOHO_ENTITATE'} FirmField
  */
 
 /** @type {Readonly<Record<FirmField, string>>} */
 const VALUES = Object.freeze({
-  FIRMA_SCURT: 'SAS Group',
   FIRMA_DENUMIRE: 'MASSTUDIO SRL',
   FIRMA_SEDIU: 'Str. Theodor Burada nr. 38A, et. 2, Constanța, jud. Constanța, România',
   FIRMA_RC: 'J2017002488130',

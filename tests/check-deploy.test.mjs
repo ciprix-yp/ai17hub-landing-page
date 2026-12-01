@@ -14,7 +14,6 @@ const REAL_KEY = '0x4AAAAAAAfake-site-key-for-tests';
 // Scriptul isi importa firm.js relativ la propria locatie, deci fixture-ul decide ce campuri sunt completate.
 // Valori cu caractere care se escapeaza in HTML (&, ghilimele, apostrof, <>) si cu diacritice.
 const VALUES = {
-  FIRMA_SCURT: 'Scurt & Fiii',
   FIRMA_DENUMIRE: 'Ana "Șoșea" & Fiul O\'Neil <SRL>',
   FIRMA_SEDIU: 'Str. Țării nr. 1, Constanța',
   FIRMA_RC: 'J13/123/2020',
@@ -23,7 +22,7 @@ const VALUES = {
   ZOHO_ENTITATE: 'Zoho Test Ltd.',
 };
 // Aceleasi valori, in forma in care le scrie Astro in HTML.
-const ESCAPED = { ...VALUES, FIRMA_SCURT: 'Scurt &amp; Fiii', FIRMA_DENUMIRE: 'Ana &quot;Șoșea&quot; &amp; Fiul O&#39;Neil &lt;SRL&gt;' };
+const ESCAPED = { ...VALUES, FIRMA_DENUMIRE: 'Ana &quot;Șoșea&quot; &amp; Fiul O&#39;Neil &lt;SRL&gt;' };
 // Fixture-ul firm.js e cod CONSTANT (fără interpolare de date în cod); datele stau într-un JSON alăturat, citit la import.
 const FIRM_MODULE = `import { readFileSync } from 'node:fs';
 const data = JSON.parse(readFileSync(new URL('./firm-fixture.json', import.meta.url), 'utf8'));
@@ -37,7 +36,7 @@ const FOOTER = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA
 /** Cele 4 pagini pe care scriptul le verifica, cu valorile (escapate ca in Astro) in subsol/politica. */
 function goodPages(escaped = ESCAPED) {
   const row = FOOTER.map((f) => escaped[f]).join(' · ');
-  const policy = `${row} ${escaped.FIRMA_SCURT} ${escaped.ZOHO_ENTITATE}`;
+  const policy = `${row} ${escaped.ZOHO_ENTITATE}`;
   return {
     'index.html': `<footer>${row}</footer>`,
     'legal/confidentialitate/index.html': `<main>${policy}</main>`,

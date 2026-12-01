@@ -20,28 +20,27 @@ function withRawEnv(env, fn) {
 }
 
 // Testele nu depind de ce e completat în src/lib/firm.js: pornesc de la o stare „câmpuri goale” impusă prin
-// AI17_FIRM_TEST=1 + FIRM_<CÂMP>='' (FIRMA_SCURT = „SAS Group”, ca în fișier), peste care aplică `env`.
-const EMPTY_BASE = { AI17_FIRM_TEST: '1', ...Object.fromEntries(FIRM_FIELDS.map((f) => [`FIRM_${f}`, ''])), FIRM_FIRMA_SCURT: 'SAS Group' };
+// AI17_FIRM_TEST=1 + FIRM_<CÂMP>='', peste care aplică `env`.
+const EMPTY_BASE = { AI17_FIRM_TEST: '1', ...Object.fromEntries(FIRM_FIELDS.map((f) => [`FIRM_${f}`, ''])) };
 function withEnv(env, fn) {
   return withRawEnv({ ...EMPTY_BASE, ...env }, fn);
 }
 
-test('non-producție: câmp gol => {{NUME}}; FIRMA_SCURT = SAS Group', () => {
+test('non-producție: câmp gol => {{NUME}}; FIRMA_SCURT nu mai există', () => {
   withEnv({}, () => {
     assert.equal(firm('FIRMA_DENUMIRE'), '{{FIRMA_DENUMIRE}}');
     assert.equal(firm('ZOHO_ENTITATE'), '{{ZOHO_ENTITATE}}');
-    assert.equal(firm('FIRMA_SCURT'), 'SAS Group');
+    assert.throws(() => firm('FIRMA_SCURT'), /necunoscut/);
   });
 });
 
 test('producție (CF_PAGES=1 + branch main): aruncă și numește câmpurile lipsă, fără valori', () => {
   withEnv({ CF_PAGES: '1', CF_PAGES_BRANCH: 'main' }, () => {
     assert.throws(
-      () => firm('FIRMA_SCURT'),
+      () => firm('FIRMA_CUI'),
       (e) => {
         const m = String(e.message);
-        for (const f of FIRM_FIELDS.filter((f) => f !== 'FIRMA_SCURT')) assert.ok(m.includes(f), f);
-        assert.ok(!m.includes('SAS Group'), 'valorile completate nu apar în mesaj');
+        for (const f of FIRM_FIELDS) assert.ok(m.includes(f), f);
         return true;
       },
     );
