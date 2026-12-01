@@ -10,9 +10,26 @@ const SCRIPT = fileURLToPath(new URL('../scripts/check-deploy.mjs', import.meta.
 const TEST_KEY = '1x00000000000000000000AA';
 const REAL_KEY = '0x4AAAAAAAfake-site-key-for-tests';
 
-function run(files, env, extra = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'check-deploy-'));
+// Fiecare rulare primeste un sandbox: scripts/check-deploy.mjs (copie) + src/lib/firm.js (fixture) + dist/.
+// Scriptul isi importa firm.js relativ la propria locatie, deci fixture-ul decide ce campuri sunt completate.
+const FIRM_FILLED = `export const emptyFirmFields = () => [];\n`;
+const FIRM_EMPTY = `export const emptyFirmFields = () => ['FIRMA_DENUMIRE', 'FIRMA_CUI'];\n`;
+const SCRIPT_SRC = readFileSync(SCRIPT, 'utf8');
+
+function sandbox(root, script, firmSource) {
+  mkdirSync(join(root, 'scripts'), { recursive: true });
+  mkdirSync(join(root, 'src', 'lib'), { recursive: true });
+  writeFileSync(join(root, 'scripts', 'check-deploy.mjs'), script);
+  writeFileSync(join(root, 'src', 'lib', 'firm.js'), firmSource);
+  return join(root, 'scripts', 'check-deploy.mjs');
+}
+
+function run(files, env, extra = {}, { firmSource = FIRM_FILLED, script = SCRIPT_SRC } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'check-deploy-'));
+  const dir = join(root, 'dist');
   try {
+    const scriptPath = sandbox(root, script, firmSource);
+    mkdirSync(dir);
     if (files) {
       mkdirSync(join(dir, '_astro'));
       for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, '_astro', name), content);
@@ -21,13 +38,13 @@ function run(files, env, extra = {}) {
       mkdirSync(join(dir, name, '..'), { recursive: true });
       writeFileSync(join(dir, name), content);
     }
-    const result = spawnSync(process.execPath, [SCRIPT], {
+    const result = spawnSync(process.execPath, [scriptPath], {
       env: { PATH: process.env.PATH, DIST_DIR: dir, ...env },
       encoding: 'utf8',
     });
     return { code: result.status, out: `${result.stdout}${result.stderr}` };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 }
 
@@ -99,17 +116,42 @@ test('AI17_FIRM_TEST sau FIRM_* in mediu => esec', () => {
 });
 
 test('mutatie: fara scanarea {{...}} testele de mai sus pica', () => {
-  const src = readFileSync(SCRIPT, 'utf8').replace('unfilled.length > 0', 'false');
-  const dir = mkdtempSync(join(tmpdir(), 'check-deploy-mut-'));
+  const mutant = SCRIPT_SRC.replace('unfilled.length > 0', 'false');
+  assert.notEqual(mutant, SCRIPT_SRC);
+  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'index.html': '{{FIRMA_CUI}}' }, { script: mutant });
+  assert.equal(r.code, 0, 'mutantul (fara scanare) trece => testele reale detecteaza lipsa scanarii');
+});
+
+test('firm.js cu campuri goale => esec, numeste campurile goale', () => {
+  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'index.html': '<p>ok</p>' }, { firmSource: FIRM_EMPTY });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /firm\.js/);
+  assert.match(r.out, /FIRMA_DENUMIRE, FIRMA_CUI/);
+});
+
+test('firm.js completat => ok', () => {
+  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'index.html': '<p>ok</p>' }, { firmSource: FIRM_FILLED });
+  assert.equal(r.code, 0);
+});
+
+test('mutatie: fara verificarea firm.js, fixture-ul gol trece (testul real o detecteaza)', () => {
+  const mutant = SCRIPT_SRC.replace('emptyFields.length > 0', 'false');
+  assert.notEqual(mutant, SCRIPT_SRC);
+  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, {}, { firmSource: FIRM_EMPTY, script: mutant });
+  assert.equal(r.code, 0);
+});
+
+test('firm.js real: emptyFirmFields numeste exact campurile goale din fisier, ignora mediul', async () => {
+  const { emptyFirmFields, FIRM_FIELDS } = await import('../src/lib/firm.js');
+  const empty = emptyFirmFields();
+  assert.ok(empty.every((f) => FIRM_FIELDS.includes(f)));
+  assert.ok(!empty.includes('FIRMA_SCURT'));
+  process.env.AI17_FIRM_TEST = '1';
+  process.env.FIRM_FIRMA_CUI = 'RO1';
   try {
-    const mutant = join(dir, 'mutant.mjs');
-    writeFileSync(mutant, src);
-    mkdirSync(join(dir, 'dist', '_astro'), { recursive: true });
-    writeFileSync(join(dir, 'dist', '_astro', 'a.js'), REAL_KEY);
-    writeFileSync(join(dir, 'dist', 'index.html'), '{{FIRMA_CUI}}');
-    const r = spawnSync(process.execPath, [mutant], { env: { PATH: process.env.PATH, DIST_DIR: join(dir, 'dist'), PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, encoding: 'utf8' });
-    assert.equal(r.status, 0, 'mutantul (fara scanare) trece => testele reale detecteaza lipsa scanarii');
+    assert.deepEqual(emptyFirmFields(), empty);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    delete process.env.AI17_FIRM_TEST;
+    delete process.env.FIRM_FIRMA_CUI;
   }
 });

@@ -10,6 +10,7 @@
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { emptyFirmFields } from '../src/lib/firm.js';
 
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
 
@@ -60,5 +61,11 @@ for (const file of listFiles(distDir)) {
 }
 if (unfilled.length > 0) {
   fail(`dist/ contine campuri necompletate ale firmei; completeaza-le (src/lib/firm.js) si reconstruieste:\n  ${unfilled.join('\n  ')}`);
+}
+// Campurile din src/lib/firm.js (valorile din fisier, fara override din mediu) trebuie sa fie completate: un dist
+// construit cu override-uri, urmat de check:deploy din alt shell, ar trece altfel de verificarea de mai sus.
+const emptyFields = emptyFirmFields();
+if (emptyFields.length > 0) {
+  fail(`campuri goale in src/lib/firm.js: ${emptyFields.join(', ')}; completeaza-le si reconstruieste.`);
 }
 console.log('check:deploy: ok');

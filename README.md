@@ -35,7 +35,7 @@ secret run ai17hub-site -- pnpm check:deploy
 ```
 
 `pnpm check:deploy` verifică artefactul, nu doar variabila: cade dacă `dist/_astro/*.js` conține
-cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei). Oprește și artefactul cu câmpuri `{{…}}` necompletate în vreun `.html`/`.js` din `dist/` și mediul cu `AI17_FIRM_TEST` sau `FIRM_*` (deploy manual: acolo `CF_PAGES` lipsește, iar `firm()` nu mai oprește build-ul).
+cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei). Oprește și artefactul cu câmpuri `{{…}}` necompletate în vreun `.html`/`.js` din `dist/` și mediul cu `AI17_FIRM_TEST` sau `FIRM_*` (deploy manual: acolo `CF_PAGES` lipsește, iar `firm()` nu mai oprește build-ul). Cere și ca toate câmpurile din `src/lib/firm.js` să fie completate în fișier (fără override din mediu) și numește câmpurile goale.
 
 ---
 
@@ -90,7 +90,7 @@ Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTI
 - Denumirea, sediul, Reg. Com., CUI, capitalul, entitatea Zoho și data publicării se completează într-un singur loc: `src/lib/firm.js`.
 - Pe Pages, build-ul de producție (`CF_PAGES=1` și branch `main`) pică dacă un câmp e gol și numește câmpurile lipsă; în orice alt build câmpul gol apare ca `{{NUME_CÂMP}}`.
 - Nu scrie o formă juridică în `FIRMA_DENUMIRE` până nu vine CUI-ul clientului.
-- `CONSENT_VERSION` din `server/lead.js` trebuie ținut în pas cu `DATA_PUBLICARII`: `confidentialitate-AAAA-LL-ZZ` (un test pică dacă diferă).
+- `CONSENT_VERSION` din `server/lead.js` trebuie ținut în pas cu `DATA_PUBLICARII`: `confidentialitate-AAAA-LL-ZZ` (un test pică dacă diferă). `CONSENT_VERSION` este comun RO/EN: dacă se schimbă textul politicii în orice limbă, se urcă versiunea și `DATA_PUBLICARII`.
 - Pentru teste, `AI17_FIRM_TEST=1` permite suprascrierea câmpurilor din `FIRM_<NUME_CÂMP>`; fără el, suprascrierile sunt ignorate.
 
 ## Build pe Cloudflare Pages (de setat de Ciprian)

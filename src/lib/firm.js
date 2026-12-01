@@ -30,6 +30,14 @@ const VALUES = Object.freeze({
 /** @type {ReadonlyArray<FirmField>} */
 export const FIRM_FIELDS = Object.freeze(/** @type {FirmField[]} */ (Object.keys(VALUES)));
 
+/**
+ * Câmpurile goale din fișier (valorile de aici, fără suprascrieri din mediu). Folosit de scripts/check-deploy.mjs.
+ * @returns {FirmField[]}
+ */
+export function emptyFirmFields() {
+  return FIRM_FIELDS.filter((name) => VALUES[name].trim() === '');
+}
+
 /** Data publicării politicilor, ISO. */
 export const DATA_PUBLICARII = '2026-12-03';
 /** Forma afișată în paginile RO. */
