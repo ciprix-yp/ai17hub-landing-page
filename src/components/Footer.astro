@@ -1,7 +1,8 @@
 ---
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import { firm } from '../lib/firm.js';
-import { t, legalLink, homePath, type Lang } from '../lib/i18n';
+import LangSwitch from './LangSwitch.astro';
+import { t, legalLink, homePath, alternateUrl, EN_ENABLED, type Lang } from '../lib/i18n';
 
 interface Props {
   lang?: Lang;
@@ -37,6 +38,12 @@ const legalLinks = [
   { label: t(lang, 'footer.legalTerms'), ...legalLink(lang, 'terms') },
 ];
 const inRomanian = t(lang, 'footer.inRomanian');
+
+// Comutatorul de limbă al variantei compacte (pagini legale, 404): echivalentul paginii, iar fără echivalent
+// (termeni, 404) pagina principală în cealaltă limbă. Engleza închisă: fără comutator.
+const switchHref = compact && EN_ENABLED
+  ? (alternateUrl(lang, Astro.url.pathname) ?? homePath(lang === 'ro' ? 'en' : 'ro'))
+  : null;
 ---
 
 <footer class="py-14 md:py-16" style="background: #111111;" aria-label={t(lang, 'footer.footerAria')}>
@@ -58,6 +65,11 @@ const inRomanian = t(lang, 'footer.inRomanian');
           ))}
         </ul>
       </nav>
+    )}
+    {switchHref && (
+      <div class="mb-8" data-footer-lang>
+        <LangSwitch lang={lang} href={switchHref} wide />
+      </div>
     )}
     {!compact && (
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 mb-12">

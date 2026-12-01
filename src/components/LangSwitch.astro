@@ -1,0 +1,28 @@
+---
+// Comutatorul RO / EN: pagina curentă nu e link (aria-current), cealaltă limbă duce la `href`. Folosit în antet
+// (NavBar) și în footerul compact al paginilor legale și 404. `hreflang`, `lang` și `aria-label` sunt pe limba țintă.
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  /** Limba paginii curente. */
+  lang: Lang;
+  /** Echivalentul paginii în cealaltă limbă. */
+  href: string;
+  /** Ținte de cel puțin 44 × 44 px (footer); în antet 28 px lățime, ca să încapă pe 320 px. */
+  wide?: boolean;
+}
+
+const { lang, href, wide = false } = Astro.props;
+const switchBox = `inline-flex items-center justify-center min-h-[44px] ${wide ? 'min-w-[44px]' : 'min-w-[28px]'}`;
+const targetLang: Lang = lang === 'ro' ? 'en' : 'ro';
+---
+
+<div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" role="group" aria-label={t(lang, 'nav.langAria')}>
+  {lang === 'ro'
+    ? <span class={`${switchBox} text-sand`} aria-current="true">{t(lang, 'nav.langRo')}</span>
+    : <a href={href} class={`${switchBox} text-grey-light hover:text-sand transition-colors`} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langRo')}</a>}
+  <span class="text-grey" aria-hidden="true">·</span>
+  {lang === 'en'
+    ? <span class={`${switchBox} text-sand`} aria-current="true">{t(lang, 'nav.langEn')}</span>
+    : <a href={href} class={`${switchBox} text-grey-light hover:text-sand transition-colors`} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langEn')}</a>}
+</div>

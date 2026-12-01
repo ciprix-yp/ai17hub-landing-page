@@ -134,26 +134,130 @@ test('EN deschis: sitemap cu / și /en/ și alternate xhtml; fără 404', () => 
   assert.match(readFileSync(join(ROOT, 'public/robots.txt'), 'utf8'), /^Sitemap: https:\/\/ai17hub\.ro\/sitemap-index\.xml$/m);
 });
 
-test('EN deschis: linkurile legale din EN sunt marcate „(in Romanian)” cu hreflang="ro"; termenii doar în română', () => {
-  const html = read(openBuild(), 'en/index.html');
-  for (const path of ['/legal/confidentialitate', '/legal/cookies', '/legal/termeni']) {
-    const a = tags(html, /<a [^>]*>[^<]*<\/a>/g).filter((t) => attr(t, 'href') === path);
-    assert.ok(a.length > 0, `link către ${path}`);
-    for (const t of a) {
-      assert.equal(attr(t, 'hreflang'), 'ro', `${path}: hreflang`);
-      assert.ok(t.includes('(in Romanian)'), `${path}: marcajul`);
+const anchors = (html) => tags(html, /<a [^>]*>[^<]*<\/a>/g);
+const anchorsTo = (html, path) => anchors(html).filter((t) => attr(t, 'href') === path);
+
+test('EN deschis: din EN, confidențialitatea și cookies duc la paginile EN; termenii doar în română, cu „(in Romanian)” și hreflang="ro"', () => {
+  const dir = openBuild();
+  for (const page of ['en/index.html', 'en/404.html', 'en/legal/privacy/index.html', 'en/legal/cookies/index.html']) {
+    const html = read(dir, page);
+    for (const [path, label] of [['/en/legal/privacy', 'Privacy Policy'], ['/en/legal/cookies', 'Cookie Policy']]) {
+      const a = anchorsTo(html, path);
+      assert.ok(a.length > 0, `${page}: link către ${path}`);
+      for (const t of a) {
+        assert.equal(attr(t, 'hreflang'), undefined, `${page}: ${path} fără hreflang`);
+        assert.ok(t.toLowerCase().includes(label.toLowerCase()) && !t.includes('(in Romanian)'), `${page}: ${path} fără marcaj`);
+      }
     }
+    const terms = anchorsTo(html, '/legal/termeni');
+    assert.ok(terms.length > 0, `${page}: link către termeni`);
+    for (const t of terms) {
+      assert.equal(attr(t, 'hreflang'), 'ro', `${page}: termeni hreflang`);
+      assert.ok(t.includes('(in Romanian)'), `${page}: termeni marcajul`);
+    }
+    for (const ro of ['/legal/confidentialitate', '/legal/cookies']) assert.equal(anchorsTo(html, ro).length, 0, `${page}: fără ${ro} (RO)`);
   }
+  // Din RO, linkurile rămân spre paginile RO, fără marcaj.
+  for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
+    const html = read(dir, page);
+    for (const path of ['/legal/confidentialitate', '/legal/cookies', '/legal/termeni']) {
+      for (const t of anchorsTo(html, path)) assert.ok(attr(t, 'hreflang') === undefined && !t.includes('(in Romanian)'), `${page}: ${path}`);
+    }
+    assert.equal(anchorsTo(html, '/en/legal/privacy').length + anchorsTo(html, '/en/legal/cookies').length, 0, `${page}: fără linkuri EN legale`);
+  }
+});
+
+test('EN deschis: bifa GDPR din /en/ trimite la /en/legal/privacy, în tab nou', () => {
+  const html = read(openBuild(), 'en/index.html');
+  const a = anchorsTo(html, '/en/legal/privacy').filter((t) => attr(t, 'target') === '_blank');
+  assert.equal(a.length, 1);
+  assert.equal(attr(a[0], 'hreflang'), undefined);
+  assert.match(a[0], /rel="noopener"/);
+  assert.ok(a[0].includes(EN['form.gdprPolicyLink']));
+  assert.ok(read(openBuild(), 'index.html').includes('<a href="/legal/confidentialitate"'));
+});
+
+const LEGAL_PAIR_FILES = [
+  ['legal/confidentialitate/index.html', 'en/legal/privacy/index.html', '/legal/confidentialitate/', '/en/legal/privacy/'],
+  ['legal/cookies/index.html', 'en/legal/cookies/index.html', '/legal/cookies/', '/en/legal/cookies/'],
+];
+
+test('EN deschis: perechile legale au hreflang reciproce (ro/en/x-default), canonical și og:locale pe limbă; termenii fără hreflang', async () => {
+  const dir = openBuild();
+  const { LEGAL_PAIRS } = await import('../src/lib/i18n.ts');
+  assert.deepEqual(
+    LEGAL_PAIRS.map((p) => [p.ro, p.en]),
+    LEGAL_PAIR_FILES.map((p) => [p[2].slice(0, -1), p[3].slice(0, -1)]),
+  );
+  for (const [roFile, enFile, roPath, enPath] of LEGAL_PAIR_FILES) {
+    const ro = read(dir, roFile);
+    const en = read(dir, enFile);
+    const expected = { ro: `https://ai17hub.ro${roPath}`, en: `https://ai17hub.ro${enPath}`, 'x-default': `https://ai17hub.ro${roPath}` };
+    assert.deepEqual(alternates(ro), expected, roFile);
+    assert.deepEqual(alternates(en), expected, enFile);
+    assert.match(ro, /<html lang="ro">/);
+    assert.match(en, /<html lang="en">/);
+    assert.ok(ro.includes(`<link rel="canonical" href="https://ai17hub.ro${roPath}">`), `${roFile}: canonical`);
+    assert.ok(en.includes(`<link rel="canonical" href="https://ai17hub.ro${enPath}">`), `${enFile}: canonical`);
+    assert.deepEqual(meta(en, 'og:locale'), ['en_GB']);
+    assert.deepEqual(meta(ro, 'og:locale'), ['ro_RO']);
+    assert.deepEqual(meta(en, 'og:url'), [`https://ai17hub.ro${enPath}`]);
+  }
+  const terms = read(dir, 'legal/termeni/index.html');
+  assert.ok(!terms.includes('rel="alternate"') && !terms.includes('og:locale:alternate'), 'termeni: fără hreflang');
+});
+
+test('EN deschis: sitemap cu paginile legale EN și alternate reciproce între slug-urile diferite; termenii fără alternate', async () => {
+  const xml = read(openBuild(), 'sitemap-0.xml');
+  for (const [, , roPath, enPath] of LEGAL_PAIR_FILES) {
+    const ro = `https://ai17hub.ro${roPath}`;
+    const en = `https://ai17hub.ro${enPath}`;
+    const links = `<xhtml:link rel="alternate" hreflang="ro-RO" href="${ro}"/><xhtml:link rel="alternate" hreflang="en-GB" href="${en}"/>`;
+    assert.ok(xml.includes(`<loc>${ro}</loc>${links}`), `${roPath}: alternate`);
+    assert.ok(xml.includes(`<loc>${en}</loc>${links}`), `${enPath}: alternate`);
+  }
+  assert.ok(xml.includes('<loc>https://ai17hub.ro/legal/termeni/</loc></url>'), 'termeni: fără alternate');
+});
+
+test('EN deschis: comutatorul din footerul compact (legal, termeni, 404): țintă corectă, ≥44 px, hreflang/lang/aria pe limba țintă', () => {
+  const dir = openBuild();
+  const footerSwitch = (html) => html.match(/<div class="mb-8" data-footer-lang>\s*(<div class="flex items-center gap-1[\s\S]*?<\/div>)\s*<\/div>/)?.[1];
+  const cases = [
+    ['legal/confidentialitate/index.html', 'ro', '/en/legal/privacy/'],
+    ['legal/cookies/index.html', 'ro', '/en/legal/cookies/'],
+    ['en/legal/privacy/index.html', 'en', '/legal/confidentialitate/'],
+    ['en/legal/cookies/index.html', 'en', '/legal/cookies/'],
+    ['legal/termeni/index.html', 'ro', '/en/'],
+    ['404.html', 'ro', '/en/'],
+    ['en/404.html', 'en', '/'],
+  ];
+  for (const [page, lang, href] of cases) {
+    const sw = footerSwitch(read(dir, page));
+    assert.ok(sw, `${page}: comutatorul din footer`);
+    const links = tags(sw, /<a [^>]*>/g);
+    assert.equal(links.length, 1, page);
+    const target = lang === 'ro' ? 'en' : 'ro';
+    assert.equal(attr(links[0], 'href'), href, `${page}: href`);
+    assert.equal(attr(links[0], 'hreflang'), target);
+    assert.equal(attr(links[0], 'lang'), target);
+    assert.equal(attr(links[0], 'aria-label'), (lang === 'ro' ? RO : EN)['nav.langSwitchAria']);
+    assert.equal(attr(sw.match(/<div [^>]*>/)[0], 'aria-label'), (lang === 'ro' ? RO : EN)['nav.langAria']);
+    assert.ok(sw.includes('min-h-[44px] min-w-[44px]'), `${page}: ținte ≥44 px`);
+    assert.match(sw, new RegExp(`<span[^>]*aria-current="true"[^>]*>${lang.toUpperCase()}</span>`));
+  }
+  // Footerul complet (pagina principală) nu are comutator propriu: e în antet.
+  assert.ok(!read(dir, 'index.html').includes('data-footer-lang') && !read(dir, 'en/index.html').includes('data-footer-lang'));
 });
 
 test('EN închis (PUBLIC_EN_ENABLED=0): nicio pagină /en/, niciun hreflang, niciun comutator, sitemap fără /en/', () => {
   const dir = closedBuild();
   assert.ok(!existsSync(join(dir, 'en')), 'dist/en nu trebuie să existe');
+  assert.ok(!existsSync(join(dir, 'en/legal/privacy')) && !existsSync(join(dir, 'en/legal/cookies')), 'fără paginile legale EN');
   for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
     const html = read(dir, page);
     assert.ok(!html.includes('hreflang'), `${page}: hreflang`);
     assert.ok(!html.includes('og:locale:alternate'), `${page}: og:locale:alternate`);
-    assert.ok(!SWITCH.test(html) && !html.includes('aria-current="true"'), `${page}: comutator`);
+    assert.ok(!SWITCH.test(html) && !html.includes('aria-current="true"') && !html.includes('data-footer-lang'), `${page}: comutator`);
     assert.ok(!html.includes('/en/'), `${page}: referință la /en/`);
   }
   const xml = read(dir, 'sitemap-0.xml');
@@ -164,17 +268,16 @@ test('EN închis (PUBLIC_EN_ENABLED=0): nicio pagină /en/, niciun hreflang, nic
 // Hash-urile din _astro/ pot diferi între build-uri; se normalizează ca în compare.mjs.
 const hash = (s) => s.replace(/(_astro\/[^"' )]*?)\.[A-Za-z0-9_-]{8}\.(\w+)/g, '$1.H.$2').replace(/_[A-Za-z0-9_-]{4,8}\.webp/g, '_H.webp');
 
-test('EN închis: HTML-ul românesc e identic cu cel din build-ul deschis, minus comutator, hreflang și og:locale:alternate', () => {
-  const open = read(openBuild(), 'index.html');
-  const stripped = open
-    .replace(SWITCH, '')
-    .replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*" ?\/?>/g, '')
-    .replace(/\s*<meta property="og:locale:alternate" content="[^"]*" ?\/?>/, '')
-    .replace('"knowsLanguage":"ro-RO",', '');
+test('EN închis: HTML-ul românesc e identic cu cel din build-ul deschis, minus comutatoare, hreflang, og:locale:alternate și knowsLanguage', () => {
+  const stripEn = (html) =>
+    html
+      .replace(SWITCH, '')
+      .replace(/<div class="mb-8" data-footer-lang>\s*<\/div>/, '') // învelișul din footer rămas după comutator
+      .replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*" ?\/?>/g, '')
+      .replace(/\s*<meta property="og:locale:alternate" content="[^"]*" ?\/?>/, '')
+      .replace('"knowsLanguage":"ro-RO",', '');
   const norm = (s) => hash(s).replace(/\s+/g, ' ');
-  assert.equal(norm(read(closedBuild(), 'index.html')), norm(stripped));
-  for (const page of ['404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
-    const openPage = read(openBuild(), page).replace('"knowsLanguage":"ro-RO",', '');
-    assert.equal(norm(read(closedBuild(), page)), norm(openPage), `${page}: identic cu și fără EN (minus knowsLanguage din JSON-LD)`);
+  for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
+    assert.equal(norm(read(closedBuild(), page)), norm(stripEn(read(openBuild(), page))), `${page}: identic cu și fără EN`);
   }
 });

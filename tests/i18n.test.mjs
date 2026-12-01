@@ -185,7 +185,15 @@ test('i18n: t() și helperii de marcaje', () => {
   assert.equal(alternateUrl('en', '/en/'), '/');
   assert.equal(alternateUrl('en', '/en'), '/');
   assert.equal(alternateUrl('ro', '/legal/termeni'), null);
+  assert.equal(alternateUrl('en', '/legal/termeni'), null);
   assert.equal(alternateUrl('ro', '/404'), null);
+  // Perechile legale au slug-uri diferite; ținta are slash final, ca `canonical` și sitemap.
+  assert.equal(alternateUrl('ro', '/legal/confidentialitate/'), '/en/legal/privacy/');
+  assert.equal(alternateUrl('ro', '/legal/confidentialitate'), '/en/legal/privacy/');
+  assert.equal(alternateUrl('ro', '/legal/cookies/'), '/en/legal/cookies/');
+  assert.equal(alternateUrl('en', '/en/legal/privacy/'), '/legal/confidentialitate/');
+  assert.equal(alternateUrl('en', '/en/legal/cookies'), '/legal/cookies/');
+  assert.equal(alternateUrl('en', '/en/legal/terms/'), null);
 });
 
 test('i18n: PUBLIC_EN_ENABLED — implicit deschis; 0/false/off/no (fără majuscule, cu spații) îl închid', () => {
@@ -193,8 +201,11 @@ test('i18n: PUBLIC_EN_ENABLED — implicit deschis; 0/false/off/no (fără majus
   for (const v of ['0', 'false', 'FALSE', 'off', 'Off', 'no', 'NO', ' 0 ', '\tfalse\n']) assert.equal(parseEnEnabled(v), false, `„${v}”`);
 });
 
-test('i18n: legalLink — EN trimite la paginile românești, marcate, cât timp nu există versiune EN; termenii rămân în română', () => {
+test('i18n: legalLink — EN are confidențialitatea și cookies în engleză; termenii rămân în română, marcați', () => {
   assert.deepEqual(legalLink('ro', 'privacy'), { href: '/legal/confidentialitate', romanian: false });
+  assert.deepEqual(legalLink('ro', 'cookies'), { href: '/legal/cookies', romanian: false });
+  assert.deepEqual(legalLink('en', 'privacy'), { href: '/en/legal/privacy', romanian: false });
+  assert.deepEqual(legalLink('en', 'cookies'), { href: '/en/legal/cookies', romanian: false });
   assert.deepEqual(legalLink('en', 'terms'), { href: '/legal/termeni', romanian: true });
   assert.equal(homePath('en'), '/en/');
   assert.equal(homePath('ro'), '/');

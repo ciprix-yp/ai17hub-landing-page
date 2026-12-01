@@ -109,10 +109,19 @@ const LEGAL_RO: Readonly<Record<LegalPage, string>> = {
   terms: '/legal/termeni',
 };
 /**
- * Paginile legale care au versiune engleză (pasul 3 adaugă `privacy` și `cookies`). Termenii rămân doar în română.
- * Până atunci, din EN linkurile merg la pagina românească, marcate „(in Romanian)” (vezi `legalLink`).
+ * Paginile legale care au versiune engleză (confidențialitatea și cookies; rutele din `pages/en/[...slug].astro`).
+ * Termenii rămân doar în română: din EN linkul merge la pagina românească, marcat „(in Romanian)” (vezi `legalLink`).
  */
-const LEGAL_EN: Readonly<Partial<Record<LegalPage, string>>> = {};
+const LEGAL_EN: Readonly<Partial<Record<LegalPage, string>>> = {
+  privacy: '/en/legal/privacy',
+  cookies: '/en/legal/cookies',
+};
+
+/** Perechile legale RO ↔ EN (aceleași ca în `alternateUrl`), pentru sitemap și teste. */
+export const LEGAL_PAIRS: ReadonlyArray<{ ro: string; en: string }> = (Object.keys(LEGAL_EN) as LegalPage[]).map((page) => ({
+  ro: LEGAL_RO[page],
+  en: LEGAL_EN[page] as string,
+}));
 
 /** Linkul către o pagină legală, pentru limba paginii; `romanian: true` = pagina e în română (EN fără versiune). */
 export function legalLink(lang: Lang, page: LegalPage): { href: string; romanian: boolean } {
@@ -124,6 +133,9 @@ export function legalLink(lang: Lang, page: LegalPage): { href: string; romanian
 /** Calea fără slash final (cu excepția rădăcinii), ca `/en` și `/en/` să fie aceeași pagină. */
 const trimSlash = (p: string): string => (p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p);
 
+/** Forma canonică a paginilor generate (director cu slash final), ca hreflang să coincidă cu `canonical` și sitemap. */
+const withSlash = (p: string): string => (p.endsWith('/') ? p : `${p}/`);
+
 /**
  * URL-ul echivalent în cealaltă limbă, pentru comutator și hreflang; `null` dacă pagina nu are echivalent
  * (sau engleza e închisă). Pagina principală: `/` ↔ `/en/`; paginile legale după `LEGAL_EN`.
@@ -134,13 +146,13 @@ export function alternateUrl(lang: Lang, pathname: string): string | null {
   if (lang === 'ro') {
     if (path === '/') return '/en/';
     for (const [page, roPath] of Object.entries(LEGAL_RO) as [LegalPage, string][]) {
-      if (path === roPath) return LEGAL_EN[page] ?? null;
+      if (path === roPath) return LEGAL_EN[page] === undefined ? null : withSlash(LEGAL_EN[page]);
     }
     return null;
   }
   if (path === '/en') return '/';
   for (const [page, enPath] of Object.entries(LEGAL_EN) as [LegalPage, string][]) {
-    if (path === trimSlash(enPath)) return LEGAL_RO[page];
+    if (path === trimSlash(enPath)) return withSlash(LEGAL_RO[page]);
   }
   return null;
 }

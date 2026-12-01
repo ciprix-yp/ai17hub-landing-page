@@ -14,7 +14,7 @@ const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
 const TEST_KEY = '1x00000000000000000000AA';
 
 export const FIELDS = ['FIRMA_SCURT', 'FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL', 'ZOHO_ENTITATE'];
-const FILLED = {
+export const FILLED = {
   FIRMA_SCURT: 'Scurt Test',
   FIRMA_DENUMIRE: 'Denumire Test SRL',
   FIRMA_SEDIU: 'Str. Test nr. 1, Oras Test',
@@ -64,12 +64,25 @@ export function textFiles(dir) {
 
 export const PAGES = ['index.html', 'legal/confidentialitate/index.html', 'legal/cookies/index.html', 'legal/termeni/index.html', '404.html'];
 export const LEGAL_PAGES = PAGES.filter((p) => p.startsWith('legal/'));
+export const EN_PAGES = ['en/index.html', 'en/legal/privacy/index.html', 'en/legal/cookies/index.html', 'en/404.html'];
+export const EN_LEGAL_PAGES = EN_PAGES.filter((p) => p.startsWith('en/legal/'));
 
 // Un singur build non-producție (câmpuri goale), refolosit de toate testele care citesc dist.
 let openDist;
+let filledDist;
 after(() => {
   if (openDist) rmSync(openDist.dir, { recursive: true, force: true });
+  if (filledDist) rmSync(filledDist.dir, { recursive: true, force: true });
 });
+
+/** Un singur build non-producție cu toate câmpurile completate (AI17_FIRM_TEST=1), pentru compararea textelor. */
+export function filledBuild() {
+  if (!filledDist) {
+    filledDist = build({ filled: true });
+    assert.equal(filledDist.status, 0, filledDist.output);
+  }
+  return filledDist.dir;
+}
 
 export function openBuild() {
   if (!openDist) {
@@ -104,6 +117,14 @@ test('build de producție cu toate câmpurile: reușește, fără {{ nicăieri �
       assert.ok(html.includes(`CUI: ${FILLED.FIRMA_CUI}`), `${page}: CUI`);
     }
     assert.ok(read(r.dir, 'index.html').includes(`"name":"${FILLED.FIRMA_DENUMIRE}"`), 'JSON-LD parentOrganization');
+    // Engleza e deschisă implicit: și paginile /en/** (inclusiv legalele) au câmpurile completate, fără {{ (verificat mai sus pe tot dist).
+    for (const page of EN_PAGES) {
+      const html = read(r.dir, page);
+      assert.ok(html.includes(FILLED.FIRMA_DENUMIRE), `${page}: denumirea firmei`);
+      assert.ok(html.includes(`Registered office: ${FILLED.FIRMA_SEDIU}`), `${page}: sediul`);
+      assert.ok(html.includes(`Tax ID (CUI): ${FILLED.FIRMA_CUI}`), `${page}: CUI`);
+    }
+    for (const page of EN_LEGAL_PAGES) assert.ok(read(r.dir, page).includes(FILLED.ZOHO_ENTITATE) === page.endsWith('privacy/index.html'), `${page}: Zoho doar în confidențialitate`);
   } finally {
     rmSync(r.dir, { recursive: true, force: true });
   }
@@ -197,4 +218,94 @@ test('textele aprobate apar în paginile legale (sondaj pe fraze-cheie)', { time
     const m = html.match(new RegExp(`<a href="https://[^"]*${host}[^"]*"[^>]*>`));
     assert.ok(m && /target="_blank"/.test(m[0]) && /rel="noopener noreferrer"/.test(m[0]) && /underline/.test(m[0]), host);
   }
+});
+
+// ── Paginile legale în engleză ──────────────────────────────────────────────────────────────────────────────────
+
+const decodeEntities = (s) =>
+  s.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+const squash = (s) => s.replace(/\s+/g, ' ').trim();
+
+/** Textul vizibil din <main>, cu entitățile decodate și spațiile strânse. */
+function mainText(html) {
+  const main = html.match(/<main[\s\S]*<\/main>/)?.[0];
+  assert.ok(main, 'lipsește <main>');
+  // Linkurile din text nu adaugă spații (altfel „(Addendum)” ar deveni „( Addendum )”); celelalte etichete, da.
+  return squash(decodeEntities(visibleText(main.replace(/<\/?a(?:\s[^>]*)?>/g, ''))));
+}
+
+/**
+ * Textele aprobate (tests/fixtures/legal-en-approved.txt: doar secțiunile EN din documentul clientului, fără note
+ * operaționale), ca text simplu: fără `##`/`###`/`- `, linkurile markdown reduse la text, câmpurile `{{…}}` înlocuite.
+ */
+function approvedText(docTitle, values) {
+  const fixture = readFileSync(new URL('./fixtures/legal-en-approved.txt', import.meta.url), 'utf8');
+  const parts = fixture.split(/^## /m).filter(Boolean);
+  const part = parts.find((p) => p.startsWith(`${docTitle}\n`));
+  assert.ok(part, `fixture: lipsește „${docTitle}”`);
+  const body = part
+    .slice(docTitle.length)
+    .replace(/^### /gm, '')
+    .replace(/^- /gm, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\{\{([A-Z_]+)\}\}/g, (_m, name) => {
+      assert.ok(name in values, `fixture: câmp necunoscut {{${name}}}`);
+      return values[name];
+    });
+  return squash(body);
+}
+
+test('paginile legale EN: textul randat coincide cuvânt cu cuvânt cu textele aprobate (11 secțiuni la confidențialitate, 7 la cookies)', { timeout: 300_000 }, () => {
+  const dir = filledBuild();
+  const values = { ...FILLED, DATA: '3 December 2026' };
+  for (const [page, title, sections] of [
+    ['en/legal/privacy/index.html', 'Privacy policy', 11],
+    ['en/legal/cookies/index.html', 'Cookie policy', 7],
+  ]) {
+    const html = read(dir, page);
+    assert.equal([...html.matchAll(/<h2[ >]/g)].length, sections, `${page}: numărul de secțiuni`);
+    assert.equal([...html.matchAll(/<h1[ >]/g)].length, 1, `${page}: un singur h1`);
+    assert.equal(mainText(html), `LEGAL ${title} ${approvedText(title, values)} ← Back to AI17 HUB`, page);
+  }
+});
+
+test('paginile legale EN: html lang="en", titlu și descriere în engleză, indexabile ca cele RO, linkuri externe în tab nou, fără set:html', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  for (const [page, title] of [
+    ['en/legal/privacy/index.html', 'Privacy policy · AI17 HUB'],
+    ['en/legal/cookies/index.html', 'Cookie policy · AI17 HUB'],
+  ]) {
+    const html = read(dir, page);
+    assert.match(html, /<html lang="en">/);
+    assert.ok(html.includes(`<title>${title}</title>`), `${page}: titlul`);
+    assert.ok(!/name="robots"/.test(html), `${page}: ca paginile RO, fără noindex`);
+    assert.ok(!/[ăâîșț]/i.test(visibleText(html.match(/<main[\s\S]*<\/main>/)[0]).replace(/Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal/, '')), `${page}: fără text românesc în <main>`);
+    for (const a of html.matchAll(/<a href="(https:\/\/[^"]+)"[^>]*>/g)) {
+      assert.ok(/target="_blank"/.test(a[0]) && /rel="noopener noreferrer"/.test(a[0]) && /underline/.test(a[0]), `${page}: ${a[1]}`);
+    }
+    assert.match(html, /href="\/en\/" class="[^"]*underline[^"]*"[^>]*>← Back to AI17 HUB/);
+  }
+  const priv = read(dir, 'en/legal/privacy/index.html');
+  for (const host of ['cloudflare.com/turnstile-privacy-policy', 'whatsapp.com/legal', 'www.dataprotection.ro']) {
+    assert.ok(priv.includes(`href="https://`) && new RegExp(`<a href="https://[^"]*${host}`).test(priv), host);
+  }
+});
+
+test('paginile legale EN: plasa shift-left (fără draft, D1, Plausible, MASSTUDIO, localStorage; doar câmpurile cunoscute în {{…}})', { timeout: 300_000 }, () => {
+  const dir = openBuild();
+  for (const page of EN_PAGES) {
+    const html = read(dir, page);
+    for (const name of [...html.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1])) assert.ok(FIELDS.includes(name), `${page}: {{${name}}} necunoscut`);
+  }
+  for (const page of EN_LEGAL_PAGES) {
+    const html = read(dir, page);
+    const text = visibleText(html);
+    for (const needle of ['de confirmat', 'de completat', 'D1', 'Plausible', 'MASSTUDIO', 'DRAFT', 'TODO']) {
+      assert.ok(!text.includes(needle), `${page} conține „${needle}”`);
+    }
+    assert.ok(!/localStorage|sessionStorage/.test(html), `${page}: localStorage/sessionStorage`);
+  }
+  // Fixture-ul conține doar texte aprobate, fără note interne.
+  const fixture = readFileSync(new URL('./fixtures/legal-en-approved.txt', import.meta.url), 'utf8');
+  for (const needle of ['D1', 'Plausible', 'MASSTUDIO', 'de confirmat', 'Condiții']) assert.ok(!fixture.includes(needle), `fixture: „${needle}”`);
 });
