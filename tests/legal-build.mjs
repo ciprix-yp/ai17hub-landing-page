@@ -36,10 +36,11 @@ export function build({ production = false, filled = false, extraEnv = {} } = {}
     env.CF_PAGES = '1';
     env.CF_PAGES_BRANCH = 'main';
   }
-  if (filled) {
-    env.AI17_FIRM_TEST = '1';
-    for (const [k, v] of Object.entries(FILLED)) env[`FIRM_${k}`] = v;
-  }
+  // Build-urile de test nu depind de ce e completat în src/lib/firm.js: sau toate câmpurile completate cu FILLED,
+  // sau toate goale (FIRMA_SCURT = „SAS Group”, ca în fișier), prin override-urile de test din firm.js.
+  env.AI17_FIRM_TEST = '1';
+  const EMPTY = { ...Object.fromEntries(FIELDS.map((k) => [k, ''])), FIRMA_SCURT: 'SAS Group' };
+  for (const [k, v] of Object.entries(filled ? FILLED : EMPTY)) env[`FIRM_${k}`] = v;
   const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: ROOT, env, encoding: 'utf8' });
   return { status: r.status, output: `${r.stdout}${r.stderr}`, dir };
 }

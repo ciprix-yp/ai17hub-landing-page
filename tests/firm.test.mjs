@@ -5,7 +5,7 @@ import { firm, FIRM_FIELDS, DATA_PUBLICARII, DATA_PUBLICARII_RO, DATA_PUBLICARII
 // firm() citește mediul la fiecare apel, deci testele pot seta și restaura variabilele.
 const KEYS = ['CF_PAGES', 'CF_PAGES_BRANCH', 'AI17_FIRM_TEST', ...FIRM_FIELDS.map((f) => `FIRM_${f}`)];
 
-function withEnv(env, fn) {
+function withRawEnv(env, fn) {
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   for (const k of KEYS) delete process.env[k];
   Object.assign(process.env, env);
@@ -17,6 +17,13 @@ function withEnv(env, fn) {
       else process.env[k] = saved[k];
     }
   }
+}
+
+// Testele nu depind de ce e completat în src/lib/firm.js: pornesc de la o stare „câmpuri goale” impusă prin
+// AI17_FIRM_TEST=1 + FIRM_<CÂMP>='' (FIRMA_SCURT = „SAS Group”, ca în fișier), peste care aplică `env`.
+const EMPTY_BASE = { AI17_FIRM_TEST: '1', ...Object.fromEntries(FIRM_FIELDS.map((f) => [`FIRM_${f}`, ''])), FIRM_FIRMA_SCURT: 'SAS Group' };
+function withEnv(env, fn) {
+  return withRawEnv({ ...EMPTY_BASE, ...env }, fn);
 }
 
 test('non-producție: câmp gol => {{NUME}}; FIRMA_SCURT = SAS Group', () => {
@@ -47,9 +54,12 @@ test('alt branch sau fără CF_PAGES nu e producție', () => {
 });
 
 test('suprascriere din FIRM_* doar cu AI17_FIRM_TEST=1', () => {
-  withEnv({ FIRM_FIRMA_CUI: '123' }, () => assert.equal(firm('FIRMA_CUI'), '{{FIRMA_CUI}}'));
-  withEnv({ FIRM_FIRMA_CUI: '123', AI17_FIRM_TEST: '0' }, () => assert.equal(firm('FIRMA_CUI'), '{{FIRMA_CUI}}'));
-  withEnv({ FIRM_FIRMA_CUI: '123', AI17_FIRM_TEST: '1' }, () => assert.equal(firm('FIRMA_CUI'), '123'));
+  // Fără AI17_FIRM_TEST=1 suprascrierea e ignorată: valoarea rămâne cea din fișier (oricare ar fi ea).
+  const fromFile = withRawEnv({}, () => firm('FIRMA_CUI'));
+  assert.notEqual(fromFile, 'zz-override');
+  withRawEnv({ FIRM_FIRMA_CUI: 'zz-override' }, () => assert.equal(firm('FIRMA_CUI'), fromFile));
+  withRawEnv({ FIRM_FIRMA_CUI: 'zz-override', AI17_FIRM_TEST: '0' }, () => assert.equal(firm('FIRMA_CUI'), fromFile));
+  withRawEnv({ FIRM_FIRMA_CUI: 'zz-override', AI17_FIRM_TEST: '1' }, () => assert.equal(firm('FIRMA_CUI'), 'zz-override'));
 });
 
 test('producție cu toate câmpurile completate (override de test) nu aruncă', () => {
