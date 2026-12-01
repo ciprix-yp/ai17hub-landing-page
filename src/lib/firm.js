@@ -32,10 +32,21 @@ export const FIRM_FIELDS = Object.freeze(/** @type {FirmField[]} */ (Object.keys
 
 /**
  * Câmpurile goale din fișier (valorile de aici, fără suprascrieri din mediu). Folosit de scripts/check-deploy.mjs.
+ * `values` există doar ca testele să poată verifica logica pe valori sintetice; apelanții reali nu-l dau.
+ * @param {Readonly<Partial<Record<FirmField, string>>>} [values]
  * @returns {FirmField[]}
  */
-export function emptyFirmFields() {
-  return FIRM_FIELDS.filter((name) => VALUES[name].trim() === '');
+export function emptyFirmFields(values = VALUES) {
+  return FIRM_FIELDS.filter((name) => (values[name] ?? '').trim() === '');
+}
+
+/**
+ * Valorile din fișier, fără suprascrieri din mediu. Folosit de scripts/check-deploy.mjs ca să verifice că
+ * ele apar efectiv în dist.
+ * @returns {Readonly<Record<FirmField, string>>}
+ */
+export function firmFileValues() {
+  return Object.freeze(Object.fromEntries(FIRM_FIELDS.map((name) => [name, VALUES[name].trim()])));
 }
 
 /** Data publicării politicilor, ISO. */

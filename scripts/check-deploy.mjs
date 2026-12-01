@@ -10,7 +10,7 @@
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { emptyFirmFields } from '../src/lib/firm.js';
+import { emptyFirmFields, firmFileValues } from '../src/lib/firm.js';
 
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
 
@@ -67,5 +67,38 @@ if (unfilled.length > 0) {
 const emptyFields = emptyFirmFields();
 if (emptyFields.length > 0) {
   fail(`campuri goale in src/lib/firm.js: ${emptyFields.join(', ')}; completeaza-le si reconstruieste.`);
+}
+// Valorile din src/lib/firm.js trebuie sa apara efectiv in dist (RO si EN: subsol si politica de confidentialitate):
+// un dist construit cu override-uri de test (AI17_FIRM_TEST/FIRM_* intr-un alt shell) are alte valori si nu trece.
+// Textul din HTML e escapat de Astro (& < > " '), deci se accepta forma bruta sau cea escapata. Nu afiseaza valori.
+// Nu e sanitizare de input: doar forma pe care o produce Astro, ca să căutăm valoarea din fișier în HTML-ul generat.
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** @param {string} text */
+const escapeHtml = (text) => text.replace(/[&<>"']/g, (ch) => ENTITIES[ch]);
+const FOOTER_FIELDS = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL'];
+const PAGES_CHECKED = [
+  { page: 'index.html', fields: FOOTER_FIELDS },
+  { page: 'legal/confidentialitate/index.html', fields: [...FOOTER_FIELDS, 'FIRMA_SCURT', 'ZOHO_ENTITATE'] },
+];
+if (existsSync(join(distDir, 'en'))) {
+  PAGES_CHECKED.push(
+    { page: 'en/index.html', fields: FOOTER_FIELDS },
+    { page: 'en/legal/privacy/index.html', fields: [...FOOTER_FIELDS, 'FIRMA_SCURT', 'ZOHO_ENTITATE'] },
+  );
+}
+const fileValues = firmFileValues();
+const missingValues = [];
+for (const { page, fields } of PAGES_CHECKED) {
+  const pagePath = join(distDir, page);
+  if (!existsSync(pagePath)) {
+    missingValues.push(`${page}: lipseste din dist`);
+    continue;
+  }
+  const html = readFileSync(pagePath, 'utf8');
+  const absent = fields.filter((name) => !html.includes(fileValues[name]) && !html.includes(escapeHtml(fileValues[name])));
+  if (absent.length > 0) missingValues.push(`${page}: ${absent.join(' ')}`);
+}
+if (missingValues.length > 0) {
+  fail(`dist/ nu contine valorile din src/lib/firm.js (build cu override-uri de test sau cu alte valori?); reconstruieste fara FIRM_*:\n  ${missingValues.join('\n  ')}`);
 }
 console.log('check:deploy: ok');
