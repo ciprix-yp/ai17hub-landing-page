@@ -23,7 +23,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       // hreflang alternate (xhtml:link) între /… și /en/… ; fără pagini /en/ (EN închis) nu apare nimic.
-      i18n: { defaultLocale: 'ro', locales: { ro: 'ro-RO', en: 'en-GB' } },
+      i18n: { defaultLocale: 'ro', locales: { ro: 'ro', en: 'en' } },
       // Paginile 404 (RO și EN) nu intră în sitemap.
       filter: (page) => {
         if (/\/404\/?$/.test(page)) return false;
@@ -35,8 +35,8 @@ export default defineConfig({
         const pair = LEGAL_PAIRS.find(([ro, en]) => item.url === ro || item.url === en);
         if (pair?.every((url) => emitted.has(url))) {
           item.links = [
-            { url: pair[0], lang: 'ro-RO' },
-            { url: pair[1], lang: 'en-GB' },
+            { url: pair[0], lang: 'ro' },
+            { url: pair[1], lang: 'en' },
           ];
         }
         return item;

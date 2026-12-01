@@ -68,10 +68,10 @@ test('EN deschis: canonical, hreflang reciproce, og:locale pe limbă', () => {
   assert.match(en, /<link rel="canonical" href="https:\/\/ai17hub\.ro\/en\/"/);
   assert.deepEqual(meta(ro, 'og:url'), ['https://ai17hub.ro/']);
   assert.deepEqual(meta(en, 'og:url'), ['https://ai17hub.ro/en/']);
-  assert.deepEqual(meta(en, 'og:locale'), ['en_GB']);
+  assert.deepEqual(meta(en, 'og:locale'), ['en_US']);
   assert.deepEqual(meta(en, 'og:locale:alternate'), ['ro_RO']);
   assert.deepEqual(meta(ro, 'og:locale'), ['ro_RO']);
-  assert.deepEqual(meta(ro, 'og:locale:alternate'), ['en_GB']);
+  assert.deepEqual(meta(ro, 'og:locale:alternate'), ['en_US']);
 });
 
 test('EN deschis: JSON-LD în limba paginii, cu aceeași structură', () => {
@@ -83,8 +83,8 @@ test('EN deschis: JSON-LD în limba paginii, cu aceeași structură', () => {
   assert.equal(en.description, EN['meta.schemaDescription']);
   assert.equal(ro.description, RO['meta.schemaDescription']);
   assert.equal(en.url, 'https://ai17hub.ro/en/');
-  assert.deepEqual(en.knowsLanguage, ['ro-RO', 'en-GB']);
-  assert.deepEqual(ro.knowsLanguage, ['ro-RO', 'en-GB']);
+  assert.deepEqual(en.knowsLanguage, ['ro', 'en']);
+  assert.deepEqual(ro.knowsLanguage, ['ro', 'en']);
   assert.equal(en['@id'], 'https://ai17hub.ro/#business');
   assert.equal(ro['@id'], en['@id']);
   assert.equal(en.address.addressLocality, 'Constanța');
@@ -131,7 +131,7 @@ test('EN deschis: pagina 404 engleză e fișierul en/404.html (nu en/404/index.h
 test('EN deschis: sitemap cu / și /en/ și alternate xhtml; fără 404', () => {
   const dir = openBuild();
   const xml = read(dir, 'sitemap-0.xml');
-  assert.match(xml, /<loc>https:\/\/ai17hub\.ro\/<\/loc><xhtml:link rel="alternate" hreflang="ro-RO" href="https:\/\/ai17hub\.ro\/"\/><xhtml:link rel="alternate" hreflang="en-GB" href="https:\/\/ai17hub\.ro\/en\/"\/>/);
+  assert.match(xml, /<loc>https:\/\/ai17hub\.ro\/<\/loc><xhtml:link rel="alternate" hreflang="ro" href="https:\/\/ai17hub\.ro\/"\/><xhtml:link rel="alternate" hreflang="en" href="https:\/\/ai17hub\.ro\/en\/"\/>/);
   assert.match(xml, /<loc>https:\/\/ai17hub\.ro\/en\/<\/loc>/);
   assert.ok(!xml.includes('404'));
   assert.match(readFileSync(join(ROOT, 'public/robots.txt'), 'utf8'), /^Sitemap: https:\/\/ai17hub\.ro\/sitemap-index\.xml$/m);
@@ -216,7 +216,7 @@ test('EN deschis: perechile legale au hreflang reciproce (ro/en/x-default), cano
     assert.match(en, /<html lang="en">/);
     assert.ok(ro.includes(`<link rel="canonical" href="https://ai17hub.ro${roPath}">`), `${roFile}: canonical`);
     assert.ok(en.includes(`<link rel="canonical" href="https://ai17hub.ro${enPath}">`), `${enFile}: canonical`);
-    assert.deepEqual(meta(en, 'og:locale'), ['en_GB']);
+    assert.deepEqual(meta(en, 'og:locale'), ['en_US']);
     assert.deepEqual(meta(ro, 'og:locale'), ['ro_RO']);
     assert.deepEqual(meta(en, 'og:url'), [`https://ai17hub.ro${enPath}`]);
   }
@@ -229,7 +229,7 @@ test('EN deschis: sitemap cu paginile legale EN și alternate reciproce între s
   for (const [, , roPath, enPath] of LEGAL_PAIR_FILES) {
     const ro = `https://ai17hub.ro${roPath}`;
     const en = `https://ai17hub.ro${enPath}`;
-    const links = `<xhtml:link rel="alternate" hreflang="ro-RO" href="${ro}"/><xhtml:link rel="alternate" hreflang="en-GB" href="${en}"/>`;
+    const links = `<xhtml:link rel="alternate" hreflang="ro" href="${ro}"/><xhtml:link rel="alternate" hreflang="en" href="${en}"/>`;
     assert.ok(xml.includes(`<loc>${ro}</loc>${links}`), `${roPath}: alternate`);
     assert.ok(xml.includes(`<loc>${en}</loc>${links}`), `${enPath}: alternate`);
   }
@@ -293,7 +293,7 @@ test('EN închis: HTML-ul românesc e identic cu cel din build-ul deschis, minus
       .replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*" ?\/?>/g, '')
       .replace(/\s*<meta property="og:locale:alternate" content="[^"]*" ?\/?>/, '')
       .replace('"@id":"https://ai17hub.ro/#business",', '')
-      .replace('"knowsLanguage":["ro-RO","en-GB"],', '"knowsLanguage":"ro-RO",');
+      .replace('"knowsLanguage":["ro","en"],', '"knowsLanguage":"ro",');
   const norm = (s) => hash(s).replace(/\s+/g, ' ');
   for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
     assert.equal(norm(read(closedBuild(), page)), norm(stripEn(read(openBuild(), page))), `${page}: identic cu și fără EN`);
@@ -319,9 +319,9 @@ test('og:/twitter: title și description sunt ale paginii pe legal și 404, nu a
   assert.deepEqual(meta(read(dir, 'en/index.html'), 'og:description'), [EN['meta.ogDescription']]);
 });
 
-test('JSON-LD cu EN închis: un singur limbaj (ro-RO), fără @id comun', () => {
+test('JSON-LD cu EN închis: un singur limbaj (ro), fără @id comun', () => {
   const html = read(closedBuild(), 'index.html');
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(ld.knowsLanguage, 'ro-RO');
+  assert.equal(ld.knowsLanguage, 'ro');
   assert.equal(ld['@id'], undefined);
 });
