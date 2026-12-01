@@ -177,8 +177,8 @@
   .eyebrow {
     font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
     font-weight: 700;
-    font-size: 0.6875rem;
-    letter-spacing: 0.18em;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: #00E676;
   }

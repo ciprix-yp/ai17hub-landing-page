@@ -129,3 +129,23 @@ test('renders.ts exclude din build cele 4 imagini cu „COMPANY NAME” (nici or
   const src = readFileSync(new URL('../src/lib/renders.ts', import.meta.url), 'utf8');
   for (const f of ['render-09', 'render-15', 'supanta-05', 'supanta-10']) assert.ok(src.includes(`'!../assets/renders/${f}.jpg'`), f);
 });
+
+// ── Hero pe telefon: fără suprapuneri (eyebrow în flux, hint doar de la lg, pauza deasupra WhatsApp) ────────────
+test('hero pe telefon: eyebrow în flux deasupra H1, hint de scroll doar de la lg, spatiu pentru pauza/WhatsApp', () => {
+  assert.doesNotMatch(HERO_HTML, /top: 88px/, 'eyebrow-ul nu mai e absolut');
+  assert.doesNotMatch(HERO_HTML, /height: 2\.5rem/, 'fara spacer pentru eyebrow');
+  assert.ok(HERO_HTML.indexOf('hero-eyebrow') < HERO_HTML.indexOf('<h1'), 'eyebrow inainte de H1');
+  assert.match(HERO_HTML, /<p class="eyebrow hero-eyebrow hero-enter mb-3 md:mb-5" aria-hidden="true">/);
+  assert.match(HERO_HTML, /hero-scroll-hint hero-enter absolute[^"]*\bhidden lg:flex\b/);
+  assert.match(HERO_HTML, /hero-line hero-enter font-editorial text-sand mb-4 md:mb-8/);
+  assert.match(HERO_HTML, /hero-sub hero-enter font-sans text-sand mb-6 md:mb-10/);
+  assert.match(HERO_HTML, /hero-ctas hero-enter flex flex-wrap gap-3 md:gap-4/);
+  assert.match(HERO_STYLE, /#hero \{ min-height: max\(100svh, 680px\); \}/);
+  assert.match(HERO_STYLE, /\.hero-content \{[^}]*padding-top: 90px; padding-bottom: 88px;/);
+  assert.match(HERO_STYLE, /@media \(min-width: 768px\) \{[^}]*#hero \{ height: 100svh; min-height: 600px; \}/s);
+  const toggle = readFileSync(new URL('../src/components/MotionToggle.astro', import.meta.url), 'utf8');
+  assert.match(toggle, /fixed right-\[30px\] sm:right-auto sm:left-6/);
+  assert.match(toggle, /bottom: 92px;/);
+  assert.match(toggle, /@media \(min-width: 640px\) \{\s*\.motion-toggle \{ bottom: 1\.5rem; \}/);
+  assert.doesNotMatch(toggle, /style="bottom/);
+});
