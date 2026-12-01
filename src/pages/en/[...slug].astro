@@ -1,0 +1,28 @@
+---
+// Toate paginile în engleză, într-un singur fișier de rută: `getStaticPaths()` e golul care închide engleza fără cod
+// (PUBLIC_EN_ENABLED=0 => nicio pagină /en/**): /en/, /en/legal/privacy, /en/legal/cookies, /en/404.
+// /en/404 iese din Astro ca `en/404/index.html`; astro.config.mjs îl mută în `en/404.html`, pe care Cloudflare Pages
+// îl servește pentru căile nepotrivite de sub /en/ (cea mai apropiată 404.html).
+import HomePage from '../../components/HomePage.astro';
+import NotFoundPage from '../../components/NotFoundPage.astro';
+import LegalDoc from '../../components/LegalDoc.astro';
+import { COOKIES_EN, PRIVACY_EN } from '../../i18n/legal.en.js';
+import { EN_ENABLED } from '../../lib/i18n';
+
+export function getStaticPaths() {
+  if (!EN_ENABLED) return [];
+  return [
+    { params: { slug: undefined } },
+    { params: { slug: 'legal/privacy' } },
+    { params: { slug: 'legal/cookies' } },
+    { params: { slug: '404' } },
+  ];
+}
+
+const { slug } = Astro.params;
+---
+
+{slug === '404' ? <NotFoundPage lang="en" />
+  : slug === 'legal/privacy' ? <LegalDoc doc={PRIVACY_EN} />
+  : slug === 'legal/cookies' ? <LegalDoc doc={COOKIES_EN} />
+  : <HomePage lang="en" />}

@@ -1,0 +1,349 @@
+---
+// Scriptul formularului de pre-lansare. Se randează DOAR cu cheie Turnstile (CaptureForm.astro), ca varianta
+// fără cheie să nu livreze cod pentru un formular care nu există.
+//
+// Textele scriptului vin din src/i18n/*.json, generate la build într-un <script type="application/json"> (nu e cod
+// executabil: CSP `script-src 'self'`); bundle-ul nu importă JSON-urile, deci nu poartă ambele limbi.
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
+const texts = {
+  lang,
+  submit: t(lang, 'form.submit'),
+  submitting: t(lang, 'form.submitting'),
+  antiSpamChecking: t(lang, 'form.antiSpamChecking'),
+  previewNothingSent: t(lang, 'form.previewNothingSent'),
+  errorName: t(lang, 'form.errorName'),
+  errorEmail: t(lang, 'form.errorEmail'),
+  errorInterest: t(lang, 'form.errorInterest'),
+  errorGdpr: t(lang, 'form.errorGdpr'),
+  // Șabloane cu {mail}, {tel}, {wa}: scriptul le transformă în text + linkuri (createElement, fără innerHTML).
+  errorRate: t(lang, 'form.errorRate'),
+  errorTechnical: t(lang, 'form.errorTechnical'),
+  errorCaptcha: t(lang, 'form.errorCaptcha'),
+};
+const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
+---
+
+<script type="application/json" id="form-texts" is:inline set:html={textsJson} />
+
+<script>
+  import { submitLead, guardScriptLoad, createSubmitButton, clearConsentErrorOnCheck } from '../lib/lead-form.js';
+  import { isValidEmail } from '../lib/email.js';
+
+  const form = document.getElementById('capture-form') as HTMLFormElement | null;
+  const successDiv = document.getElementById('form-success') as HTMLElement | null;
+  const errorDiv = document.getElementById('form-error') as HTMLElement | null;
+  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+  const statusDiv = document.getElementById('form-status') as HTMLElement | null;
+
+  if (form && successDiv && errorDiv && submitBtn && statusDiv) init(form, successDiv, errorDiv, submitBtn, statusDiv);
+
+  function init(
+    form: HTMLFormElement,
+    successDiv: HTMLElement,
+    errorDiv: HTMLElement,
+    submitBtn: HTMLButtonElement,
+    statusDiv: HTMLElement,
+  ) {
+    // Toate textele vin din JSON-ul generat la build (#form-texts, din src/i18n/*.json), în limba paginii.
+    interface FormTexts {
+      lang: 'ro' | 'en';
+      submit: string;
+      submitting: string;
+      antiSpamChecking: string;
+      previewNothingSent: string;
+      errorName: string;
+      errorEmail: string;
+      errorInterest: string;
+      errorGdpr: string;
+      errorRate: string;
+      errorTechnical: string;
+      errorCaptcha: string;
+    }
+    const textsEl = document.getElementById('form-texts');
+    if (!textsEl) return;
+    const TEXT = JSON.parse(textsEl.textContent ?? '{}') as FormTexts;
+    // Doar în afara domeniului de producție (preview, localhost) serverul poate răspunde „simulat”.
+    const PRODUCTION_HOSTNAMES = ['ai17hub.ro', 'www.ai17hub.ro'];
+    const allowSimulated = !PRODUCTION_HOSTNAMES.includes(window.location.hostname);
+
+    // Permite debifarea unui radio prin click din nou
+    let lastCheckedRadio: HTMLInputElement | null = null;
+    document.querySelectorAll<HTMLInputElement>('input[name="interest"]').forEach((radio) => {
+      radio.addEventListener('click', () => {
+        if (lastCheckedRadio === radio) {
+          radio.checked = false;
+          lastCheckedRadio = null;
+        } else {
+          lastCheckedRadio = radio;
+        }
+      });
+    });
+
+    const submit = createSubmitButton(submitBtn, { label: TEXT.submit, busyLabel: TEXT.submitting });
+    // Emailul, telefonul și linkul WhatsApp vin din frontmatter (data-*): o singură sursă pentru ele.
+    const MAIL = errorDiv.dataset.mail ?? '';
+    const PHONE_TEL = errorDiv.dataset.phoneTel ?? '';
+    const PHONE_LABEL = errorDiv.dataset.phoneLabel ?? '';
+    const WA_URL = errorDiv.dataset.waUrl ?? '';
+    // Mesaj = text simplu sau părți; { mail } devine link mailto, { href, label } alt link (DOM construit cu
+    // createElement, fără innerHTML). Linkurile de contact alternative: dacă emailul e ocolit, lead-ul nu se pierde.
+    type MessagePart = string | { mail: string } | { href: string; label: string };
+    type Message = string | MessagePart[];
+    // Șabloanele din JSON au {mail}, {tel} și {wa}; fiecare devine linkul corespunzător, restul rămâne text.
+    function messageFrom(template: string): Message {
+      return template
+        .split(/(\{mail\}|\{tel\}|\{wa\})/)
+        .filter((piece) => piece !== '')
+        .map((piece): MessagePart => {
+          if (piece === '{mail}') return { mail: MAIL };
+          if (piece === '{tel}') return { href: `tel:${PHONE_TEL}`, label: PHONE_LABEL };
+          if (piece === '{wa}') return { href: WA_URL, label: 'WhatsApp' };
+          return piece;
+        });
+    }
+    const TECHNICAL_ERROR: Message = messageFrom(TEXT.errorTechnical);
+    const CAPTCHA_UNAVAILABLE: Message = messageFrom(TEXT.errorCaptcha);
+    const RATE_ERROR: Message = messageFrom(TEXT.errorRate);
+    // Codurile de câmp ale serverului, traduse în mesajele existente (lista codurilor: FIELD_CODES din lead-form.js).
+    const FIELD_MESSAGES: Record<string, string> = {
+      name: TEXT.errorName,
+      email: TEXT.errorEmail,
+      interest: TEXT.errorInterest,
+      gdpr: TEXT.errorGdpr,
+    };
+
+    // Câmpul care primește focusul când e respins (interest are radio-uri: primul din grup).
+    const FIELD_IDS: Record<string, string> = { name: 'field-name', email: 'field-email', gdpr: 'field-gdpr' };
+    function fieldFor(code: string): HTMLElement | null {
+      if (code === 'interest') return document.querySelector<HTMLInputElement>('input[name="interest"]');
+      const fieldId = FIELD_IDS[code];
+      return fieldId ? document.getElementById(fieldId) : null;
+    }
+
+    const honeypot = form.querySelector<HTMLInputElement>('input[name="hp_x7"]');
+
+    // Cloudflare Turnstile: scriptul se încarcă doar la trimitere, după validarea locală (nu la focus, nu la vizită).
+    interface TurnstileApi {
+      render(
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          execution: 'execute';
+          appearance: 'interaction-only';
+          language: 'ro' | 'en';
+          callback: (token: string) => void;
+          'error-callback': () => void;
+          'expired-callback': () => void;
+        },
+      ): string;
+      execute(widgetId: string): void;
+      reset(widgetId: string): void;
+    }
+    const getTurnstile = () => (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+    const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    let turnstileLoading: Promise<void> | null = null;
+    let widgetId: string | null = null;
+    let pending: { resolve: (token: string) => void; reject: (reason: Error) => void } | null = null;
+
+    function loadTurnstile(): Promise<void> {
+      if (getTurnstile()) return Promise.resolve();
+      if (!turnstileLoading) {
+        const script = document.createElement('script');
+        const loading = new Promise<void>((resolve, reject) => {
+          script.src = TURNSTILE_SRC;
+          script.async = true;
+          script.defer = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('Turnstile indisponibil'));
+          document.head.appendChild(script);
+        });
+        // La eroare sau timeout se poate reîncerca la următoarea trimitere, dar întâi se scoate scriptul vechi
+        // (și handlerele lui), ca reîncercarea să nu adauge un al doilea <script> Turnstile în pagină.
+        turnstileLoading = guardScriptLoad(loading).catch((error) => {
+          script.onload = null;
+          script.onerror = null;
+          script.remove();
+          turnstileLoading = null;
+          throw error;
+        });
+      }
+      return turnstileLoading;
+    }
+
+    function resetTurnstile() {
+      const api = getTurnstile();
+      if (api && widgetId !== null) api.reset(widgetId);
+    }
+
+    function setStatus(text: string) {
+      statusDiv.textContent = text;
+    }
+
+    // Timpul total (încărcare + execuție) e limitat în submitLead, de la început.
+    async function getTurnstileToken(): Promise<string> {
+      await loadTurnstile();
+      const api = getTurnstile();
+      const box = document.getElementById('turnstile-box');
+      const sitekey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+      if (!api || !box || !sitekey) throw new Error('Turnstile neconfigurat');
+      if (widgetId === null) {
+        widgetId = api.render(box, {
+          sitekey,
+          execution: 'execute',
+          appearance: 'interaction-only',
+          // Limba widgetului = limba paginii (valori acceptate de Cloudflare: `ro`, `en`, `auto`).
+          language: TEXT.lang,
+          callback: (token) => pending?.resolve(token),
+          'error-callback': () => pending?.reject(new Error('Turnstile a eșuat')),
+          'expired-callback': () => resetTurnstile(),
+        });
+      } else {
+        api.reset(widgetId);
+      }
+      const id = widgetId;
+      const token = await new Promise<string>((resolve, reject) => {
+        pending = { resolve, reject };
+        api.execute(id);
+      });
+      setStatus(''); // tokenul a venit: urmează doar trimiterea, butonul rămâne „Trimitere…”
+      return token;
+    }
+
+    // Locul implicit al mesajului: deasupra butonului.
+    function showError(msg: Message, field?: HTMLElement | null) {
+      const parts: MessagePart[] = typeof msg === 'string' ? [msg] : msg;
+      errorDiv.replaceChildren(
+        ...parts.map((part) => {
+          if (typeof part === 'string') return document.createTextNode(part);
+          const link = document.createElement('a');
+          if ('mail' in part) {
+            link.href = `mailto:${part.mail}`;
+            link.textContent = part.mail;
+          } else {
+            link.href = part.href;
+            link.textContent = part.label;
+            if (part.href.startsWith('https://')) {
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+            }
+          }
+          link.className = 'underline';
+          link.style.color = 'inherit';
+          return link;
+        }),
+      );
+      errorDiv.classList.remove('hidden');
+      if (field) {
+        // Mesajul stă imediat deasupra câmpului respins, ca ambele să încapă pe ecran (mobil), apoi câmpul primește focus.
+        const wrapper = field.closest('fieldset') ?? field.closest('div');
+        if (wrapper) wrapper.before(errorDiv);
+        // aria-invalid nu e suportat pe radio individual: la grupul de radio-uri se pune pe containerul radiogroup.
+        const invalid = field.closest('[role="radiogroup"]') ?? field;
+        invalid.setAttribute('aria-invalid', 'true');
+        invalid.setAttribute('aria-describedby', 'form-error');
+        if (field.classList.contains('form-input')) field.classList.add('error');
+        field.focus();
+      } else {
+        submitBtn.before(errorDiv);
+      }
+      // „nearest”: nu mută pagina dacă mesajul e deja vizibil; altfel îl aduce în vedere (câmpul e imediat sub el).
+      errorDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function hideError() {
+      errorDiv.classList.add('hidden');
+      errorDiv.replaceChildren();
+      submitBtn.before(errorDiv);
+      form.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach((el) => {
+        el.removeAttribute('aria-invalid');
+        if (el.getAttribute('aria-describedby') === 'form-error') el.removeAttribute('aria-describedby');
+        el.classList.remove('error');
+      });
+    }
+
+    // Eroarea „Este necesar acordul…” dispare când vizitatorul bifează căsuța.
+    const gdprBox = document.getElementById('field-gdpr') as HTMLInputElement | null;
+    if (gdprBox) clearConsentErrorOnCheck(gdprBox, hideError);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const data = new FormData(form);
+      const name = (data.get('name') as string)?.trim();
+      const email = (data.get('email') as string)?.trim();
+      const interest = data.get('interest') as string;
+      const company = (data.get('company') as string)?.trim() || null;
+      const gdpr = data.get('gdpr') === 'on';
+
+      // Validare client-side
+      if (!name) return showError(FIELD_MESSAGES.name, fieldFor('name'));
+      if (!email || !isValidEmail(email)) return showError(FIELD_MESSAGES.email, fieldFor('email'));
+      if (!interest) return showError(FIELD_MESSAGES.interest, fieldFor('interest'));
+      if (!gdpr) return showError(FIELD_MESSAGES.gdpr, fieldFor('gdpr'));
+
+      // UI: loading (rândul de stare până vine tokenul); butonul „Trimitere…” îl pune submitLead prin `busy`
+      setStatus(TEXT.antiSpamChecking);
+
+      const params = new URLSearchParams(window.location.search);
+      const result = await submitLead({
+        payload: {
+          name,
+          email,
+          interest,
+          company,
+          gdpr: true,
+          utm_source: params.get('utm_source'),
+          utm_medium: params.get('utm_medium'),
+          utm_campaign: params.get('utm_campaign'),
+          hp_x7: honeypot?.value ?? '',
+          // Limba paginii ('ro' | 'en', din prop-ul `lang` al formularului): serverul o validează și o trece în notificarea către echipă.
+          lang: TEXT.lang,
+        },
+        getToken: getTurnstileToken,
+        busy: submit.busy,
+        reenable: submit.idle,
+        resetWidget: resetTurnstile,
+        allowSimulated,
+      });
+      setStatus('');
+
+      // Doar în preview: rând vizibil că serverul n-a trimis nimic (răspuns `simulated`).
+      if (result.kind === 'success' && result.simulated) {
+        const note = document.createElement('p');
+        note.className = 'font-sans text-accent font-bold mb-4';
+        note.textContent = TEXT.previewNothingSent;
+        successDiv.prepend(note);
+      }
+
+      switch (result.kind) {
+        case 'success':
+          form.style.display = 'none';
+          successDiv.classList.remove('hidden');
+          // Focusul nu rămâne într-un formular ascuns; role="status" anunță mesajul.
+          successDiv.focus();
+          break;
+        case 'rate':
+          showError(RATE_ERROR);
+          break;
+        case 'field':
+          showError(FIELD_MESSAGES[result.code], fieldFor(result.code));
+          break;
+        case 'captcha_unavailable':
+          console.error('Turnstile indisponibil:', result.error);
+          showError(CAPTCHA_UNAVAILABLE);
+          break;
+        default:
+          console.error('Form error:', result.error);
+          showError(TECHNICAL_ERROR);
+      }
+    });
+  }
+</script>

@@ -1,22 +1,18 @@
 ---
+import RichText from './RichText.astro';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
 const events = [
-  {
-    year: '1906',
-    text: 'Construcție inițială ca depozit agricol. Fațadă originală, grinzi din lemn masiv.',
-  },
-  {
-    year: '2022',
-    text: 'Preluare MASSTUDIO SRL + proiectare reabilitare. Viziunea: un hub pentru profesioniștii Dobrogei.',
-  },
-  {
-    year: '2024–2025',
-    text: 'Reabilitare termică cu fonduri UE + finisaje. Investiție privată totală: 1.000.000 EUR+.',
-  },
-  {
-    year: '2026',
-    text: 'Deschidere HUB Avram Iancu 17. Prima cohortă de incubați: Septembrie 2026.',
-    highlight: true,
-  },
+  { year: t(lang, 'timeline.y1906Year'), text: t(lang, 'timeline.y1906Text') },
+  { year: t(lang, 'timeline.y2022Year'), text: t(lang, 'timeline.y2022Text') },
+  { year: t(lang, 'timeline.y2024Year'), text: t(lang, 'timeline.y2024Text') },
+  { year: t(lang, 'timeline.y2026Year'), text: t(lang, 'timeline.y2026Text'), highlight: true },
 ];
 ---
 
@@ -24,13 +20,13 @@ const events = [
   <div class="section-container">
 
     <div class="mb-14 text-center reveal-t">
-      <p class="eyebrow mb-4">POVESTEA CLĂDIRII</p>
+      <p class="eyebrow mb-4">{t(lang, 'timeline.eyebrow')}</p>
       <h2
         id="timeline-title"
         class="font-editorial text-sand"
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
-        Din 1906, până în 2026.<br />120 de ani de transformare.
+        <RichText lang={lang} k="timeline.title" />
       </h2>
     </div>
 
@@ -50,16 +46,15 @@ const events = [
 
         <!-- Events -->
         <div class="grid grid-cols-4 gap-6 relative">
-          {events.map((ev, i) => (
-            <div class={`timeline-item pt-14 ${ev.highlight ? 'text-accent' : ''}`}>
-              <!-- Dot -->
+          {events.map((ev) => (
+            <div class={`timeline-item relative pt-14 ${ev.highlight ? 'text-accent' : ''}`}>
+              <!-- Dot: centrul la 24px, pe linia track-ului (top-6 = 24px), aliniat la stânga cu anul -->
               <div
-                class="absolute top-0 w-3 h-3 rounded-full border-2 timeline-dot"
+                class="absolute left-0 w-3 h-3 rounded-full border-2 timeline-dot"
                 style={`
                   border-color: ${ev.highlight ? '#00E676' : 'rgba(255,255,255,0.3)'};
                   background: ${ev.highlight ? '#00E676' : '#1C1C1C'};
-                  left: ${i === 0 ? '0' : i === 1 ? '25%' : i === 2 ? '50%' : '75%'};
-                  transform: translateX(-50%);
+                  top: 18px;
                 `}
                 aria-hidden="true"
               ></div>
@@ -114,12 +109,10 @@ const events = [
         class="font-sans text-sand pl-6"
         style="border-left: 4px solid #00E676; font-size: 1rem; line-height: 1.75; font-style: italic;"
       >
-        "Clădirile vechi din Constanța dispar una câte una. Avram Iancu 17 e o demonstrație
-        că poți păstra arhitectura istorică și să creezi în același timp un spațiu de lucru
-        contemporan, sustenabil, util pentru profesioniștii care construiesc orașul de mâine."
+        {t(lang, 'timeline.quote')}
       </blockquote>
       <cite class="block font-sans text-grey text-sm mt-3 not-italic pl-6">
-        — Mihai Stebingăr, arhitect, fondator MASSTUDIO
+        {t(lang, 'timeline.quoteAuthor')}
       </cite>
     </div>
 

@@ -1,0 +1,118 @@
+// Garda de deploy: verifica ARTEFACTUL din dist/, nu doar variabila de mediu.
+// Build-ul incorporeaza PUBLIC_TURNSTILE_SITE_KEY in JS-ul din dist/_astro; un dist construit cu cheia de test
+// (sau fara cheie) ar face formularul sa esueze in productie, chiar daca env-ul curent arata bine.
+//
+// Ordinea: build cu cheia reala -> pnpm check:deploy (cu aceeasi cheie in env) -> deploy.
+//   secret run ai17hub-site -- pnpm build
+//   secret run ai17hub-site -- pnpm check:deploy
+// Opreste si artefactul cu campuri {{FIRMA_...}} necompletate (textele legale) sau construit cu override-uri de test
+// (AI17_FIRM_TEST, FIRM_*): garda din firm() cade doar in CF_PAGES=1 pe main, iar la deploy manual CF_PAGES lipseste.
+// Cere si dist/en/index.html (ALLOW_NO_EN=1, dat constient la rulare, accepta un build fara engleza) si
+// functions/api/lead.js in directorul curent (ruleaza din radacina repo-ului).
+// Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { emptyFirmFields, firmFileValues } from '../src/lib/firm.js';
+
+const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
+
+const TEST_SITE_KEY = '1x00000000000000000000AA';
+const key = (process.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim();
+const distDir = process.env.DIST_DIR || 'dist';
+const assetsDir = join(distDir, '_astro');
+
+const fail = (message) => {
+  console.error(`check:deploy: ${message}`);
+  process.exit(1);
+};
+
+const testOverrides = Object.keys(process.env).filter((name) => name === 'AI17_FIRM_TEST' || name.startsWith('FIRM_'));
+if (testOverrides.length > 0) {
+  fail(`in mediu sunt setate override-uri de test pentru datele firmei (${testOverrides.join(', ')}); scoate-le si reconstruieste.`);
+}
+if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
+if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
+if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm build.`);
+
+// Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);
+// un deploy din alt director ar publica site-ul fara formular.
+if (!existsSync(join('functions', 'api', 'lead.js'))) {
+  fail('nu exista functions/api/lead.js in directorul curent; ruleaza din radacina repo-ului (altfel Functions nu se publica).');
+}
+// Engleza se cere implicit. Se renunta la ea doar printr-un flag dat constient la rularea lui check:deploy
+// (ALLOW_NO_EN=1), nu printr-un PUBLIC_EN_ENABLED=0 ramas din greseala in mediul de build.
+const allowNoEn = process.env.ALLOW_NO_EN === '1';
+if (!allowNoEn && !existsSync(join(distDir, 'en', 'index.html'))) {
+  fail('lipseste en/index.html din dist/: engleza e inchisa (PUBLIC_EN_ENABLED=0?) sau build-ul e incomplet. Daca inchiderea e intentionata, ruleaza cu ALLOW_NO_EN=1.');
+}
+
+const files = readdirSync(assetsDir).filter((name) => name.endsWith('.js'));
+if (files.length === 0) fail(`nu exista fisiere .js in ${assetsDir}.`);
+
+let hasTestKey = false;
+let hasRealKey = false;
+for (const name of files) {
+  const text = readFileSync(join(assetsDir, name), 'utf8');
+  if (text.includes(TEST_SITE_KEY)) hasTestKey = true;
+  if (text.includes(key)) hasRealKey = true;
+}
+
+if (hasTestKey) fail('dist/ contine cheia de test Cloudflare: reconstruieste cu cheia reala (pnpm build).');
+if (!hasRealKey) fail('dist/ nu contine cheia din PUBLIC_TURNSTILE_SITE_KEY: dist-ul e vechi sau construit cu alta cheie; reconstruieste (pnpm build).');
+// Toate fisierele .html si .js din dist/ (nu doar cateva pagini): numeste fisierul si campul, nu alte valori.
+/** @param {string} dir @returns {string[]} */
+function listFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return listFiles(full);
+    return /\.(html|js)$/.test(entry.name) ? [full] : [];
+  });
+}
+const unfilled = [];
+for (const file of listFiles(distDir)) {
+  const found = new Set(readFileSync(file, 'utf8').match(PLACEHOLDER) ?? []);
+  if (found.size > 0) unfilled.push(`${file}: ${[...found].join(' ')}`);
+}
+if (unfilled.length > 0) {
+  fail(`dist/ contine campuri necompletate ale firmei; completeaza-le (src/lib/firm.js) si reconstruieste:\n  ${unfilled.join('\n  ')}`);
+}
+// Campurile din src/lib/firm.js (valorile din fisier, fara override din mediu) trebuie sa fie completate: un dist
+// construit cu override-uri, urmat de check:deploy din alt shell, ar trece altfel de verificarea de mai sus.
+const emptyFields = emptyFirmFields();
+if (emptyFields.length > 0) {
+  fail(`campuri goale in src/lib/firm.js: ${emptyFields.join(', ')}; completeaza-le si reconstruieste.`);
+}
+// Valorile din src/lib/firm.js trebuie sa apara efectiv in dist (RO si EN: subsol si politica de confidentialitate):
+// un dist construit cu override-uri de test (AI17_FIRM_TEST/FIRM_* intr-un alt shell) are alte valori si nu trece.
+// Textul din HTML e escapat de Astro (& < > " '), deci se accepta forma bruta sau cea escapata. Nu afiseaza valori.
+// Nu e sanitizare de input: doar forma pe care o produce Astro, ca să căutăm valoarea din fișier în HTML-ul generat.
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** @param {string} text */
+const escapeHtml = (text) => text.replace(/[&<>"']/g, (ch) => ENTITIES[ch]);
+const FOOTER_FIELDS = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL'];
+const PAGES_CHECKED = [
+  { page: 'index.html', fields: FOOTER_FIELDS },
+  { page: 'legal/confidentialitate/index.html', fields: [...FOOTER_FIELDS, 'ZOHO_ENTITATE'] },
+];
+if (!allowNoEn || existsSync(join(distDir, 'en'))) {
+  PAGES_CHECKED.push(
+    { page: 'en/index.html', fields: FOOTER_FIELDS },
+    { page: 'en/legal/privacy/index.html', fields: [...FOOTER_FIELDS, 'ZOHO_ENTITATE'] },
+  );
+}
+const fileValues = firmFileValues();
+const missingValues = [];
+for (const { page, fields } of PAGES_CHECKED) {
+  const pagePath = join(distDir, page);
+  if (!existsSync(pagePath)) {
+    missingValues.push(`${page}: lipseste din dist`);
+    continue;
+  }
+  const html = readFileSync(pagePath, 'utf8');
+  const absent = fields.filter((name) => !html.includes(fileValues[name]) && !html.includes(escapeHtml(fileValues[name])));
+  if (absent.length > 0) missingValues.push(`${page}: ${absent.join(' ')}`);
+}
+if (missingValues.length > 0) {
+  fail(`dist/ nu contine valorile din src/lib/firm.js (build cu override-uri de test sau cu alte valori?); reconstruieste fara FIRM_*:\n  ${missingValues.join('\n  ')}`);
+}
+console.log('check:deploy: ok');

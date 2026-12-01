@@ -1,33 +1,44 @@
 ---
+import LangSwitch from './LangSwitch.astro';
+import { t, alternateUrl, homePath, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
+// Comutatorul RO/EN apare doar când engleza e deschisă și pagina are echivalent (altfel `alternateUrl` dă null).
+const altHref = alternateUrl(lang, Astro.url.pathname);
 ---
 
 <header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
-  <nav class="section-container flex items-center justify-between py-5" aria-label="Navigare principală">
+  <nav class="section-container flex items-center justify-between py-5" aria-label={t(lang, 'nav.mainAria')}>
 
-    <!-- Logo PNG transparent — versiunea dark -->
-    <a href="/" aria-label="Avram Iancu 17 HUB — Acasă" style="display:flex;align-items:center;">
+    <!-- Logo PNG transparent — versiunea dark; sub 640 px fără tagline (clasa .nav-logo, Brand Manual §2.3) -->
+    <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="flex items-center min-w-0">
       <img
         src="/logo.png"
-        alt="Avram Iancu 17 HUB"
-        height="32"
-        style="height: 32px; width: auto; max-width: 200px;"
+        alt={t(lang, 'nav.logoAlt')}
+        width="200"
+        height="29"
+        fetchpriority="high"
+        decoding="async"
+        class="nav-logo"
+        style="width: 200px; max-width: 100%; height: auto;"
       />
     </a>
 
     <!-- CTA dreapta -->
-    <div class="flex items-center gap-4">
-      <!-- Comutator limbă RO / EN -->
-      <div class="hidden sm:flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" aria-label="Selectează limba">
-        <span class="text-sand">RO</span>
-        <span class="text-grey">·</span>
-        <a href="/en/" class="text-grey hover:text-sand transition-colors" hreflang="en" aria-label="Switch to English">EN</a>
-      </div>
+    <div class="flex items-center flex-shrink-0 gap-3">
+      <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
+      {altHref && <LangSwitch lang={lang} href={altHref} />}
       <a
         href="#aplica"
-        class="btn-primary text-sm px-5 py-3"
-        aria-label="Aplică pentru incubare la AI17 HUB"
+        class="btn-primary text-sm px-4 sm:px-5 py-3"
+        aria-label={t(lang, 'nav.ctaAria')}
       >
-        Aplică →
+        {t(lang, 'nav.cta')}
       </a>
     </div>
   </nav>
@@ -79,7 +90,7 @@
       if (scrollY > 20) {
         navbar.style.background = 'rgba(28,28,28,0.88)';
         navbar.style.backdropFilter = 'blur(14px)';
-        navbar.style.webkitBackdropFilter = 'blur(14px)';
+        navbar.style.setProperty('-webkit-backdrop-filter', 'blur(14px)');
         navbar.style.borderBottom = '1px solid rgba(255,255,255,0.06)';
         navLine.style.opacity = '1';
         if (navPath) {
@@ -89,7 +100,7 @@
       } else {
         navbar.style.background = '';
         navbar.style.backdropFilter = '';
-        navbar.style.webkitBackdropFilter = '';
+        navbar.style.removeProperty('-webkit-backdrop-filter');
         navbar.style.borderBottom = '';
         navLine.style.opacity = '0';
       }

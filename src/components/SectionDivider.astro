@@ -1,21 +1,33 @@
 ---
+import { Image } from 'astro:assets';
+import { render } from '../lib/renders';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
 // Separator grafic între secțiunea narativă și grid-ul de trasee
-// Folosește render-10 ca fundalul cu overlay puternic
+// Fundal: fațada clădirii, cu overlay puternic
 ---
 
 <div
-  class="relative w-full overflow-hidden"
-  style="height: 220px;"
+  class="divider-wrap relative w-full overflow-hidden"
   aria-hidden="true"
 >
   <!-- Imagine de fundal -->
-  <img
-    src="/renders/render-10.jpg"
-    alt=""
-    class="absolute inset-0 w-full h-full object-cover"
-    style="object-position: center 40%;"
+  <Image
+    src={render('hub-exterior')}
+    alt={t(lang, 'divider.imageAlt')}
+    widths={[480, 768, 1280, 1920]}
+    sizes="100vw"
+    format="webp"
+    quality={70}
+    class="divider-img absolute inset-0 w-full h-full object-cover"
     loading="lazy"
-    data-dynamic-img
+    decoding="async"
   />
 
   <!-- Overlay gradient puternic -->
@@ -25,12 +37,40 @@
   ></div>
 
   <!-- Text centrat -->
-  <div class="absolute inset-0 flex items-center justify-center">
+  <div class="absolute inset-0 flex items-end justify-center px-6 pb-4 md:pb-6">
     <p
-      class="font-sans font-bold text-accent text-center"
-      style="font-size: 0.75rem; letter-spacing: 0.28em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,0.9);"
+      class="divider-text font-sans font-bold text-sand text-center"
+      style="font-size: 0.75rem; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,0.9);"
     >
-      Smart Urban Regeneration · Constanța · 2026
+      {t(lang, 'divider.text')}
     </p>
   </div>
 </div>
+
+<style>
+  .divider-wrap {
+    height: 220px;
+  }
+
+  .divider-img {
+    object-position: center 40%;
+  }
+
+  .divider-text {
+    letter-spacing: 0.05em;
+  }
+
+  @media (min-width: 768px) {
+    .divider-wrap {
+      height: 380px;
+    }
+
+    .divider-text {
+      letter-spacing: 0.2em;
+    }
+
+    .divider-img {
+      object-position: center 72%;
+    }
+  }
+</style>

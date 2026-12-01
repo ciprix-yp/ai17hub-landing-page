@@ -1,6 +1,6 @@
 # AI17 HUB — Landing Page Pre-Lansare
 
-**Stack**: Astro 5 · Tailwind 4 · GSAP · Lenis · Supabase · Cloudflare Pages  
+**Stack**: Astro 7 · Tailwind 4 · GSAP · Lenis · Cloudflare Pages (Functions + D1 opțional) · Resend  
 **Domeniu**: ai17hub.ro  
 **Dev server**: http://localhost:4321
 
@@ -12,9 +12,9 @@
 # 1. Instalare dependențe
 pnpm install
 
-# 2. Configurare variabile de mediu
-cp .env.example .env
-# Completează PUBLIC_SUPABASE_URL și PUBLIC_SUPABASE_ANON_KEY
+# 2. Variabile de mediu: .env.example listează doar numele; valorile se pun în Keychain
+#    secret set ai17hub-site <VAR>
+#    secret run ai17hub-site -- pnpm dev
 
 # 3. Dev server
 pnpm dev
@@ -22,37 +22,113 @@ pnpm dev
 # 4. TypeScript check
 pnpm astro check
 
-# 5. Build producție
+# 5. Build producție (necesită PUBLIC_TURNSTILE_SITE_KEY; local de test: 1x00000000000000000000AA)
 pnpm build
+
+# 6. Teste (formular + gardă deploy; folosesc node:sqlite, fără flag-uri pe Node 22.23.4)
+node --test tests/*.test.mjs
+
+# 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
+#    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)
+secret run ai17hub-site -- pnpm build
+secret run ai17hub-site -- pnpm check:deploy
 ```
 
----
-
-## Configurare Supabase
-
-1. Crează un cont la [supabase.com](https://supabase.com) (free tier)
-2. Crează un proiect nou (region: EU Central)
-3. În **SQL Editor**, rulează tot conținutul din `SUPABASE_SETUP.sql`
-4. Din **Settings → API**, copiază:
-   - `Project URL` → `PUBLIC_SUPABASE_URL` în `.env`
-   - `anon public` key → `PUBLIC_SUPABASE_ANON_KEY` în `.env`
+`pnpm check:deploy` verifică artefactul, nu doar variabila: cade dacă `dist/_astro/*.js` conține
+cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei). Oprește și artefactul cu câmpuri `{{…}}` necompletate în vreun `.html`/`.js` din `dist/` și mediul cu `AI17_FIRM_TEST` sau `FIRM_*` (deploy manual: acolo `CF_PAGES` lipsește, iar `firm()` nu mai oprește build-ul). Cere și ca toate câmpurile din `src/lib/firm.js` să fie completate în fișier (fără override din mediu) și numește câmpurile goale. Cere `dist/en/index.html` (un build fără engleză trece doar cu `ALLOW_NO_EN=1`, dat conștient la rularea lui `check:deploy`) și `functions/api/lead.js` în directorul curent (rulează din rădăcina repo-ului).
 
 ---
 
-## Deploy pe Cloudflare Pages
+## Formularul de contact
 
-1. Push repo pe GitHub
-2. În Cloudflare Pages: **Create Project → Connect to Git**
-3. Build settings:
-   - **Framework**: Astro
-   - **Build command**: `pnpm build`
-   - **Output directory**: `dist`
-4. Environment variables (Settings → Environment Variables):
-   ```
-   PUBLIC_SUPABASE_URL = https://your-project.supabase.co
-   PUBLIC_SUPABASE_ANON_KEY = your-anon-key
-   ```
-5. Configurează domeniu `ai17hub.ro` în **Custom domains**
+Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
+(Cloudflare Pages Function: `functions/api/lead.js`, logica în `server/lead.js`).
+Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpurile, verifică Cloudflare Turnstile
+și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
+Corpul cererii poate avea `lang` (`"ro"` sau `"en"`, implicit `ro` dacă lipsește sau e `null`; orice altă valoare dă 400 `invalid` înainte de Turnstile): formularul de pe `/en/` trimite `en`, iar notificarea către echipă rămâne în română și adaugă rândul „Limba formularului”.
+La lansare D1 e dezactivat (`LEADS_DB` comentat): nu se trimite confirmare către vizitator; dacă notificarea cade,
+cererea eșuează (500) și formularul arată contactele. Cu D1 activ se adaugă limitarea per IP în aplicație, jurnalul
+lead-urilor și confirmarea către vizitator (detalii și praguri: runbook-ul intern).
+Endpointul răspunde doar pe calea exactă `/api/lead`; orice altă cale (`/api/lead/`, alte majuscule) primește 404 JSON.
+
+### Medii și valori
+
+- **Mediul se decide după hostul cererii**, fără variabile: `ai17hub.ro` și `www.ai17hub.ro` = producție; orice alt host
+  (`*.pages.dev`, localhost) = preview. Producția acceptă doar Origin `https://ai17hub.ro` / `https://www.ai17hub.ro`;
+  previewul doar `localhost`, `127.0.0.1`, `[::1]` și `<ceva>.ai17hub-landing-page.pages.dev`.
+- **Preview = simulat**: nu trimite niciodată email, nici cu `RESEND_API_KEY` setat; răspunde `{ ok: true, simulated: true }`,
+  iar pagina arată „TEST: nimic nu a fost trimis.”. Acceptă doar secretul Turnstile de test; un secret real pe un host de
+  preview dă 500 fără apel Turnstile (deploymentul de producție răspunde și pe `<hash>.ai17hub-landing-page.pages.dev`).
+- **Production** (Pages -> Settings -> Variables and Secrets): `TURNSTILE_SECRET_KEY` real, `RESEND_API_KEY` dedicată
+  (sending access, domeniul ai17hub.ro), `PUBLIC_TURNSTILE_SITE_KEY` real la build. Fără ele cererea dă 500, înainte de Turnstile.
+  Widgetul Turnstile se creează cu hostname doar `ai17hub.ro` (și `www.ai17hub.ro`, dacă există); serverul cere ca
+  hostname-ul tokenului să fie egal cu hostul cererii și respinge cheia de test.
+- **Preview**: `TURNSTILE_SECRET_KEY` = secretul oficial de test (din documentația Cloudflare Turnstile, „Testing”; nu-l scrie în repo),
+  **fără** `RESEND_API_KEY`; `PUBLIC_TURNSTILE_SITE_KEY` de test la build (cel de test acceptă orice hostname).
+- **WAF, redirecturi, cote Resend**: configurația și pragurile sunt în runbook-ul intern (nu se documentează în repo-ul public).
+
+Variabile (nume în `.env.example`):
+
+- build: `PUBLIC_TURNSTILE_SITE_KEY`
+- runtime, secrete (dashboard sau `wrangler pages secret put`): `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`
+- runtime, publice (în `wrangler.toml`, secțiunea `[vars]`): `LEAD_NOTIFY_TO`, `LEAD_FROM`
+
+Site-ul public ai17hub.ro se publică în proiectul Pages `ai17hub`; `name` din `wrangler.toml` (`ai17hub-landing-page`) e alt proiect (vezi „Deploy”). Cu un `wrangler.toml` care are
+`pages_build_output_dir`, dashboard-ul Pages îl tratează ca sursă de adevăr pentru binding-uri:
+jurnalul D1 (`LEADS_DB`, `migrations/0001_lead.sql`) trebuie declarat în `wrangler.toml` după
+`wrangler d1 create`, nu doar în dashboard. Până atunci e dezactivat; pașii sunt în `wrangler.toml`.
+Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=<cheie de test>`.
+
+---
+
+## Datele firmei și textele legale
+
+- Denumirea, sediul, Reg. Com., CUI, capitalul, entitatea Zoho și data publicării se completează într-un singur loc: `src/lib/firm.js`.
+- Pe Pages, build-ul de producție (`CF_PAGES=1` și branch `main`) pică dacă un câmp e gol și numește câmpurile lipsă; în orice alt build câmpul gol apare ca `{{NUME_CÂMP}}`.
+- Sursele datelor firmei sunt în comentariul din `src/lib/firm.js` (ANAF, verificate la 01.12.2026; capitalul de confirmat la ONRC) și se actualizează aici la schimbare. Politicile numesc doar operatorul (`FIRMA_DENUMIRE`), nu brandul.
+- `CONSENT_VERSION` din `server/lead.js` trebuie ținut în pas cu `DATA_PUBLICARII`: `confidentialitate-AAAA-LL-ZZ` (un test pică dacă diferă). `CONSENT_VERSION` este comun RO/EN: dacă se schimbă textul politicii în orice limbă, se urcă versiunea și `DATA_PUBLICARII`.
+- Pentru teste, `AI17_FIRM_TEST=1` permite suprascrierea câmpurilor din `FIRM_<NUME_CÂMP>`; fără el, suprascrierile sunt ignorate.
+
+## Build pe Cloudflare Pages (de setat de proprietar)
+
+`pnpm build` rulează întâi `scripts/guard-build.mjs`. Doar pe Cloudflare Pages, la producție
+(`CF_PAGES=1` și `CF_PAGES_BRANCH=main`), build-ul pică dacă `PUBLIC_TURNSTILE_SITE_KEY` lipsește sau e cheia
+de test. Local, în CI GitHub, pe preview și pe alte branch-uri nu face nimic.
+
+De setat în dashboard: Pages -> proiectul `ai17hub-landing-page` -> Settings -> Variables and Secrets ->
+variabila de **build** `PUBLIC_TURNSTILE_SITE_KEY` (cheia publică reală), la mediul **Production**.
+(`[vars]` din `wrangler.toml` sunt variabile de runtime, nu de build.) Până o setezi, build-ul de producție
+pică intenționat, iar site-ul vechi rămâne live.
+
+Atenție: variabila de build și `guard-build` au efect doar pe proiectul legat de GitHub, `ai17hub-landing-page`,
+care **nu publică domeniul** `ai17hub.ro`. Publicarea reală (secțiunea „Deploy”) se face manual, pe proiectul
+`ai17hub`, fără integrarea Git și deci fără `CF_PAGES`: acolo cheia Turnstile reală vine din Keychain, prin
+`secret run ai17hub-site -- pnpm build`, iar `pnpm check:deploy` cu aceeași cheie în env este singura gardă.
+
+---
+
+## Versiunea engleză (`/en/`)
+
+- Textele stau în `src/i18n/ro.json` și `src/i18n/en.json` (aceleași chei; testul `tests/i18n.test.mjs` verifică paritatea). Pagina `/en/` e aceeași pagină, cu `lang="en"`.
+- Implicit engleza e **deschisă**. Pentru a o închide fără cod: setează `PUBLIC_EN_ENABLED=0` (la fel `false`, `off`, `no`) în variabilele de **build** Cloudflare Pages și redeploy; `check:deploy` cere atunci `ALLOW_NO_EN=1`.
+- Închisă: nu se generează nicio pagină `/en/**`, dispar comutatorul de limbă, `hreflang="en"` și intrările `/en/` din sitemap; HTML-ul românesc rămâne cel de dinainte de EN.
+- Deschisă, o valoare EN goală oprește build-ul și numește cheia.
+
+---
+
+## Deploy
+
+Publicarea pe ai17hub.ro se face manual, doar cu acordul proprietarului:
+
+1. Build curat din commitul de pe `main` (director `dist/` nou, cu cheia Turnstile reală), apoi `pnpm check:deploy`.
+2. Din **rădăcina repo-ului** (acolo e `functions/`):
+   `wrangler pages deploy dist --project-name ai17hub --branch main`.
+   Fără `--project-name`/`--branch` se publică în alt proiect (cel din `wrangler.toml`) sau doar ca preview; încărcarea
+   prin drag-and-drop în dashboard nu include Functions, deci formularul nu ar merge.
+3. Secretele (`TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`) se pun pe proiectul `ai17hub`, nu pe cel din `wrangler.toml`.
+4. Control după publicare: `GET https://ai17hub.ro/api/lead` trebuie să răspundă 405 cu corp JSON.
+
+Detaliile operaționale: runbook-ul intern.
 
 ---
 
@@ -70,35 +146,29 @@ src/
 │   ├── FourVerticals.astro    # Grid 2×2 — cele 4 trasee
 │   ├── Spaces.astro           # Tab-uri Parter/Supantă/Mansardă
 │   ├── Timeline1906.astro     # GSAP ScrollTrigger timeline orizontal
-│   ├── CaptureForm.astro      # Formular captare → Supabase
+│   ├── CaptureForm.astro      # Formular captare → /api/lead
 │   ├── MassStudio.astro       # Social proof + galerie proiecte
-│   ├── FOMOEvent.astro        # Banner eveniment 24 Mai 2026
 │   ├── Footer.astro           # 4 coloane + bara finală
-│   ├── WhatsAppButton.astro   # Floating button → Anca Stebingăr
-│   ├── CookieBanner.astro     # GDPR consent banner
+│   ├── WhatsAppButton.astro   # Floating button WhatsApp
 │   └── InfiniteLine.astro     # SVG linia verde animată
 └── pages/
-    └── index.astro            # Pagina principală
+    ├── index.astro            # Pagina principală
+    └── 404.astro              # Pagina 404
+functions/api/lead.js          # POST /api/lead (JS pur ESM)
+server/lead.js                 # Logica formularului (testabilă)
+migrations/                    # Schema D1
+public/fonts/                  # Barlow self-hosted (SIL OFL, vezi OFL.txt)
 ```
 
 ---
 
 ## WhatsApp
 
-Butonul floating conectează direct la **Anca Patricița Stebingăr (+40 746 123 553)**  
+Butonul floating deschide WhatsApp către numărul public de contact al proiectului,  
 cu mesaj predefinit:  
 *"Bună! Sunt interesat/ă de AI17 HUB Constanța și aș vrea să aflu mai multe detalii despre proiect și posibilitățile de colaborare."*
 
 Utilizatorul poate modifica mesajul înainte de trimitere.
-
----
-
-## UTM tracking (pentru QR de la FOMO)
-
-Link cu UTM pentru slide-ul lui Mihai:
-```
-https://ai17hub.ro?utm_source=fomo&utm_medium=qr&utm_campaign=qr-fomo-24mai
-```
 
 ---
 
@@ -107,5 +177,3 @@ https://ai17hub.ro?utm_source=fomo&utm_medium=qr&utm_campaign=qr-fomo-24mai
 - [ ] Conectare n8n webhook pentru email automat la fiecare lead
 - [ ] Adăugare pagini complete (Incubare, Parteneri, Lab, Evenimente)
 - [ ] Chatbot AI (după EU AI Act — Septembrie 2026)
-- [ ] Fonturi Barlow self-hosted (înlocuiește Google Fonts)
-- [ ] Configurare Cloudflare Turnstile pe formular

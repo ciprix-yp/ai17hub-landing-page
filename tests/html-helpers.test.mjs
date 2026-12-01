@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { attrValues, decodeEntities, hasLink, mentionsHost, stripElements, stripHtmlComments } from './html-helpers.mjs';
+
+test('stripElements: majuscule, închideri atipice, conținut cu <, neînchis, fără reasamblare', () => {
+  const strip = (h) => stripElements(h, ['script', 'style']);
+  assert.equal(strip('a<script>x</script>b'), 'a b');
+  assert.equal(strip('a<SCRIPT type="x">D1</SCRIPT >b'), 'a b');
+  assert.equal(strip('a<script>D1</script\t\n bar>b'), 'a b');
+  assert.equal(strip('a<script>if (1 < 2 && "<b>") {}</script>b'), 'a b');
+  assert.equal(strip('a<Style x>D1</STYLE\n>c'), 'a c');
+  assert.equal(strip('a<script>D1 neînchis'), 'a ');
+  assert.equal(strip('a<scripts>keep</scripts>b'), 'a<scripts>keep</scripts>b');
+  assert.ok(!strip('<scr<script>x</script>ipt>y</script>').toLowerCase().includes('<script'));
+});
+
+test('decodeEntities: o singură trecere, fără dublă decodare', () => {
+  assert.equal(decodeEntities('a &amp; b &quot;c&quot; &#39;d&#39; &lt;e&gt;'), `a & b "c" 'd' <e>`);
+  assert.equal(decodeEntities('&amp;lt;'), '&lt;');
+  assert.equal(decodeEntities('&amp;quot;'), '&quot;');
+});
+
+test('stripHtmlComments: scoate și comentariile care ar reapărea după o trecere', () => {
+  assert.equal(stripHtmlComments('a<!-- x -->b'), 'ab');
+  assert.equal(stripHtmlComments('a<!<!-- x -->-- y -->b'), 'ab');
+  assert.ok(!stripHtmlComments('<!<!-- x -->--').includes('<!--'));
+  assert.equal(stripHtmlComments('a<!-- nesfârșit'), 'a');
+  assert.equal(stripHtmlComments('fără comentarii'), 'fără comentarii');
+});
+
+test('mentionsHost: potrivire pe nume complet de gazdă, nu pe subșir', () => {
+  const host = 'challenges.cloudflare.com';
+  assert.ok(mentionsHost('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js">', host));
+  assert.ok(mentionsHost('<link rel="preconnect" href="//challenges.cloudflare.com">', host));
+  assert.ok(mentionsHost("const SRC = 'https://CHALLENGES.cloudflare.com/x'", host));
+  assert.ok(mentionsHost('https://sub.challenges.cloudflare.com/x', host));
+  assert.ok(mentionsHost('vezi challenges.cloudflare.com.', host));
+  assert.ok(!mentionsHost('https://challenges.cloudflare.com.evil.example/x', host));
+  assert.ok(!mentionsHost('https://notchallenges.cloudflare.com/x', host));
+  assert.ok(!mentionsHost('<p>nicio referință</p>', host));
+});
+
+test('attrValues / hasLink: origine și cale exacte pe URL parsat', () => {
+  const html = '<a href="https://wa.me/40746123553?text=a&amp;b" class="x">w</a><a href=\'https://wa.me/1\'>n</a>';
+  assert.deepEqual(attrValues(html, 'href'), ['https://wa.me/40746123553?text=a&b']);
+  assert.ok(hasLink(html, 'href', 'https://wa.me', '/40746123553'));
+  assert.ok(!hasLink(html, 'href', 'https://wa.me', '/40746123554'));
+  assert.ok(!hasLink('<a href="https://evil.example/https://wa.me/40746123553">x</a>', 'href', 'https://wa.me', '/40746123553'));
+  assert.ok(!hasLink('<a href="https://wa.me.evil.example/40746123553">x</a>', 'href', 'https://wa.me', '/40746123553'));
+});

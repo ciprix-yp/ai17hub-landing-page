@@ -1,28 +1,70 @@
 ---
+import { t, type Lang, type TextKey } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
+// Formatul contorului depinde de limbă: prefix („€” în EN), sufix, unitățile K/M și separatorul de mii.
+// Scriptul are ca valori implicite formatul românesc; atributul `data-*` apare doar când limba diferă de RO,
+// așa că HTML-ul românesc rămâne neschimbat.
+const differs = (key: TextKey): string | undefined => {
+  const value = t(lang, key);
+  return value === t('ro', key) ? undefined : value;
+};
+const unitM = t(lang, 'stats.investmentUnitM');
+const sep = t(lang, 'stats.thousandsSep');
+const groupDigits = (n: number): string => (sep ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep) : String(n));
+
 const stats = [
-  { value: 1906, label: 'Anul clădirii', prefix: '', suffix: '', decimals: 0 },
-  { value: 1000000, label: 'Investiție', prefix: '', suffix: '€+', format: '1M' },
-  { value: 100, label: 'Profesioniști', prefix: '', suffix: '+', decimals: 0 },
-  { value: 4, label: 'Verticale', prefix: '', suffix: '', decimals: 0 },
+  // Anul nu se numără de la 0 (un an nu „crește”): se afișează direct.
+  { value: 1906, label: t(lang, 'stats.yearLabel'), suffix: '', text: '1906', fixed: true },
+  {
+    value: 1000000,
+    label: t(lang, 'stats.investmentLabel'),
+    prefix: t(lang, 'stats.investmentPrefix'),
+    suffix: t(lang, 'stats.investmentSuffix'),
+    format: '1M',
+    text: `1${unitM}`,
+    unitK: differs('stats.investmentUnitK'),
+    unitM: differs('stats.investmentUnitM'),
+  },
+  { value: 100, label: t(lang, 'stats.professionalsLabel'), suffix: t(lang, 'stats.professionalsSuffix'), text: '100' },
+  {
+    value: 1500,
+    label: t(lang, 'stats.areaLabel'),
+    suffix: t(lang, 'stats.areaSuffix'),
+    text: groupDigits(1500),
+    group: differs('stats.thousandsSep'),
+  },
+  { value: 3, label: t(lang, 'stats.levelsLabel'), suffix: '', text: '3' },
+  { value: 6, label: t(lang, 'stats.typesLabel'), suffix: '', text: '6' },
 ];
 ---
 
-<section class="bg-charcoal py-12 md:py-16" aria-label="Cifre cheie AI17 HUB">
+<section class="bg-charcoal py-12 md:py-16" aria-label={t(lang, 'stats.sectionAria')}>
   <div class="section-container">
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-4" role="list">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-8" role="list">
       {stats.map((stat, i) => (
         <div class="stat-item text-center" role="listitem">
           <div
             class="font-editorial text-accent font-bold stat-number"
-            style="font-size: clamp(2.5rem, 5vw, 3.5rem); line-height: 1;"
+            style="font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1; min-height: 1em; white-space: nowrap; font-variant-numeric: tabular-nums;"
+            data-fixed={stat.fixed ? '' : undefined}
             data-value={stat.value}
             data-suffix={stat.suffix}
             data-format={stat.format ?? ''}
             data-index={i}
+            data-prefix={stat.prefix || undefined}
+            data-group={stat.group}
+            data-unit-k={stat.unitK}
+            data-unit-m={stat.unitM}
           >
-            {stat.format ?? stat.value}{stat.suffix}
+            {stat.prefix}{stat.text}{stat.suffix}
           </div>
-          <div class="eyebrow text-grey mt-2" style="letter-spacing: 0.12em;">
+          <div class="eyebrow text-grey-light mt-2" style="letter-spacing: 0.12em;">
             {stat.label}
           </div>
         </div>
@@ -37,7 +79,7 @@ const stats = [
   ).matches;
 
   if (!prefersReducedMotion) {
-    const numbers = document.querySelectorAll<HTMLElement>('.stat-number');
+    const numbers = document.querySelectorAll<HTMLElement>('.stat-number:not([data-fixed])');
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -49,6 +91,12 @@ const stats = [
           const target = parseInt(el.dataset.value ?? '0', 10);
           const suffix = el.dataset.suffix ?? '';
           const format = el.dataset.format ?? '';
+          // Implicit = formatul românesc; în EN vin din data-*: prefix „€”, separator de mii „,”, unități k/m.
+          const prefix = el.dataset.prefix ?? '';
+          const group = el.dataset.group ?? '';
+          const unitK = el.dataset.unitK ?? 'K';
+          const unitM = el.dataset.unitM ?? 'M';
+          const grouped = (n: number): string => (group ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, group) : String(n));
 
           if (format === '1M') {
             // Animație specială: 0 → 1M
@@ -62,18 +110,17 @@ const stats = [
               const value = Math.floor(eased * target);
 
               if (value >= 1_000_000) {
-                el.textContent = `1M${suffix}`;
+                el.textContent = `${prefix}1${unitM}${suffix}`;
               } else if (value >= 1_000) {
-                el.textContent = `${Math.floor(value / 1000)}K${suffix}`;
+                el.textContent = `${prefix}${Math.floor(value / 1000)}${unitK}${suffix}`;
               } else {
-                el.textContent = `${value}${suffix}`;
+                el.textContent = `${prefix}${value}${suffix}`;
               }
 
               if (progress < 1) requestAnimationFrame(tick);
             }
             requestAnimationFrame(tick);
           } else {
-            let start = 0;
             const duration = 1200;
             const startTime = performance.now();
 
@@ -82,7 +129,7 @@ const stats = [
               const progress = Math.min(elapsed / duration, 1);
               const eased = 1 - Math.pow(1 - progress, 3);
               const value = Math.floor(eased * target);
-              el.textContent = `${value}${suffix}`;
+              el.textContent = `${prefix}${grouped(value)}${suffix}`;
               if (progress < 1) requestAnimationFrame(tick);
             }
             requestAnimationFrame(tick);

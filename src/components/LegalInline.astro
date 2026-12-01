@@ -1,0 +1,19 @@
+---
+// Un șir cu marcaje din textele legale EN (vezi src/lib/legal-text.js): text, câmpuri ale firmei prin firm() și
+// linkuri (https: în tab nou, cu rel complet; mailto:/tel: în aceeași pagină). Fără `set:html`.
+import { firm } from '../lib/firm.js';
+import { parseLegalText } from '../lib/legal-text.js';
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+const segs = parseLegalText(text);
+const linkClass = 'text-accent underline underline-offset-2 hover:no-underline';
+---
+{segs.map((seg) =>
+  seg.type === 'text' ? seg.text
+  : seg.type === 'firm' ? firm(seg.name as Parameters<typeof firm>[0])
+  : <a href={seg.href} class={linkClass} target={seg.external ? '_blank' : undefined} rel={seg.external ? 'noopener noreferrer' : undefined}>{seg.text}</a>,
+)}

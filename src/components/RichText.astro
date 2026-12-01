@@ -1,0 +1,37 @@
+---
+import { tSegments, type Lang, type TextKey } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  /** Cheia din ro.json / en.json; valoarea poate avea `{link}`, `{strong}`, `{nume}` și `\n` (vezi src/lib/i18n.ts). */
+  k: TextKey;
+  /** Valorile pentru `{n}`, `{firm}` etc. */
+  params?: Record<string, string | number>;
+  /** href-urile pentru `{link}…{/link}`, în ordinea apariției. */
+  links?: readonly string[];
+  /** Clase pentru <a> (toate linkurile din text). */
+  linkClass?: string;
+  /** Linkurile se deschid în tab nou (`target="_blank" rel="noopener noreferrer"`). */
+  linkExternal?: boolean;
+  /** Clase pentru <strong>. */
+  strongClass?: string;
+  /** Clase pentru <br /> (ex. „hidden md:block”). */
+  brClass?: string;
+}
+
+const { lang, k, params = {}, links = [], linkClass, linkExternal = false, strongClass, brClass } = Astro.props;
+
+let linkIndex = 0;
+const parts = tSegments(lang, k, params).map((s) => ({ ...s, href: s.type === 'link' ? links[linkIndex++] : undefined }));
+---
+{parts.map((s) => {
+  // Cu brClass (br ascuns pe telefon) textul rămâne un singur rând de cuvinte: spațiul ține locul rupturii.
+  if (s.type === 'br') return brClass ? <Fragment><br class={brClass} />{' '}</Fragment> : <br />;
+  if (s.type === 'strong') return <strong class={strongClass}>{s.text}</strong>;
+  if (s.type === 'link') {
+    return linkExternal
+      ? <a href={s.href} class={linkClass} target="_blank" rel="noopener noreferrer">{s.text}</a>
+      : <a href={s.href} class={linkClass}>{s.text}</a>;
+  }
+  return s.text;
+})}

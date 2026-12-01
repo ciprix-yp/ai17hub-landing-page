@@ -1,20 +1,27 @@
 ---
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
 // Anca Patricița Stebingăr — contact principal
 const PHONE = '40746123553';
-const MESSAGE = encodeURIComponent(
-  'Bună! Sunt interesat/ă de AI17 HUB Constanța și aș vrea să aflu mai multe detalii despre proiect și posibilitățile de colaborare.'
-);
+const MESSAGE = encodeURIComponent(t(lang, 'whatsapp.message'));
 const WA_URL = `https://wa.me/${PHONE}?text=${MESSAGE}`;
 ---
 
 <a
   id="wa-btn"
+  style="bottom: 1.5rem;"
   href={WA_URL}
   target="_blank"
   rel="noopener noreferrer"
-  class="fixed bottom-6 right-6 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-accent shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl"
-  aria-label="Contactează-ne pe WhatsApp — Anca Stebingăr"
-  title="WhatsApp — Anca Patricița Stebingăr"
+  class="fixed right-6 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-accent shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl"
+  aria-label={t(lang, 'whatsapp.aria')}
+  title={t(lang, 'whatsapp.title')}
 >
   <!-- WhatsApp SVG icon -->
   <svg width="28" height="28" viewBox="0 0 24 24" fill="#1C1C1C" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
