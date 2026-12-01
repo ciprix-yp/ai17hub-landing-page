@@ -1,5 +1,13 @@
 ---
 import InfiniteLine from './InfiniteLine.astro';
+import RichText from './RichText.astro';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 ---
 
 <section id="proiect" class="bg-ink py-20 md:py-28" aria-labelledby="what-is-title">
@@ -7,7 +15,7 @@ import InfiniteLine from './InfiniteLine.astro';
     <div class="max-w-3xl mx-auto text-center">
 
       <!-- Eyebrow -->
-      <p class="eyebrow reveal-item mb-6">PROIECTUL</p>
+      <p class="eyebrow reveal-item mb-6">{t(lang, 'project.eyebrow')}</p>
 
       <!-- H2 -->
       <h2
@@ -15,7 +23,7 @@ import InfiniteLine from './InfiniteLine.astro';
         class="font-editorial text-sand reveal-item mb-10"
         style="font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.15;"
       >
-        Nu e un coworking.<br />E un ecosistem.
+        <RichText lang={lang} k="project.title" />
       </h2>
 
       <!-- Paragrafe -->
@@ -23,20 +31,14 @@ import InfiniteLine from './InfiniteLine.astro';
         class="font-sans text-sand reveal-item mb-6"
         style="font-size: 1.0625rem; line-height: 1.75; max-width: 680px; margin-left: auto; margin-right: auto;"
       >
-        Avram Iancu 17 este prima infrastructură de tip mixed-use din Dobrogea dedicată
-        industriei creative și tehnice. O clădire din 1906, reabilitată cu fonduri UE
-        și investiție privată de peste 1.000.000 EUR, transformată în pol de inovație
-        pentru profesioniștii care construiesc — la propriu și la figurat.
+        {t(lang, 'project.body1')}
       </p>
 
       <p
         class="font-sans text-sand reveal-item mb-14"
         style="font-size: 1.0625rem; line-height: 1.75; max-width: 680px; margin-left: auto; margin-right: auto;"
       >
-        Nu vindem metri pătrați. Creăm context. Context în care un arhitect poate lucra
-        lângă un inginer BIM, lângă un developer, lângă un urbanist, lângă un om de
-        marketing — și din această proximitate se nasc proiecte pe care niciunul nu
-        le-ar fi putut livra singur.
+        {t(lang, 'project.body2')}
       </p>
 
       <!-- Linia infinită + Pull quote -->
@@ -44,8 +46,7 @@ import InfiniteLine from './InfiniteLine.astro';
         <InfiniteLine width="240px" class="mb-8" />
 
         <blockquote class="font-editorial text-sand italic max-w-xl" style="font-size: clamp(1.2rem, 2.5vw, 1.625rem); line-height: 1.5;">
-          “A city is not made of concrete.<br />
-          It's made of the people who dare to reimagine it.”
+          <RichText lang={lang} k="project.quote" />
         </blockquote>
       </div>
 

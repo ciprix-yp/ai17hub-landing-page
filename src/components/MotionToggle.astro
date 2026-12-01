@@ -2,6 +2,13 @@
 // Control global de pauză pentru slideshow-uri și animații automate (WCAG 2.2.2).
 // Eticheta rămâne aceeași în ambele stări; starea o poartă aria-pressed și iconul (pattern de buton-comutator).
 // Pe mobil se vede doar iconul, textul rămâne în numele accesibil.
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 ---
 
 <button
@@ -15,7 +22,7 @@
     <g class="icon-pause"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></g>
     <path class="icon-play" d="M8 5v14l11-7z" style="display: none;" />
   </svg>
-  <span class="sr-only sm:not-sr-only">Pauză animații</span>
+  <span class="sr-only sm:not-sr-only">{t(lang, 'pause.label')}</span>
 </button>
 
 <style>

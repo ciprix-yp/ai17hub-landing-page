@@ -1,6 +1,13 @@
 ---
 import { Image, getImage } from 'astro:assets';
 import { render } from '../lib/renders';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 
 // Toate cele 15 randări — ordinea creează "plimbarea prin clădire"
 // Stăm exterior → intrăm → urcăm → mansardă
@@ -44,7 +51,7 @@ const rest = await Promise.all(
   id="hero"
   class="relative w-full overflow-hidden bg-ink"
   style="height: 100svh; min-height: 600px;"
-  aria-label="AI17 HUB — Prima infrastructură mixtă din Dobrogea"
+  aria-label={t(lang, 'hero.sectionAria')}
 >
   <!-- Slideshow imagini -->
   <div class="hero-slides absolute inset-0" aria-hidden="true">
@@ -87,7 +94,7 @@ const rest = await Promise.all(
   >
     <div class="section-container">
       <p class="eyebrow hero-eyebrow hero-enter" style="letter-spacing: 0.18em;">
-        CONSTANȚA · 2026 · SMART URBAN REGENERATION
+        {t(lang, 'hero.eyebrow')}
       </p>
     </div>
   </div>
@@ -106,8 +113,8 @@ const rest = await Promise.all(
         class="font-editorial text-sand leading-[1.05] mb-4"
         style="font-size: clamp(2.75rem, 6.5vw, 5.25rem);"
       >
-        <span class="hero-line hero-enter block">Un hub pentru Constanța</span>
-        <span class="hero-line hero-enter block">de mâine.</span>
+        <span class="hero-line hero-enter block">{t(lang, 'hero.titleLine1')}</span>
+        <span class="hero-line hero-enter block">{t(lang, 'hero.titleLine2')}</span>
       </h1>
 
       <!-- H2 — tagline principal -->
@@ -115,7 +122,7 @@ const rest = await Promise.all(
         class="hero-line hero-enter font-editorial text-sand mb-8"
         style="font-size: clamp(1.25rem, 2.5vw, 1.75rem); font-style: italic; letter-spacing: 0.01em;"
       >
-        O clădire. Un ecosistem. Un oraș care se schimbă.
+        {t(lang, 'hero.tagline')}
       </h2>
 
       <!-- Subtitlu — contrast crescut, text-shadow pentru lizibilitate -->
@@ -123,18 +130,17 @@ const rest = await Promise.all(
         class="hero-sub hero-enter font-sans text-sand mb-10 max-w-xl"
         style="font-size: clamp(0.9375rem, 1.5vw, 1.0625rem); line-height: 1.7; text-shadow: 0 1px 12px rgba(0,0,0,0.8);"
       >
-        De la depozit agricol la pol creativ. Prima infrastructură mixtă din
-        Dobrogea pentru arhitecți, ingineri, designeri și firme tech.<br />
-        <span class="text-accent font-semibold" style="font-size: 0.95em; letter-spacing: 0.02em;">Incubare · Parteneri B2B · Digital Lab · Evenimente</span>
+        {t(lang, 'hero.body')}<br />
+        <span class="text-accent font-semibold" style="font-size: 0.95em; letter-spacing: 0.02em;">{t(lang, 'hero.verticals')}</span>
       </p>
 
       <!-- CTAs -->
       <div class="hero-ctas hero-enter flex flex-wrap gap-4">
         <a href="#aplica" class="btn-primary">
-          Vreau să fiu printre primii
+          {t(lang, 'hero.ctaPrimary')}
         </a>
         <a href="#proiect" class="btn-outline">
-          Descoperă proiectul ↓
+          {t(lang, 'hero.ctaSecondary')}
         </a>
       </div>
     </div>
@@ -146,7 +152,7 @@ const rest = await Promise.all(
     style="z-index: 2;"
     aria-hidden="true"
   >
-    <span class="font-sans text-grey text-xs tracking-widest uppercase">Scroll</span>
+    <span class="font-sans text-grey text-xs tracking-widest uppercase">{t(lang, 'hero.scroll')}</span>
     <div class="w-px h-10 bg-accent origin-top" style="animation: scrollPulse 2s ease-in-out infinite;"></div>
   </div>
 </section>

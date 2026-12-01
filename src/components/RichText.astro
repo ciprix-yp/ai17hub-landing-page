@@ -1,0 +1,26 @@
+---
+import { tSegments, type Lang, type TextKey } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  /** Cheia din ro.json / en.json; valoarea poate avea `{link}`, `{strong}`, `{n}` și `\n` (vezi src/lib/i18n.ts). */
+  k: TextKey;
+  /** Valorile pentru `{n}` etc. */
+  params?: Record<string, string | number>;
+  /** href-urile pentru `{link}…{/link}`, în ordinea apariției. */
+  links?: readonly string[];
+  /** Clase pentru <br /> (ex. „hidden md:block”). */
+  brClass?: string;
+}
+
+const { lang, k, params = {}, links = [], brClass } = Astro.props;
+
+let linkIndex = 0;
+const parts = tSegments(lang, k, params).map((s) => ({ ...s, href: s.type === 'link' ? links[linkIndex++] : undefined }));
+---
+{parts.map((s) => {
+  if (s.type === 'br') return brClass ? <br class={brClass} /> : <br />;
+  if (s.type === 'strong') return <strong>{s.text}</strong>;
+  if (s.type === 'link') return <a href={s.href}>{s.text}</a>;
+  return s.text;
+})}

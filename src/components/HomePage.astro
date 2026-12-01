@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavBar from './NavBar.astro';
+import HeroSlideshow from './HeroSlideshow.astro';
+import StatsBar from './StatsBar.astro';
+import WhatIsAI17 from './WhatIsAI17.astro';
+import FourVerticals from './FourVerticals.astro';
+import SectionDivider from './SectionDivider.astro';
+import Spaces from './Spaces.astro';
+import Timeline1906 from './Timeline1906.astro';
+import CaptureForm from './CaptureForm.astro';
+import JournalSection from './JournalSection.astro';
+import MassStudio from './MassStudio.astro';
+import Footer from './Footer.astro';
+import WhatsAppButton from './WhatsAppButton.astro';
+import type { Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+---
+
+<BaseLayout motion lang={lang}>
+  <NavBar lang={lang} />
+
+  <main id="main-content">
+    <HeroSlideshow lang={lang} />
+    <StatsBar lang={lang} />
+    <WhatIsAI17 lang={lang} />
+    <SectionDivider lang={lang} />
+    <FourVerticals lang={lang} />
+    <Spaces />
+    <Timeline1906 />
+    <CaptureForm />
+    <JournalSection />
+    <MassStudio />
+  </main>
+
+  <Footer lang={lang} />
+
+  <WhatsAppButton lang={lang} />
+</BaseLayout>

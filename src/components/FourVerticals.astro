@@ -1,39 +1,45 @@
 ---
+import RichText from './RichText.astro';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
+
+// Textele cardurilor: src/i18n/*.json (chei verticals.*); aici rămân doar `interest` și iconul.
 const cards = [
   {
-    tag: 'INCUBAT',
+    tag: t(lang, 'verticals.incubTag'),
     interest: 'incubare',
-    title: 'Spațiul tău de lucru + comunitatea care îți crește afacerea.',
-    body: 'De la un post în open space până la birou pentru 12 persoane. Pachete de la 200 €/lună. Aplici în 15 minute.',
-    cta: 'Vreau să aplic',
-    accent: 'De la 200 €/lună',
+    title: t(lang, 'verticals.incubTitle'),
+    body: t(lang, 'verticals.incubBody'),
+    accent: t(lang, 'verticals.incubAccent'),
     icon: '⬡',
   },
   {
-    tag: 'PARTENER',
+    tag: t(lang, 'verticals.partnerTag'),
     interest: 'partener',
-    title: '100+ profesioniști cu expertize complementare. Sub același acoperiș.',
-    body: 'Un spațiu dedicat exclusiv partenerilor HUB-ului, în foaierul mansardei — BIBLIOTECA DE PRODUSE cu mostre, cataloage, organizate pe categorii. Brandul tău poate deveni partener strategic al HUB-ului prin EXCLUSIVITATEA pe categorie pe care ți-o oferim prin pachetele partener.',
-    cta: 'Descarcă pachetul',
-    accent: '100+ profesioniști',
+    title: t(lang, 'verticals.partnerTitle'),
+    body: t(lang, 'verticals.partnerBody'),
+    accent: t(lang, 'verticals.partnerAccent'),
     icon: '◈',
   },
   {
-    tag: 'EVENIMENT',
+    tag: t(lang, 'verticals.eventTag'),
     interest: 'evenimente',
-    title: 'Săli pentru 65–100 de persoane în centrul Constanței.',
-    body: 'Săli multifuncționale · Lobby. Conferințe, workshop-uri, lansări, spectacole. Calendar activ din septembrie 2026.',
-    cta: 'Înscrie-mă pentru noutăți',
-    accent: '65–100 locuri',
+    title: t(lang, 'verticals.eventTitle'),
+    body: t(lang, 'verticals.eventBody'),
+    accent: t(lang, 'verticals.eventAccent'),
     icon: '◇',
   },
   {
-    tag: 'LAB CLIENT',
+    tag: t(lang, 'verticals.labTag'),
     interest: 'lab',
-    title: 'BIM · LIDAR · Urban Intelligence · Eficiență Energetică.',
-    body: 'Servicii tehnice pentru proiecte de anvergură. Echipamente de ultimă generație. Expertiză complexă SAS cu proiecte naționale.',
-    cta: 'Trimite un brief',
-    accent: '4 servicii tehnice',
+    title: t(lang, 'verticals.labTitle'),
+    body: t(lang, 'verticals.labBody'),
+    accent: t(lang, 'verticals.labAccent'),
     icon: '◉',
   },
 ];
@@ -43,13 +49,13 @@ const cards = [
   <div class="section-container">
 
     <div class="mb-14 text-center">
-      <p class="eyebrow reveal-v mb-4">PENTRU CINE ESTE AI17HUB</p>
+      <p class="eyebrow reveal-v mb-4">{t(lang, 'verticals.eyebrow')}</p>
       <h2
         id="verticals-title"
         class="font-editorial text-sand reveal-v"
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
-        Mai mulți specialiști. O singură comunitate.
+        {t(lang, 'verticals.title')}
       </h2>
     </div>
 
@@ -91,15 +97,14 @@ const cards = [
     <!-- CTA unic la finalul secțiunii -->
     <div class="mt-14 text-center reveal-v">
       <p class="font-sans text-grey-light mb-6" style="font-size: 1rem; line-height: 1.7;">
-        Indiferent de traseu — spațiu de lucru, parteneriat, eveniment sau servicii tehnice —<br class="hidden md:block" />
-        primul pas e o conversație.
+        <RichText lang={lang} k="verticals.closing" brClass="hidden md:block" />
       </p>
       <a
         href="#aplica"
         class="btn-primary inline-flex items-center gap-3"
         style="font-size: 1rem; padding: 1rem 2.5rem; letter-spacing: 0.04em;"
       >
-        Hai să vorbim
+        {t(lang, 'verticals.cta')}
         <span style="font-size: 1.1rem;">→</span>
       </a>
     </div>

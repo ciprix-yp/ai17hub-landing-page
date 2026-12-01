@@ -1,6 +1,13 @@
 ---
 import { Image } from 'astro:assets';
 import { render } from '../lib/renders';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'ro' } = Astro.props;
 
 // Separator grafic între secțiunea narativă și grid-ul de trasee
 // Fundal: fațada clădirii, cu overlay puternic
@@ -13,7 +20,7 @@ import { render } from '../lib/renders';
   <!-- Imagine de fundal -->
   <Image
     src={render('hub-exterior')}
-    alt="Fațada clădirii Avram Iancu 17 — HUB Constanța"
+    alt={t(lang, 'divider.imageAlt')}
     widths={[480, 768, 1280, 1920]}
     sizes="100vw"
     format="webp"
@@ -35,7 +42,7 @@ import { render } from '../lib/renders';
       class="font-sans font-bold text-accent text-center"
       style="font-size: 0.75rem; letter-spacing: 0.28em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,0.9);"
     >
-      Smart Urban Regeneration · Constanța · 2026
+      {t(lang, 'divider.text')}
     </p>
   </div>
 </div>

@@ -2,8 +2,11 @@
 import '../styles/global.css';
 import MotionToggle from '../components/MotionToggle.astro';
 import { firm } from '../lib/firm.js';
+import { t, type Lang } from '../lib/i18n';
 
 interface Props {
+  /** Limba paginii (atributul `lang` și toate textele din layout). Implicit RO. */
+  lang?: Lang;
   title?: string;
   description?: string;
   ogImage?: string;
@@ -14,10 +17,11 @@ interface Props {
 }
 
 const {
+  lang = 'ro',
   noindex = false,
   motion = false,
-  title = 'Avram Iancu 17 · HUB Constanța — Smart Urban Regeneration',
-  description = 'Prima infrastructură mixtă din Dobrogea pentru arhitecți, ingineri, designeri și firme tech. Incubare, Digital Lab, Evenimente, Parteneri B2B. Constanța, 2026.',
+  title = t(lang, 'meta.title'),
+  description = t(lang, 'meta.description'),
   ogImage = 'https://ai17hub.ro/og-image.jpg',
 } = Astro.props;
 
@@ -27,15 +31,15 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'LocalBusiness',
-  name: 'Avram Iancu 17 HUB',
-  description: 'Prima infrastructură mixtă din Dobrogea pentru arhitecți, ingineri, designeri și firme tech.',
+  name: t(lang, 'meta.schemaName'),
+  description: t(lang, 'meta.schemaDescription'),
   url: 'https://ai17hub.ro',
   telephone: '+40 746 123 553',
   email: 'office@ai17hub.ro',
   address: {
     '@type': 'PostalAddress',
-    streetAddress: 'Strada Avram Iancu 17',
-    addressLocality: 'Constanța',
+    streetAddress: t(lang, 'meta.schemaStreet'),
+    addressLocality: t(lang, 'meta.schemaLocality'),
     addressCountry: 'RO',
   },
   parentOrganization: {
@@ -46,7 +50,7 @@ const jsonLd = JSON.stringify({
 ---
 
 <!doctype html>
-<html lang="ro">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -61,14 +65,14 @@ const jsonLd = JSON.stringify({
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalURL} />
-    <meta property="og:title" content="O clădire din 1906. Un hub pentru Constanța de mâine." />
-    <meta property="og:description" content="Aplicații pentru incubare deschise. Spații de lucru, comunitate, Digital Lab BIM·LIDAR·Urban Intelligence." />
+    <meta property="og:title" content={t(lang, 'meta.ogTitle')} />
+    <meta property="og:description" content={t(lang, 'meta.ogDescription')} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Fațada clădirii Avram Iancu 17 din Constanța, viitorul AI17 HUB" />
-    <meta property="og:locale" content="ro_RO" />
-    <meta property="og:site_name" content="AI17 HUB" />
+    <meta property="og:image:alt" content={t(lang, 'meta.ogImageAlt')} />
+    <meta property="og:locale" content={t(lang, 'meta.ogLocale')} />
+    <meta property="og:site_name" content={t(lang, 'meta.siteName')} />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -86,9 +90,9 @@ const jsonLd = JSON.stringify({
   </head>
 
   <body>
-    <a href="#main-content" class="skip-link">Sari la conținut</a>
+    <a href="#main-content" class="skip-link">{t(lang, 'nav.skipLink')}</a>
     <slot />
-    {motion && <MotionToggle />}
+    {motion && <MotionToggle lang={lang} />}
 
     <!-- Lenis smooth scroll — inițializat global -->
     <script>
