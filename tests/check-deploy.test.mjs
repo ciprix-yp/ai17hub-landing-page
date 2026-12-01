@@ -56,12 +56,17 @@ function sandbox(root, script, firmSource) {
   return join(root, 'scripts', 'check-deploy.mjs');
 }
 
-function run(files, env, extra = {}, { firmSource = FIRM_FILLED, script = SCRIPT_SRC, pages = goodPages() } = {}) {
+function run(files, env, extra = {}, { firmSource = FIRM_FILLED, script = SCRIPT_SRC, pages = goodPages(), lead = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'check-deploy-'));
   const dir = join(root, 'dist');
   try {
     const scriptPath = sandbox(root, script, firmSource);
     mkdirSync(dir);
+    // Radacina sandbox-ului joaca rolul radacinii repo-ului (cwd): functions/api/lead.js trebuie sa existe acolo.
+    if (lead) {
+      mkdirSync(join(root, 'functions', 'api'), { recursive: true });
+      writeFileSync(join(root, 'functions', 'api', 'lead.js'), '// fixture\n');
+    }
     if (files) {
       mkdirSync(join(dir, '_astro'));
       for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, '_astro', name), content);
@@ -71,6 +76,7 @@ function run(files, env, extra = {}, { firmSource = FIRM_FILLED, script = SCRIPT
       writeFileSync(join(dir, name), content);
     }
     const result = spawnSync(process.execPath, [scriptPath], {
+      cwd: root,
       env: { PATH: process.env.PATH, DIST_DIR: dir, ...env },
       encoding: 'utf8',
     });
@@ -203,14 +209,48 @@ test('pagina cu o singura valoare partiala (FIRMA_DENUMIRE trunchiata) => esec; 
   const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'index.html': '<footer>Ana "Șoșea" & Fiul</footer>' });
   assert.equal(r.code, 1);
   assert.match(r.out, /index\.html: FIRMA_DENUMIRE/);
-  const missing =run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { pages: {} });
+  const missing = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, ALLOW_NO_EN: '1' }, {}, { pages: {} });
   assert.equal(missing.code, 1);
   assert.match(missing.out, /index\.html: lipseste din dist/);
 });
 
-test('EN inchis (fara dist/en): paginile EN nu se cer', () => {
+test('fara dist/en/index.html => esec, chiar si cu PUBLIC_EN_ENABLED=0 in mediu; doar ALLOW_NO_EN=1 il accepta', () => {
   const { 'en/index.html': _a, 'en/legal/privacy/index.html': _b, ...roOnly } = goodPages();
-  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { pages: roOnly }).code, 0);
+  const noFlag = run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { pages: roOnly });
+  assert.equal(noFlag.code, 1);
+  assert.match(noFlag.out, /en\/index\.html/);
+  const strayEnv = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, PUBLIC_EN_ENABLED: '0' }, {}, { pages: roOnly });
+  assert.equal(strayEnv.code, 1, 'PUBLIC_EN_ENABLED=0 nu e un flag de check:deploy');
+  for (const value of ['0', 'true', 'yes', '']) {
+    assert.equal(run({ 'a.js': REAL_KEY }, { ...PAGES_OK, ALLOW_NO_EN: value }, {}, { pages: roOnly }).code, 1, `ALLOW_NO_EN=${value}`);
+  }
+  assert.equal(run({ 'a.js': REAL_KEY }, { ...PAGES_OK, ALLOW_NO_EN: '1' }, {}, { pages: roOnly }).code, 0);
+});
+
+test('ALLOW_NO_EN=1 nu scuteste paginile EN care exista totusi in dist cu valori gresite', () => {
+  const other = goodPages({ ...ESCAPED, FIRMA_CUI: 'altceva' });
+  const r = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, ALLOW_NO_EN: '1' }, {}, { pages: other });
+  assert.equal(r.code, 1);
+});
+
+test('fara functions/api/lead.js in directorul curent => esec', () => {
+  const r = run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { lead: false });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /functions\/api\/lead\.js/);
+});
+
+test('mutatie: fara cerinta EN, un dist fara engleza trece', () => {
+  const mutant = SCRIPT_SRC.replace("!allowNoEn && !existsSync(join(distDir, 'en', 'index.html'))", 'false');
+  assert.notEqual(mutant, SCRIPT_SRC);
+  const { 'en/index.html': _a, 'en/legal/privacy/index.html': _b, ...roOnly } = goodPages();
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { script: mutant, pages: roOnly }).code, 1, 'mutantul mai pica pe verificarea paginilor EN');
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { script: mutant.replace('!allowNoEn || ', ''), pages: roOnly }).code, 0, 'fara ambele verificari trece');
+});
+
+test('mutatie: fara verificarea lead.js, un deploy din alt director trece', () => {
+  const mutant = SCRIPT_SRC.replace("!existsSync(join('functions', 'api', 'lead.js'))", 'false');
+  assert.notEqual(mutant, SCRIPT_SRC);
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, {}, { script: mutant, lead: false }).code, 0);
 });
 
 test('mutatie: fara verificarea valorilor, un dist cu alte valori trece (testele de mai sus o detecteaza)', () => {

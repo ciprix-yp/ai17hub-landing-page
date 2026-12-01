@@ -7,6 +7,8 @@
 //   secret run ai17hub-site -- pnpm check:deploy
 // Opreste si artefactul cu campuri {{FIRMA_...}} necompletate (textele legale) sau construit cu override-uri de test
 // (AI17_FIRM_TEST, FIRM_*): garda din firm() cade doar in CF_PAGES=1 pe main, iar la deploy manual CF_PAGES lipseste.
+// Cere si dist/en/index.html (ALLOW_NO_EN=1, dat constient la rulare, accepta un build fara engleza) si
+// functions/api/lead.js in directorul curent (ruleaza din radacina repo-ului).
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +33,18 @@ if (testOverrides.length > 0) {
 if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
 if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
 if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm build.`);
+
+// Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);
+// un deploy din alt director ar publica site-ul fara formular.
+if (!existsSync(join('functions', 'api', 'lead.js'))) {
+  fail('nu exista functions/api/lead.js in directorul curent; ruleaza din radacina repo-ului (altfel Functions nu se publica).');
+}
+// Engleza se cere implicit. Se renunta la ea doar printr-un flag dat constient la rularea lui check:deploy
+// (ALLOW_NO_EN=1), nu printr-un PUBLIC_EN_ENABLED=0 ramas din greseala in mediul de build.
+const allowNoEn = process.env.ALLOW_NO_EN === '1';
+if (!allowNoEn && !existsSync(join(distDir, 'en', 'index.html'))) {
+  fail('lipseste en/index.html din dist/: engleza e inchisa (PUBLIC_EN_ENABLED=0?) sau build-ul e incomplet. Daca inchiderea e intentionata, ruleaza cu ALLOW_NO_EN=1.');
+}
 
 const files = readdirSync(assetsDir).filter((name) => name.endsWith('.js'));
 if (files.length === 0) fail(`nu exista fisiere .js in ${assetsDir}.`);
@@ -80,7 +94,7 @@ const PAGES_CHECKED = [
   { page: 'index.html', fields: FOOTER_FIELDS },
   { page: 'legal/confidentialitate/index.html', fields: [...FOOTER_FIELDS, 'FIRMA_SCURT', 'ZOHO_ENTITATE'] },
 ];
-if (existsSync(join(distDir, 'en'))) {
+if (!allowNoEn || existsSync(join(distDir, 'en'))) {
   PAGES_CHECKED.push(
     { page: 'en/index.html', fields: FOOTER_FIELDS },
     { page: 'en/legal/privacy/index.html', fields: [...FOOTER_FIELDS, 'FIRMA_SCURT', 'ZOHO_ENTITATE'] },
