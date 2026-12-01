@@ -182,14 +182,16 @@
     background-color: rgba(0, 230, 118, 0.08);
   }
 
-  /* Voalul hero: pe telefon textul ocupă toată lățimea, deci voalul e aproape uniform (0,80 → 0,60);
-     de la 768 px rămâne gradientul spre dreapta, care lasă imaginea vizibilă lângă text. */
+  /* Voalul hero: pe telefon textul ocupă toată lățimea, deci voalul e aproape uniform (0,85 → 0,68);
+     de la 768 px rămâne gradientul spre dreapta, care lasă imaginea vizibilă lângă text.
+     Valorile sunt cele mai mici găsite care țin subtitlul la ≥ 4,5:1 (p95 al luminanței din spatele textului) pe toate
+     cele 13 randări, la 390×664 și 1280×800. Plafon: 0,86 / 0,80 / 0,70 pe telefon, 0,68 pe desktop. */
   .hero-overlay {
-    background: linear-gradient(to right, rgba(28, 28, 28, 0.80), rgba(28, 28, 28, 0.70) 55%, rgba(28, 28, 28, 0.60));
+    background: linear-gradient(to right, rgba(28, 28, 28, 0.85), rgba(28, 28, 28, 0.78) 55%, rgba(28, 28, 28, 0.68));
   }
   @media (min-width: 768px) {
     .hero-overlay {
-      background: linear-gradient(to right, rgba(28, 28, 28, 0.88) 0%, rgba(28, 28, 28, 0.55) 50%, rgba(28, 28, 28, 0.1) 100%);
+      background: linear-gradient(to right, rgba(28, 28, 28, 0.88) 0%, rgba(28, 28, 28, 0.66) 50%, rgba(28, 28, 28, 0.1) 100%);
     }
   }
 

@@ -152,6 +152,6 @@ test('hero pe telefon: eyebrow în flux deasupra H1, hint de scroll doar de la l
 
 test('voalul hero e clasa .hero-overlay din global.css (fara background inline); sub 768 px e aproape uniform', () => {
   assert.match(HERO_HTML, /class="hero-overlay absolute inset-0 pointer-events-none"\s+style="z-index: 1;"/);
-  assert.match(CSS, /\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.80\), rgba\(28, 28, 28, 0\.70\) 55%, rgba\(28, 28, 28, 0\.60\)\);/);
-  assert.match(CSS, /@media \(min-width: 768px\) \{\s*\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.88\) 0%, rgba\(28, 28, 28, 0\.55\) 50%, rgba\(28, 28, 28, 0\.1\) 100%\);/);
+  assert.match(CSS, /\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.85\), rgba\(28, 28, 28, 0\.78\) 55%, rgba\(28, 28, 28, 0\.68\)\);/);
+  assert.match(CSS, /@media \(min-width: 768px\) \{\s*\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.88\) 0%, rgba\(28, 28, 28, 0\.66\) 50%, rgba\(28, 28, 28, 0\.1\) 100%\);/);
 });
