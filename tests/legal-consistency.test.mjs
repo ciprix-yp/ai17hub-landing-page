@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CONSENT_VERSION } from '../server/lead.js';
 import { DATA_PUBLICARII } from '../src/lib/firm.js';
+import { PRIVACY_EN } from '../src/i18n/legal.en.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 
@@ -68,9 +69,13 @@ test('plasa de log: detectează un apel cu date personale (autotest)', () => {
 
 // D1 activat = se salveaza date personale (inclusiv cheia IP) si pleaca email de confirmare: textele legale de azi
 // spun contrariul. Plasa: nu se poate activa binding-ul fara sa se rescrie politica.
-const D1_ACTIVE = /^[ \t]*\[\[d1_databases\]\]/m;
+// Orice binding D1 necomentat: [[d1_databases]] de top, [[env.<nume>.d1_databases]] (ex. production) sau forma inline.
+const D1_ACTIVE = /^[ \t]*(?:\[\[\s*(?:[\w.-]+\.)?d1_databases\s*\]\]|(?:[\w.-]+\.)?d1_databases\s*=)/m;
 const LEGAL_CLAIMS_NO_D1 = [/nu salvează datele într-o bază de date/, /nu salvăm adresa IP/, /nu trimitem automat un email de confirmare/];
-const d1ConflictsWithPolicy = (wrangler, policy) => D1_ACTIVE.test(wrangler) && LEGAL_CLAIMS_NO_D1.some((claim) => claim.test(policy));
+// Aceleași afirmații în politica EN (src/i18n/legal.en.js).
+const LEGAL_CLAIMS_NO_D1_EN = [/does not save the data in a database/, /We do not store your IP address/, /we do not automatically send a confirmation email/];
+const flatten = (doc) => doc.sections.flatMap((section) => [section.heading, ...section.blocks.flat()]).join('\n');
+const d1ConflictsWithPolicy = (wrangler, policy, claims = LEGAL_CLAIMS_NO_D1) => D1_ACTIVE.test(wrangler) && claims.some((claim) => claim.test(policy));
 
 test('D1 activ în wrangler.toml cât timp politica spune că nu salvăm date / IP / nu confirmăm', () => {
   const wrangler = read('wrangler.toml');
@@ -88,4 +93,27 @@ test('detecția D1: blocul comentat nu contează, cel decomentat contra politici
   assert.equal(d1ConflictsWithPolicy('# [[d1_databases]]\n# binding = "X"', policy), false);
   assert.equal(d1ConflictsWithPolicy('name = "x"\n[[d1_databases]]\nbinding = "LEADS_DB"', policy), true);
   assert.equal(d1ConflictsWithPolicy('[[d1_databases]]', 'politică rescrisă, fără frazele vechi'), false);
+});
+
+test('D1 activ în wrangler.toml (orice secțiune) cât timp politica EN spune că nu salvăm date / IP / nu confirmăm', () => {
+  const wrangler = read('wrangler.toml');
+  const policy = flatten(PRIVACY_EN);
+  for (const claim of LEGAL_CLAIMS_NO_D1_EN) assert.match(policy, claim, `fraza ${claim} nu mai e în politica EN: actualizează testul`);
+  assert.ok(
+    !d1ConflictsWithPolicy(wrangler, policy, LEGAL_CLAIMS_NO_D1_EN),
+    'activarea D1 cere politică nouă (și EN) și versiune nouă de consimțământ',
+  );
+});
+
+test('detecția D1: prinde și [[env.production.d1_databases]], forma inline și spațiile; comentariile nu contează', () => {
+  const policy = 'Site-ul nu salvează datele într-o bază de date.';
+  const policyEn = 'The website does not save the data in a database.';
+  for (const toml of ['[[env.production.d1_databases]]\nbinding = "X"', '  [[ d1_databases ]]', 'd1_databases = [{ binding = "X" }]', '[env.production]\n[[env.production.d1_databases]]']) {
+    assert.equal(d1ConflictsWithPolicy(toml, policy), true, toml);
+    assert.equal(d1ConflictsWithPolicy(toml, policyEn, LEGAL_CLAIMS_NO_D1_EN), true, toml);
+  }
+  for (const toml of ['# [[env.production.d1_databases]]', '# d1_databases = []', 'name = "d1_databases_doc"']) {
+    assert.equal(d1ConflictsWithPolicy(toml, policy), false, toml);
+  }
+  assert.equal(d1ConflictsWithPolicy('[[d1_databases]]', 'rescrisă', LEGAL_CLAIMS_NO_D1_EN), false);
 });
