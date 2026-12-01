@@ -15,6 +15,7 @@ const LIB = readFileSync(new URL('../src/lib/lead-form.js', import.meta.url), 'u
 const SOURCE = `${MARKUP}\n${SCRIPT}`;
 // Textele formularului nu mai sunt in componente: stau in src/i18n/ro.json (aici: varianta RO, cea publicata).
 const RO = JSON.parse(readFileSync(new URL('../src/i18n/ro.json', import.meta.url), 'utf8'));
+const EN_DICT = JSON.parse(readFileSync(new URL('../src/i18n/en.json', import.meta.url), 'utf8'));
 
 /** Cheile obiectului `const <name>: Record<string, string> = { ... }` din scriptul componentei. */
 function recordKeys(name) {
@@ -125,7 +126,7 @@ test('fetch spre /api/lead are redirect: "error" si semnal de timeout (un 301/30
   assert.match(call[0], /signal: controller\.signal/);
 });
 
-test('starea de succes nu promite un email de confirmare catre vizitator', () => {
+test('starea de succes anunta confirmarea pe email (o singura data) si nu promite mai mult', () => {
   const block = SOURCE.match(/<div id="form-success"[\s\S]*?<\/div>\s*<CaptureFormScript lang=\{lang\} \/>/);
   assert.ok(block, 'starea de succes lipseste');
   // Textele stau in ro.json: starea de succes le ia din cheile form.success*.
@@ -137,7 +138,11 @@ test('starea de succes nu promite un email de confirmare catre vizitator', () =>
     .replace(/\{\/?(?:strong|link)\}/g, '')
     .replace(/\s+/g, ' ');
   assert.match(text, /Am primit datele tale\. Te contactăm în maxim 48 de ore, de la office@ai17hub\.ro\./);
-  assert.ok(!/(ți-am trimis|am trimis|vei primi|primești) (un )?(email|mesaj|confirmare)/i.test(text), text);
+  assert.equal(text.match(/Vei primi și o confirmare pe email\./g)?.length, 1, text);
+  assert.ok(!/(ți-am trimis|am trimis|primești) (un )?(email|mesaj|confirmare)/i.test(text), text);
+  // EN: aceeasi promisiune, o singura data, pastrand marcajele
+  assert.equal(EN_DICT['form.successBody'].match(/You will also receive a confirmation email\./g)?.length, 1);
+  for (const dict of [RO, EN_DICT]) assert.equal((dict['form.successBody'].match(/\{strong\}/g) ?? []).length, 1);
 });
 
 test('eroarea tehnica are mailto, tel: si WhatsApp (valorile vin din frontmatter, prin data-*)', () => {

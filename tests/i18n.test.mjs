@@ -202,11 +202,11 @@ test('i18n: PUBLIC_EN_ENABLED — implicit deschis; 0/false/off/no (fără majus
 });
 
 test('i18n: legalLink — EN are confidențialitatea și cookies în engleză; termenii rămân în română, marcați', () => {
-  assert.deepEqual(legalLink('ro', 'privacy'), { href: '/legal/confidentialitate', romanian: false });
-  assert.deepEqual(legalLink('ro', 'cookies'), { href: '/legal/cookies', romanian: false });
-  assert.deepEqual(legalLink('en', 'privacy'), { href: '/en/legal/privacy', romanian: false });
-  assert.deepEqual(legalLink('en', 'cookies'), { href: '/en/legal/cookies', romanian: false });
-  assert.deepEqual(legalLink('en', 'terms'), { href: '/legal/termeni', romanian: true });
+  assert.deepEqual(legalLink('ro', 'privacy'), { href: '/legal/confidentialitate/', romanian: false });
+  assert.deepEqual(legalLink('ro', 'cookies'), { href: '/legal/cookies/', romanian: false });
+  assert.deepEqual(legalLink('en', 'privacy'), { href: '/en/legal/privacy/', romanian: false });
+  assert.deepEqual(legalLink('en', 'cookies'), { href: '/en/legal/cookies/', romanian: false });
+  assert.deepEqual(legalLink('en', 'terms'), { href: '/legal/termeni/', romanian: true });
   assert.equal(homePath('en'), '/en/');
   assert.equal(homePath('ro'), '/');
 });

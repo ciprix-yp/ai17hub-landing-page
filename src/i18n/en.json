@@ -158,7 +158,7 @@
   "form.errorTechnical": "A technical error has occurred. Please email us at {mail}, call us at {tel}, or message us on {wa}.",
   "form.errorCaptcha": "The anti-spam check could not load. Please email us at {mail}, call us at {tel}, or message us on {wa}.",
   "form.successTitle": "Thank you!",
-  "form.successBody": "We’ve received your details. We’ll contact you within 48 hours, from {strong}office@ai17hub.ro{/strong}. If you can’t find the message, please check your spam folder too.",
+  "form.successBody": "We’ve received your details. We’ll contact you within 48 hours, from {strong}office@ai17hub.ro{/strong}. You will also receive a confirmation email. If you can’t find the message, please check your spam folder too.",
   "form.successFollow": "In the meantime, follow us on {link}LinkedIn{/link} and {link}Instagram{/link} for images from the HUB.",
 
   "journal.eyebrow": "PROJECT JOURNAL",

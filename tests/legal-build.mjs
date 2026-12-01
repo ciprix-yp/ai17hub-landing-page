@@ -148,7 +148,7 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
   for (const page of PAGES.filter((p) => p !== 'index.html')) {
     const html = read(dir, page);
     assert.ok(!html.includes('href="#poveste"') && !html.includes('href="#spatii"'), `${page}: fără ancore către secțiuni inexistente`);
-    assert.ok(html.includes('href="/legal/confidentialitate"'), `${page}: linkuri legale`);
+    assert.ok(html.includes('href="/legal/confidentialitate/"'), `${page}: linkuri legale`);
   }
 });
 
@@ -199,7 +199,7 @@ test('bifa din formular: text nou, linkul spre politică sub bifă, în afara et
   const label = html.slice(html.indexOf('<label class="flex items-start gap-3'), html.indexOf('</label>', html.indexOf('id="field-gdpr"')));
   assert.ok(!label.includes('/legal/confidentialitate'), 'eticheta bifei nu conține linkul');
   assert.ok(label.includes('mailto:office@ai17hub.ro'));
-  assert.match(html, /Cum folosim datele:\s*<a href="\/legal\/confidentialitate"[^>]*target="_blank"[^>]*rel="noopener"/);
+  assert.match(html, /Cum folosim datele:\s*<a href="\/legal\/confidentialitate\/"[^>]*target="_blank"[^>]*rel="noopener"/);
   assert.ok(label.includes('required') || html.includes('aria-required="true"'));
 });
 
@@ -247,7 +247,8 @@ test('textele aprobate apar în paginile legale (sondaj pe fraze-cheie)', { time
   for (const phrase of [
     'Noi nu salvăm adresa IP și nu o includem în emailuri.',
     'Domeniu de interes selectat Limba în care ai completat formularul Parametri UTM',
-    'nu trimitem automat un email de confirmare. Site-ul nu salvează datele într-o bază de date.',
+    'îți trimitem automat un singur email de confirmare la adresa din formular, tot prin Resend.',
+    'Site-ul nu salvează datele într-o bază de date.',
     'Dreptul de opoziție: te poți opune oricând',
     '11. Modificări ale politicii',
   ]) assert.ok(conf.includes(phrase), phrase);
@@ -297,7 +298,7 @@ function approvedText(docTitle, values) {
 
 test('paginile legale EN: textul randat coincide cuvânt cu cuvânt cu textele aprobate (11 secțiuni la confidențialitate, 7 la cookies)', { timeout: 300_000 }, () => {
   const dir = filledBuild();
-  const values = { ...FILLED, DATA: '1 December 2026' };
+  const values = { ...FILLED, DATA: '2 December 2026' };
   for (const [page, title, sections] of [
     ['en/legal/privacy/index.html', 'Privacy policy', 11],
     ['en/legal/cookies/index.html', 'Cookie policy', 7],

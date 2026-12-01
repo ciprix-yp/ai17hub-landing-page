@@ -110,7 +110,9 @@ test('cerere valida: 200, rand in D1, notificare + confirmare', async () => {
   assert.equal(mails[0].reply_to, 'ion@firmata.ro');
   assert.deepEqual(mails[1].to, ['ion@firmata.ro']);
   assert.ok(!mails[1].text.includes('Ion Popescu'), 'confirmarea nu contine campurile vizitatorului');
-  assert.match(mails[1].text, /Am primit datele tale\. Te contactăm în maxim 48 de ore/);
+  assert.match(mails[1].text, /Am primit datele trimise prin formularul de pe ai17hub\.ro/);
+  assert.equal(mails[1].subject, 'Îți mulțumim că ne-ai contactat – AI17 HUB');
+  assert.ok(mails[1].html.includes('<html lang="ro">'));
 });
 
 test('validare: coduri pe camp', async () => {
@@ -255,8 +257,8 @@ test('rate limit: cererea de peste plafon de la acelasi IP => 429', async () => 
   assert.equal(other.res.status, 200);
 });
 
-test('fara D1: cererea trece, doar notificarea interna, sincron; nicio confirmare', async () => {
-  const { fetchFn, run } = setup({ LEADS_DB: undefined });
+test('fara D1 si LEAD_CONFIRM=off: cererea trece, doar notificarea interna, sincron; nicio confirmare', async () => {
+  const { fetchFn, run } = setup({ LEADS_DB: undefined, LEAD_CONFIRM: 'off' });
   const { res, json } = await run(makeRequest(validBody()));
   assert.equal(res.status, 200);
   assert.deepEqual(json, { ok: true });
@@ -290,7 +292,7 @@ test('D1 care arunca: rate limit omis, cererea trece prin email', async () => {
     return { ...r, fetchFn: s.fetchFn };
   })();
   assert.equal(res.status, 200);
-  // fara jurnal nu se poate deduplica pe email: doar notificarea pleaca
+  // D1 prezent dar nefunctional: nu se poate deduplica, deci nu se confirma; doar notificarea pleaca (ca inainte)
   assert.equal(resendCalls(fetchFn).length, 1);
 });
 
@@ -686,8 +688,8 @@ test('raspunsurile functiei au CSP restrictiv, HSTS si nosniff', async () => {
   assert.equal(res.headers.get('Content-Security-Policy'), "default-src 'none'; frame-ancestors 'none'");
 });
 
-test('consent_version: politica din 1 decembrie 2026', () => {
-  assert.equal(CONSENT_VERSION, 'confidentialitate-2026-12-01');
+test('consent_version: politica din 2 decembrie 2026', () => {
+  assert.equal(CONSENT_VERSION, 'confidentialitate-2026-12-02');
 });
 
 test('migratia reala: tabela si indexurile; indexul de email serveste interogarea', () => {
@@ -746,7 +748,7 @@ test('plafon global: la 30 de confirmari trimise in ultima ora, urmatoarele se o
   }
 });
 
-test('INSERT esuat (D1 prezent): doar notificarea interna, nicio confirmare', async () => {
+test('INSERT esuat (D1 prezent): doar notificarea interna, nicio confirmare (nici fara dedupe pe email_key)', async () => {
   const real = fakeDb();
   const failingInsert = {
     ...real,

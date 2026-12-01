@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, read, openBuild } from './legal-build.mjs';
+import { build, read, openBuild, textFiles } from './legal-build.mjs';
 import { decodeEntities } from './html-helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -182,13 +182,15 @@ test('EN deschis: sitemap cu / și /en/ și alternate xhtml; fără 404', () => 
 });
 
 const anchors = (html) => tags(html, /<a [^>]*>[^<]*<\/a>/g);
+// Comutatorul de limbă (grupul SWITCH) duce legitim la pagina din cealaltă limbă; verificările „fără link” îl scot.
+const withoutSwitch = (html) => html.replace(SWITCH, '');
 const anchorsTo = (html, path) => anchors(html).filter((t) => attr(t, 'href') === path);
 
 test('EN deschis: din EN, confidențialitatea și cookies duc la paginile EN; termenii doar în română, cu „(in Romanian)” și hreflang="ro"', () => {
   const dir = openBuild();
   for (const page of ['en/index.html', 'en/404.html', 'en/legal/privacy/index.html', 'en/legal/cookies/index.html']) {
     const html = read(dir, page);
-    for (const [path, label] of [['/en/legal/privacy', 'Privacy Policy'], ['/en/legal/cookies', 'Cookie Policy']]) {
+    for (const [path, label] of [['/en/legal/privacy/', 'Privacy Policy'], ['/en/legal/cookies/', 'Cookie Policy']]) {
       const a = anchorsTo(html, path);
       assert.ok(a.length > 0, `${page}: link către ${path}`);
       for (const t of a) {
@@ -196,32 +198,51 @@ test('EN deschis: din EN, confidențialitatea și cookies duc la paginile EN; te
         assert.ok(t.toLowerCase().includes(label.toLowerCase()) && !t.includes('(in Romanian)'), `${page}: ${path} fără marcaj`);
       }
     }
-    const terms = anchorsTo(html, '/legal/termeni');
+    const terms = anchorsTo(html, '/legal/termeni/');
     assert.ok(terms.length > 0, `${page}: link către termeni`);
     for (const t of terms) {
       assert.equal(attr(t, 'hreflang'), 'ro', `${page}: termeni hreflang`);
       assert.ok(t.includes('(in Romanian)'), `${page}: termeni marcajul`);
     }
-    for (const ro of ['/legal/confidentialitate', '/legal/cookies']) assert.equal(anchorsTo(html, ro).length, 0, `${page}: fără ${ro} (RO)`);
+    for (const ro of ['/legal/confidentialitate/', '/legal/cookies/']) assert.equal(anchorsTo(withoutSwitch(html), ro).length, 0, `${page}: fără ${ro} (RO, în afara comutatorului de limbă)`);
   }
   // Din RO, linkurile rămân spre paginile RO, fără marcaj.
   for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
     const html = read(dir, page);
-    for (const path of ['/legal/confidentialitate', '/legal/cookies', '/legal/termeni']) {
+    for (const path of ['/legal/confidentialitate/', '/legal/cookies/', '/legal/termeni/']) {
       for (const t of anchorsTo(html, path)) assert.ok(attr(t, 'hreflang') === undefined && !t.includes('(in Romanian)'), `${page}: ${path}`);
     }
-    assert.equal(anchorsTo(html, '/en/legal/privacy').length + anchorsTo(html, '/en/legal/cookies').length, 0, `${page}: fără linkuri EN legale`);
+    assert.equal(anchorsTo(withoutSwitch(html), '/en/legal/privacy/').length + anchorsTo(withoutSwitch(html), '/en/legal/cookies/').length, 0, `${page}: fără linkuri EN legale (în afara comutatorului de limbă)`);
   }
+});
+
+test('EN deschis: niciun link intern nu duce la o pagină existentă fără slash final (fără 308)', () => {
+  const dir = openBuild();
+  const pages = textFiles(dir).filter((p) => p.endsWith('.html'));
+  assert.ok(pages.length >= 8, 'paginile din dist');
+  for (const file of pages) {
+    for (const a of anchors(readFileSync(file, 'utf8'))) {
+      const href = attr(a, 'href');
+      if (href === undefined || !href.startsWith('/') || href.startsWith('//')) continue;
+      const path = href.split(/[?#]/)[0];
+      if (path === '' || path.endsWith('/')) continue;
+      const page = path.slice(1);
+      assert.ok(!existsSync(join(dir, page, 'index.html')), `${file}: ${href} trebuie să aibă slash final`);
+    }
+  }
+  // Linkurile legale din footer există și au slash (nu trec cu vederea din cauza filtrului de mai sus).
+  const hrefs = anchors(read(dir, 'index.html')).map((a) => attr(a, 'href'));
+  for (const path of ['/legal/confidentialitate/', '/legal/cookies/', '/legal/termeni/']) assert.ok(hrefs.includes(path), path);
 });
 
 test('EN deschis: bifa GDPR din /en/ trimite la /en/legal/privacy, în tab nou', () => {
   const html = read(openBuild(), 'en/index.html');
-  const a = anchorsTo(html, '/en/legal/privacy').filter((t) => attr(t, 'target') === '_blank');
+  const a = anchorsTo(html, '/en/legal/privacy/').filter((t) => attr(t, 'target') === '_blank');
   assert.equal(a.length, 1);
   assert.equal(attr(a[0], 'hreflang'), undefined);
   assert.match(a[0], /rel="noopener"/);
   assert.ok(a[0].includes(EN['form.gdprPolicyLink']));
-  assert.ok(read(openBuild(), 'index.html').includes('<a href="/legal/confidentialitate"'));
+  assert.ok(read(openBuild(), 'index.html').includes('<a href="/legal/confidentialitate/"'));
 });
 
 test('formular: / trimite lang "ro", /en/ trimite lang "en" (din prop-ul formularului); eroarea tehnică (400 invalid) e în limba paginii', () => {

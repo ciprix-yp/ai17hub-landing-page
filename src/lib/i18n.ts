@@ -123,11 +123,14 @@ export const LEGAL_PAIRS: ReadonlyArray<{ ro: string; en: string }> = (Object.ke
   en: LEGAL_EN[page] as string,
 }));
 
-/** Linkul către o pagină legală, pentru limba paginii; `romanian: true` = pagina e în română (EN fără versiune). */
+/**
+ * Linkul către o pagină legală, pentru limba paginii; `romanian: true` = pagina e în română (EN fără versiune).
+ * Cu slash final (forma canonică a paginii), ca linkul să nu treacă prin redirecționarea 308.
+ */
 export function legalLink(lang: Lang, page: LegalPage): { href: string; romanian: boolean } {
   const en = lang === 'en' ? LEGAL_EN[page] : undefined;
-  if (en !== undefined) return { href: en, romanian: false };
-  return { href: LEGAL_RO[page], romanian: lang === 'en' };
+  if (en !== undefined) return { href: withSlash(en), romanian: false };
+  return { href: withSlash(LEGAL_RO[page]), romanian: lang === 'en' };
 }
 
 /** Calea fără slash final (cu excepția rădăcinii), ca `/en` și `/en/` să fie aceeași pagină. */
