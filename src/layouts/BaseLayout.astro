@@ -47,10 +47,20 @@ const jsonLd = JSON.stringify({
   // Aceeași entitate pe ambele limbi (id-ul apare doar când EN e deschis: două pagini descriu aceeași entitate).
   ...(EN_ENABLED ? { '@id': 'https://ai17hub.ro/#business' } : {}),
   name: t(lang, 'meta.schemaName'),
+  // Cele trei forme ale numelui, ca motoarele să le lege de aceeași entitate.
+  alternateName: ['AI17 HUB', 'Avram Iancu 17'],
   description: t(lang, 'meta.schemaDescription'),
+  slogan: t(lang, 'hero.tagline'),
+  // Fișiere din public/ (verificate în teste).
+  image: 'https://ai17hub.ro/og-image.jpg',
+  logo: 'https://ai17hub.ro/logo.jpg',
   url: lang === 'en' ? 'https://ai17hub.ro/en/' : 'https://ai17hub.ro',
   // Limbile firmei, nu ale paginii: ambele pe orice pagină când EN e deschis, doar româna când e închis.
   knowsLanguage: EN_ENABLED ? ['ro', 'en'] : 'ro',
+  knowsAbout:
+    lang === 'en'
+      ? ['Business incubation', 'Building information modeling (BIM)', 'LiDAR', 'Urban intelligence', 'Energy efficiency']
+      : ['Incubare de afaceri', 'Building information modeling (BIM)', 'LIDAR', 'Urban Intelligence', 'Eficiență energetică'],
   telephone: '+40 746 123 553',
   email: 'office@ai17hub.ro',
   address: {

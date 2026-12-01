@@ -90,6 +90,27 @@ test('EN deschis: JSON-LD în limba paginii, cu aceeași structură', () => {
   assert.equal(en.address.addressLocality, 'Constanța');
 });
 
+test('JSON-LD: câmpuri noi în ambele limbi, fișiere reale, fără câmpuri neconfirmate, fără „<” în script', () => {
+  const dir = openBuild();
+  const raw = (html) => html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+  for (const [page, lang, dict] of [['index.html', 'ro', RO], ['en/index.html', 'en', EN]]) {
+    const payload = raw(read(dir, page));
+    assert.ok(!payload.includes('<'), `${page}: „<” neescapat în JSON-LD`);
+    const ld = JSON.parse(payload);
+    assert.deepEqual(ld.alternateName, ['AI17 HUB', 'Avram Iancu 17']);
+    assert.equal(ld.slogan, dict['hero.tagline']);
+    assert.equal(ld.image, 'https://ai17hub.ro/og-image.jpg');
+    assert.equal(ld.logo, 'https://ai17hub.ro/logo.jpg');
+    assert.ok(Array.isArray(ld.knowsAbout) && ld.knowsAbout.length === 5, `${lang}: knowsAbout`);
+    for (const forbidden of ['areaServed', 'sameAs', 'geo', 'openingHours', 'makesOffer']) {
+      assert.ok(!(forbidden in ld), `${page}: ${forbidden} nu e confirmat`);
+    }
+  }
+  for (const file of ['og-image.jpg', 'logo.jpg']) {
+    assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), `public/${file} lipsește`);
+  }
+});
+
 test('EN deschis: comutatorul de limbă în ambele pagini, cu hreflang/lang/aria în limba țintă', () => {
   const dir = openBuild();
   const ro = read(dir, 'index.html').match(SWITCH)?.[0];
