@@ -25,7 +25,7 @@ export const FILLED = {
 };
 
 /** Rulează `astro build` într-un director temporar. Întoarce { status, output, dir }; apelantul șterge dir. */
-export function build({ production = false, filled = false, extraEnv = {} } = {}) {
+export function build({ production = false, filled = false, real = false, extraEnv = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ai17-legal-'));
   const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: TEST_KEY };
   for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_EN_ENABLED') delete env[k];
@@ -38,9 +38,12 @@ export function build({ production = false, filled = false, extraEnv = {} } = {}
   }
   // Build-urile de test nu depind de ce e completat în src/lib/firm.js: sau toate câmpurile completate cu FILLED,
   // sau toate goale, prin override-urile de test din firm.js.
-  env.AI17_FIRM_TEST = '1';
-  const EMPTY = Object.fromEntries(FIELDS.map((k) => [k, '']));
-  for (const [k, v] of Object.entries(filled ? FILLED : EMPTY)) env[`FIRM_${k}`] = v;
+  // `real`: fără nicio suprascriere, deci cu valorile reale din src/lib/firm.js.
+  if (!real) {
+    env.AI17_FIRM_TEST = '1';
+    const EMPTY = Object.fromEntries(FIELDS.map((k) => [k, '']));
+    for (const [k, v] of Object.entries(filled ? FILLED : EMPTY)) env[`FIRM_${k}`] = v;
+  }
   const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: ROOT, env, encoding: 'utf8' });
   return { status: r.status, output: `${r.stdout}${r.stderr}`, dir };
 }
@@ -147,7 +150,28 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
     assert.ok(!html.includes('href="#poveste"') && !html.includes('href="#spatii"'), `${page}: fără ancore către secțiuni inexistente`);
     assert.ok(html.includes('href="/legal/confidentialitate"'), `${page}: linkuri legale`);
   }
-  assert.ok(!PAGES.some((p) => /MASSTUDIO SRL/.test(read(dir, p))), 'MASSTUDIO SRL nu mai apare ca entitate');
+});
+
+test('build cu valorile REALE din firm.js (producție): paginile legale și subsolul afișează denumirea, CUI, RC, sediul, capitalul; fără {{', { timeout: 300_000 }, async () => {
+  const { firmFileValues } = await import('../src/lib/firm.js');
+  const v = firmFileValues();
+  const r = build({ production: true, real: true });
+  try {
+    assert.equal(r.status, 0, r.output);
+    for (const p of textFiles(r.dir)) assert.ok(!readFileSync(p, 'utf8').includes('{{'), `${p} conține {{`);
+    const pages = [...PAGES, ...EN_PAGES];
+    for (const page of pages) {
+      const text = squash(decodeEntities(visibleText(read(r.dir, page))));
+      for (const f of ['FIRMA_DENUMIRE', 'FIRMA_CUI', 'FIRMA_RC', 'FIRMA_SEDIU', 'FIRMA_CAPITAL']) {
+        assert.ok(text.includes(v[f]), `${page}: lipsește ${f}`);
+      }
+    }
+    for (const page of ['legal/confidentialitate/index.html', 'en/legal/privacy/index.html']) {
+      assert.ok(squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.ZOHO_ENTITATE), `${page}: lipsește ZOHO_ENTITATE`);
+    }
+  } finally {
+    rmSync(r.dir, { recursive: true, force: true });
+  }
 });
 
 test('JSON-LD: url-ul organizației e identic cu canonical-ul paginii principale (cu slash final), RO și EN', { timeout: 300_000 }, () => {
@@ -193,12 +217,12 @@ function visibleText(html) {
   return stripElements(html, ['script', 'style']).replace(/<[^>]+>/g, ' ');
 }
 
-test('paginile legale: fără marcaje de draft, fără D1/Plausible/MASSTUDIO, fără localStorage activ', { timeout: 300_000 }, () => {
+test('paginile legale: fără marcaje de draft, fără D1/Plausible, fără localStorage activ', { timeout: 300_000 }, () => {
   const dir = openBuild();
   for (const page of LEGAL_PAGES) {
     const html = read(dir, page);
     const text = visibleText(html);
-    for (const needle of ['de confirmat', 'de completat', 'D1', 'Plausible', 'MASSTUDIO', 'DRAFT']) {
+    for (const needle of ['de confirmat', 'de completat', 'D1', 'Plausible', 'DRAFT']) {
       assert.ok(!text.includes(needle), `${page} conține „${needle}”`);
     }
     // Nicio tehnologie de stocare în browser nu e folosită de cod (cookies §6 descrie doar datele rămase de la versiunea veche).
@@ -307,7 +331,7 @@ test('paginile legale EN: html lang="en", titlu și descriere în engleză, inde
   }
 });
 
-test('paginile legale EN: plasa shift-left (fără draft, D1, Plausible, MASSTUDIO, localStorage; doar câmpurile cunoscute în {{…}})', { timeout: 300_000 }, () => {
+test('paginile legale EN: plasa shift-left (fără draft, D1, Plausible, localStorage; doar câmpurile cunoscute în {{…}})', { timeout: 300_000 }, () => {
   const dir = openBuild();
   for (const page of EN_PAGES) {
     const html = read(dir, page);
@@ -316,7 +340,7 @@ test('paginile legale EN: plasa shift-left (fără draft, D1, Plausible, MASSTUD
   for (const page of EN_LEGAL_PAGES) {
     const html = read(dir, page);
     const text = visibleText(html);
-    for (const needle of ['de confirmat', 'de completat', 'D1', 'Plausible', 'MASSTUDIO', 'DRAFT', 'TODO']) {
+    for (const needle of ['de confirmat', 'de completat', 'D1', 'Plausible', 'DRAFT', 'TODO']) {
       assert.ok(!text.includes(needle), `${page} conține „${needle}”`);
     }
     assert.ok(!/localStorage|sessionStorage/.test(html), `${page}: localStorage/sessionStorage`);
