@@ -60,6 +60,25 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
 
 const fail = (error, status) => jsonResponse({ ok: false, error }, status);
 
+/** Calea exacta a endpointului. */
+export const LEAD_PATH = '/api/lead';
+
+/**
+ * Pages rutează `/api/lead` și `/api/lead/` către aceeași funcție, deci o regulă WAF pe cale exactă s-ar ocoli
+ * cu variante ale căii. Orice cale diferită de LEAD_PATH primește 404 JSON (aceleași antete), înainte de orice altceva.
+ * @param {Request} request
+ * @returns {Response | null} 404 dacă pathname nu e exact LEAD_PATH, altfel null
+ */
+export function rejectOtherPaths(request) {
+  let pathname;
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch (_error) {
+    return fail('not_found', 404);
+  }
+  return pathname === LEAD_PATH ? null : fail('not_found', 404);
+}
+
 /** Un singur rand, fara CR/LF si fara caractere de control (subiecte de email). */
 export const oneLine = (value) => String(value ?? '').replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim();
 
@@ -509,6 +528,8 @@ async function purgeOldIps(db, now) {
  * @returns {Promise<Response>}
  */
 export async function handleLead(request, env, deps = {}) {
+  const wrongPath = rejectOtherPaths(request);
+  if (wrongPath) return wrongPath;
   const fetchFn = deps.fetchFn ?? fetch;
   const now = deps.now ?? (() => new Date());
   const randomId = deps.randomId ?? (() => crypto.randomUUID());

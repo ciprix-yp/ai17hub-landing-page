@@ -426,6 +426,42 @@ test('functions/api/lead.js: alta metoda => 405 Allow POST; POST paseaza waitUnt
   }
 });
 
+test('doar calea exacta /api/lead: variantele primesc 404 JSON, înainte de orice altceva', async () => {
+  const { onRequest, onRequestPost } = await import('../functions/api/lead.js');
+  const fake = fakeFetch();
+  const db = fakeDb();
+  const env = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEADS_DB: db };
+  const paths = ['/api/lead/', '/api/LEAD', '/api/lead//', '/api/lead/x', '/api/%6Cead', '/api/lead%2F'];
+  for (const path of paths) {
+    const request = new Request(`${ORIGIN}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7', Origin: ORIGIN },
+      body: JSON.stringify(validBody()),
+    });
+    const direct = await handleLead(request.clone(), env, { fetchFn: fake, now: () => NOW });
+    assert.equal(direct.status, 404, `handleLead ${path}`);
+    assert.deepEqual(await direct.json(), { ok: false, error: 'not_found' }, path);
+    assert.equal(direct.headers.get('Content-Type'), 'application/json; charset=utf-8', path);
+    assert.equal(direct.headers.get('Cache-Control'), 'no-store', path);
+    assert.match(direct.headers.get('Content-Security-Policy'), /default-src 'none'/, path);
+    const viaPost = await onRequestPost({ request: request.clone(), env, waitUntil: () => {} });
+    assert.equal(viaPost.status, 404, `onRequestPost ${path}`);
+    const viaAny = onRequest({ request: new Request(`${ORIGIN}${path}`, { method: 'GET' }) });
+    assert.equal(viaAny.status, 404, `onRequest GET ${path}`);
+  }
+  assert.equal(fake.calls.length, 0, 'nicio cerere externa');
+  assert.equal(db.rows.length, 0, 'nimic scris');
+  // Query string: pathname ramane exact => cererea e procesata ca de obicei.
+  const withQuery = new Request(`${ORIGIN}/api/lead?x=1`, { method: 'GET' });
+  assert.equal(onRequest({ request: withQuery }).status, 405);
+  const postQuery = new Request(`${ORIGIN}/api/lead?x=1`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    body: '{',
+  });
+  assert.equal((await handleLead(postQuery, env, { fetchFn: fake, now: () => NOW })).status, 400);
+});
+
 test('www.ai17hub.ro e productie; alte hosturi sunt preview', async () => {
   assert.equal(environmentOf('ai17hub.ro'), 'production');
   assert.equal(environmentOf('www.ai17hub.ro'), 'production');
