@@ -67,6 +67,10 @@ test('footer: spațiul de jos pe telefon depășește butonul de pauză, fără 
   const padPx = Number(base.slice(3)) * 4; // Tailwind: 1 unitate = 4 px
   assert.ok(padPx >= bottom + height, `pb ${padPx}px >= ${bottom + height}px (pauză)`);
   assert.ok(tag.includes('sm:pb-28'), 'de la 640 px pauza e jos-stânga: revine la 112 px, fără gol exagerat');
+  // De la 640 px pauza e jos-stânga: bottom 1.5rem (24 px) + înălțime; spațiul md trebuie să o acopere.
+  const mdPad = Number(tag.find((c) => /^md:pb-\d+$/.test(c)).slice(6)) * 4;
+  const smBottom = Number(toggle.match(/\.motion-toggle \{ bottom: ([\d.]+)rem; \}/)[1]) * 16;
+  assert.ok(mdPad >= smBottom + height, `md pb ${mdPad}px >= ${smBottom + height}px (pauză jos-stânga)`);
   const css = toggle.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/@media \(prefers-reduced-motion: reduce\)[\s\S]*$/, '');
   assert.ok(!/display:\s*none/.test(css), 'butonul rămâne vizibil (WCAG 2.2.2); se ascunde doar fără mișcare');
 });

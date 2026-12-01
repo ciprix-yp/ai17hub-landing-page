@@ -182,6 +182,8 @@ test('EN deschis: sitemap cu / și /en/ și alternate xhtml; fără 404', () => 
 });
 
 const anchors = (html) => tags(html, /<a [^>]*>[^<]*<\/a>/g);
+// Comutatorul de limbă (grupul SWITCH) duce legitim la pagina din cealaltă limbă; verificările „fără link” îl scot.
+const withoutSwitch = (html) => html.replace(SWITCH, '');
 const anchorsTo = (html, path) => anchors(html).filter((t) => attr(t, 'href') === path);
 
 test('EN deschis: din EN, confidențialitatea și cookies duc la paginile EN; termenii doar în română, cu „(in Romanian)” și hreflang="ro"', () => {
@@ -202,7 +204,7 @@ test('EN deschis: din EN, confidențialitatea și cookies duc la paginile EN; te
       assert.equal(attr(t, 'hreflang'), 'ro', `${page}: termeni hreflang`);
       assert.ok(t.includes('(in Romanian)'), `${page}: termeni marcajul`);
     }
-    for (const ro of ['/legal/confidentialitate/', '/legal/cookies/']) assert.equal(anchorsTo(html, ro).filter((t) => attr(t, 'hreflang') === undefined).length, 0, `${page}: fără ${ro} (RO, în afara comutatorului de limbă)`);
+    for (const ro of ['/legal/confidentialitate/', '/legal/cookies/']) assert.equal(anchorsTo(withoutSwitch(html), ro).length, 0, `${page}: fără ${ro} (RO, în afara comutatorului de limbă)`);
   }
   // Din RO, linkurile rămân spre paginile RO, fără marcaj.
   for (const page of ['index.html', '404.html', 'legal/termeni/index.html', 'legal/cookies/index.html', 'legal/confidentialitate/index.html']) {
@@ -210,7 +212,7 @@ test('EN deschis: din EN, confidențialitatea și cookies duc la paginile EN; te
     for (const path of ['/legal/confidentialitate/', '/legal/cookies/', '/legal/termeni/']) {
       for (const t of anchorsTo(html, path)) assert.ok(attr(t, 'hreflang') === undefined && !t.includes('(in Romanian)'), `${page}: ${path}`);
     }
-    assert.equal([...anchorsTo(html, '/en/legal/privacy/'), ...anchorsTo(html, '/en/legal/cookies/')].filter((t) => attr(t, 'hreflang') === undefined).length, 0, `${page}: fără linkuri EN legale (în afara comutatorului de limbă)`);
+    assert.equal(anchorsTo(withoutSwitch(html), '/en/legal/privacy/').length + anchorsTo(withoutSwitch(html), '/en/legal/cookies/').length, 0, `${page}: fără linkuri EN legale (în afara comutatorului de limbă)`);
   }
 });
 

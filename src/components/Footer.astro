@@ -46,8 +46,8 @@ const switchHref = compact && EN_ENABLED
   : null;
 ---
 
-{/* Jos pe telefon: 144 px (pb-36) = butonul de pauză (bottom 92 px + 44 px înălțime = 136 px) + 8 px, ca la derulare maximă ultimul rând să rămână deasupra butoanelor fixe; de la 640 px pauza trece jos-stânga și ajung 112 px (pb-28). */}
-<footer class="pt-12 pb-36 sm:pb-28 md:py-16" style="background: #111111;" aria-label={t(lang, 'footer.footerAria')}>
+{/* Jos pe telefon: 144 px (pb-36) = butonul de pauză (bottom 92 px + 44 px înălțime = 136 px) + 8 px, ca la derulare maximă ultimul rând să rămână deasupra butoanelor fixe; de la 640 px pauza trece jos-stânga (bottom 24 px + 44 px = 68 px): 112 px (pb-28), iar de la 768 px 80 px (pb-20). */}
+<footer class="pt-12 pb-36 sm:pb-28 md:pt-16 md:pb-20" style="background: #111111;" aria-label={t(lang, 'footer.footerAria')}>
 
   <div class="section-container">
     {compact && (
