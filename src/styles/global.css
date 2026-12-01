@@ -105,6 +105,14 @@
     box-sizing: border-box;
   }
 
+  /* Titluri editoriale: rânduri echilibrate, interlinie strânsă pentru corp mare */
+  h1.font-editorial,
+  h2.font-editorial,
+  h3.font-editorial {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
   /* Focus visible - accesibilitate */
   :focus-visible {
     outline: 2px solid #00E676;

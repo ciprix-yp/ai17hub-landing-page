@@ -38,7 +38,7 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
         class="font-editorial text-sand mb-4"
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
-        <RichText lang={lang} k="form.title" />
+        <RichText lang={lang} k="form.title" brClass="hidden md:block" />
       </h2>
       <p class="font-sans text-grey-light" style="font-size: 1rem; line-height: 1.7;">
         {hasTurnstileKey ? t(lang, 'form.intro') : t(lang, 'form.introDirect')}

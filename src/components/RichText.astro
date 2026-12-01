@@ -25,7 +25,8 @@ let linkIndex = 0;
 const parts = tSegments(lang, k, params).map((s) => ({ ...s, href: s.type === 'link' ? links[linkIndex++] : undefined }));
 ---
 {parts.map((s) => {
-  if (s.type === 'br') return brClass ? <br class={brClass} /> : <br />;
+  // Cu brClass (br ascuns pe telefon) textul rămâne un singur rând de cuvinte: spațiul ține locul rupturii.
+  if (s.type === 'br') return brClass ? <Fragment><br class={brClass} />{' '}</Fragment> : <br />;
   if (s.type === 'strong') return <strong class={strongClass}>{s.text}</strong>;
   if (s.type === 'link') {
     return linkExternal
