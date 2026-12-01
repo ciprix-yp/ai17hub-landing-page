@@ -13,16 +13,20 @@ interface Props {
 }
 
 const { lang, href, wide = false } = Astro.props;
-const switchBox = `inline-flex items-center justify-center min-h-[44px] ${wide ? 'min-w-[44px]' : 'min-w-[28px]'}`;
+// Ambele limbi în `text-sand` (peste hero, gri-ul ieșea la contrast ~1 pe randările luminoase); limba activă se deosebește
+// prin greutate + subliniere verde (nu doar prin culoare), cea inactivă prin greutate medie și hover cu subliniere.
+const switchBox = `inline-flex items-center justify-center min-h-[44px] ${wide ? 'min-w-[44px]' : 'min-w-[28px]'} text-[13px] text-sand underline-offset-[6px] decoration-2`;
+const activeCls = `${switchBox} font-bold underline decoration-accent`;
+const linkCls = `${switchBox} font-medium hover:underline decoration-sand transition-colors`;
 const targetLang: Lang = lang === 'ro' ? 'en' : 'ro';
 ---
 
 <div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" role="group" aria-label={t(lang, 'nav.langAria')}>
   {lang === 'ro'
-    ? <span class={`${switchBox} text-sand`} aria-current="true">{t(lang, 'nav.langRo')}</span>
-    : <a href={href} class={`${switchBox} text-grey-light hover:text-sand transition-colors`} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langRo')}</a>}
+    ? <span class={activeCls} aria-current="true">{t(lang, 'nav.langRo')}</span>
+    : <a href={href} class={linkCls} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langRo')}</a>}
   <span class="text-grey" aria-hidden="true">·</span>
   {lang === 'en'
-    ? <span class={`${switchBox} text-sand`} aria-current="true">{t(lang, 'nav.langEn')}</span>
-    : <a href={href} class={`${switchBox} text-grey-light hover:text-sand transition-colors`} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langEn')}</a>}
+    ? <span class={activeCls} aria-current="true">{t(lang, 'nav.langEn')}</span>
+    : <a href={href} class={linkCls} hreflang={targetLang} lang={targetLang} aria-label={t(lang, 'nav.langSwitchAria')}>{t(lang, 'nav.langEn')}</a>}
 </div>
