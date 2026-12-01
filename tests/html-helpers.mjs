@@ -32,6 +32,54 @@ export function stripHtmlComments(text) {
   }
 }
 
+const lowerKeepLength = (s) => Array.from(s, (c) => (c.toLowerCase().length === c.length ? c.toLowerCase() : c)).join('');
+const isNameChar = (c) => c !== undefined && /[A-Za-z0-9_-]/.test(c);
+
+/** Indexul lui `<name` / `</name` (fără deosebire de majuscule), urmat de un caracter care nu continuă numele. */
+function findTag(lower, prefix, from) {
+  for (let i = lower.indexOf(prefix, from); i !== -1; i = lower.indexOf(prefix, i + 1)) {
+    if (!isNameChar(lower[i + prefix.length])) return i;
+  }
+  return -1;
+}
+
+/**
+ * Scoate din `html` elementele cu numele date (ex. script, style), cu tot conținutul, fără regex: etichetă de
+ * deschidere cu atribute, închidere `</script >` sau `</script\t\n bar>` (orice până la `>`), majuscule, conținut
+ * cu `<`; un element neînchis se taie până la capăt. Se repetă până nu mai rămâne niciun `<name` (fără reasamblări).
+ */
+export function stripElements(html, names) {
+  let current = html;
+  for (;;) {
+    let next = current;
+    for (const name of names) {
+      let out = '';
+      let from = 0;
+      const lower = lowerKeepLength(next);
+      for (;;) {
+        const open = findTag(lower, `<${name}`, from);
+        if (open === -1) {
+          out += next.slice(from);
+          break;
+        }
+        out += next.slice(from, open);
+        const openEnd = next.indexOf('>', open);
+        const close = openEnd === -1 ? -1 : findTag(lower, `</${name}`, openEnd + 1);
+        const closeEnd = close === -1 ? -1 : next.indexOf('>', close);
+        if (closeEnd === -1) {
+          out += ' ';
+          break;
+        }
+        out += ' ';
+        from = closeEnd + 1;
+      }
+      next = out;
+    }
+    if (next === current) return next;
+    current = next;
+  }
+}
+
 /** Valorile (decodate) ale atributului `name` din toate etichetele din `html`. */
 export function attrValues(html, name) {
   const values = [];

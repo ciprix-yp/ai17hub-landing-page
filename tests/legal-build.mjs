@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeEntities } from './html-helpers.mjs';
+import { decodeEntities, stripElements } from './html-helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
@@ -177,10 +177,7 @@ test('data din pagina de confidențialitate (dist) corespunde DATA_PUBLICARII ș
 });
 
 function visibleText(html) {
-  return html
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ');
+  return stripElements(html, ['script', 'style']).replace(/<[^>]+>/g, ' ');
 }
 
 test('paginile legale: fără marcaje de draft, fără D1/Plausible/MASSTUDIO, fără localStorage activ', { timeout: 300_000 }, () => {
