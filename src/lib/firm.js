@@ -52,11 +52,11 @@ export function firmFileValues() {
 }
 
 /** Data publicării politicilor, ISO. */
-export const DATA_PUBLICARII = '2026-12-03';
+export const DATA_PUBLICARII = '2026-12-02';
 /** Forma afișată în paginile RO. */
-export const DATA_PUBLICARII_RO = '3 decembrie 2026';
+export const DATA_PUBLICARII_RO = '2 decembrie 2026';
 /** Forma afișată în paginile EN (folosită în faza EN). */
-export const DATA_PUBLICARII_EN = '3 December 2026';
+export const DATA_PUBLICARII_EN = '2 December 2026';
 
 /** @param {FirmField} name */
 function resolve(name) {
