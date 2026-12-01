@@ -71,9 +71,22 @@ test('plasa de log: detectează un apel cu date personale (autotest)', () => {
 // spun contrariul. Plasa: nu se poate activa binding-ul fara sa se rescrie politica.
 // Orice binding D1 necomentat: [[d1_databases]] de top, [[env.<nume>.d1_databases]] (ex. production) sau forma inline.
 const D1_ACTIVE = /^[ \t]*(?:\[\[\s*(?:[\w.-]+\.)?d1_databases\s*\]\]|(?:[\w.-]+\.)?d1_databases\s*=)/m;
-const LEGAL_CLAIMS_NO_D1 = [/nu salvează datele într-o bază de date/, /nu salvăm adresa IP/, /nu trimitem automat un email de confirmare/];
+// (Emailul de confirmare nu mai e aici: de la 02.12.2026 pleaca si fara D1, iar politica il declara.)
+const LEGAL_CLAIMS_NO_D1 = [/nu salvează datele într-o bază de date/, /nu salvăm adresa IP/];
 // Aceleași afirmații în politica EN (src/i18n/legal.en.js).
-const LEGAL_CLAIMS_NO_D1_EN = [/does not save the data in a database/, /We do not store your IP address/, /we do not automatically send a confirmation email/];
+const LEGAL_CLAIMS_NO_D1_EN = [/does not save the data in a database/, /We do not store your IP address/];
+
+test('politica declara emailul de confirmare (RO si EN) si nu mai spune ca nu se trimite', () => {
+  const ro = read('src/pages/legal/confidentialitate.astro').replace(/\s+/g, ' ');
+  const en = flatten(PRIVACY_EN).replace(/\s+/g, ' ');
+  assert.ok(!/nu trimitem automat un email de confirmare/.test(ro));
+  assert.ok(!/we do not automatically send a confirmation email/.test(en));
+  assert.match(ro, /îți trimitem automat un singur email de confirmare la adresa din formular, tot prin Resend\. Nu îl folosim pentru marketing și trimitem cel mult unul la 24 de ore/);
+  assert.match(en, /we automatically send you a single confirmation email at the address in the form, also through Resend\. We do not use it for marketing, and we send at most one every 24 hours/);
+  // cheia de idempotenta (hash) pastrata 24 h de Resend e declarata
+  assert.match(ro, /cheie derivată din adresa ta \(un cod hash/);
+  assert.match(en, /key derived from your address \(a hash/);
+});
 const flatten = (doc) => doc.sections.flatMap((section) => [section.heading, ...section.blocks.flat()]).join('\n');
 const d1ConflictsWithPolicy = (wrangler, policy, claims = LEGAL_CLAIMS_NO_D1) => D1_ACTIVE.test(wrangler) && claims.some((claim) => claim.test(policy));
 

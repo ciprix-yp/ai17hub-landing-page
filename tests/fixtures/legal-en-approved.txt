@@ -28,11 +28,12 @@ Your data is used for:
 
 - Contacting you with information about AI17 HUB incubation packages, partnerships, events or services, according to the interest you selected in the form
 - Sending details about the selection calendar and guided visits
+- Sending a single automatic email confirming that we received your message
 - Keeping proof of your consent
 - Understanding which channels work (UTM parameters)
 - Delivering and securing the website and protecting the form against automated messages (spam)
 
-For contacting you and sending you details, the legal basis is the consent you give by ticking the box in the form (Art. 6(1)(a) GDPR). We keep proof of consent so that we can demonstrate it (Art. 7(1) GDPR). For the UTM parameters, the delivery and security of the website and spam protection, the legal basis is our legitimate interest (Art. 6(1)(f) GDPR): knowing which channels work, delivering the website and protecting it.
+For contacting you, sending you details and the automatic confirmation email, the legal basis is the consent you give by ticking the box in the form (Art. 6(1)(a) GDPR). We keep proof of consent so that we can demonstrate it (Art. 7(1) GDPR). For the UTM parameters, the delivery and security of the website and spam protection, the legal basis is our legitimate interest (Art. 6(1)(f) GDPR): knowing which channels work, delivering the website and protecting it.
 
 ### 4. We do not sell or pass on your data
 
@@ -50,7 +51,7 @@ We use the following service providers, which process data on our behalf, with a
 - Resend (Plus Five Five, Inc., USA) — sending the form emails, as a sub-processor
 - Zoho ({{ZOHO_ENTITATE}}) — provider of the office@ai17hub.ro mailbox, with an account in the European region of the service (zoho.eu)
 
-When you submit the form, your data reaches office@ai17hub.ro by email (sent through Resend). After submitting, you see an on-screen message that we have received your data; we do not automatically send a confirmation email. The website does not save the data in a database.
+When you submit the form, your data reaches office@ai17hub.ro by email (sent through Resend). After submitting, you see an on-screen message that we have received your data, and we automatically send you a single confirmation email at the address in the form, also through Resend. We do not use it for marketing, and we send at most one every 24 hours for the same address. To enforce this limit, Resend keeps a key derived from your address (a hash, not the address itself) for 24 hours. The website does not save the data in a database.
 
 Resend is based in the USA and stores the emails there, outside the European Economic Area. The transfer to Resend is based on the standard contractual clauses (Art. 46 GDPR) in the Resend agreement. Resend also participates in the EU-US Data Privacy Framework, recognised by an adequacy decision of the European Commission (Art. 45 GDPR). You can ask us for information about these safeguards, including a copy, at office@ai17hub.ro.
 

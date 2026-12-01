@@ -247,7 +247,8 @@ test('textele aprobate apar în paginile legale (sondaj pe fraze-cheie)', { time
   for (const phrase of [
     'Noi nu salvăm adresa IP și nu o includem în emailuri.',
     'Domeniu de interes selectat Limba în care ai completat formularul Parametri UTM',
-    'nu trimitem automat un email de confirmare. Site-ul nu salvează datele într-o bază de date.',
+    'îți trimitem automat un singur email de confirmare la adresa din formular, tot prin Resend.',
+    'Site-ul nu salvează datele într-o bază de date.',
     'Dreptul de opoziție: te poți opune oricând',
     '11. Modificări ale politicii',
   ]) assert.ok(conf.includes(phrase), phrase);

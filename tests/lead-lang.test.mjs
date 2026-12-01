@@ -1,6 +1,7 @@
 // Câmpul opțional `lang` din corpul cererii: 'ro' sau 'en' (sensibil la majuscule); lipsă sau null => 'ro'; orice
 // altceva => 400 invalid, înainte de siteverify (tokenul nu se consumă). Notificarea către echipă rămâne în română
-// și adaugă rândul „Limba formularului: RO|EN”. Fără D1 (ca la lansare): nicio confirmare către vizitator.
+// și adaugă rândul „Limba formularului: RO|EN”. Fără D1 (ca la lansare) și cu LEAD_CONFIRM=off: aici nu se testează confirmarea
+// (limba ei: tests/lead-confirm.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleLead, notifyEmail, parseLead } from '../server/lead.js';
@@ -35,7 +36,7 @@ function setup() {
     if (hostOf(url) === 'api.resend.com') return new Response('{}', { status: 200 });
     throw new Error(`fetch neasteptat: ${url}`);
   };
-  const env = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEAD_NOTIFY_TO: 'office@ai17hub.ro' };
+  const env = { TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', LEAD_NOTIFY_TO: 'office@ai17hub.ro', LEAD_CONFIRM: 'off' };
   const run = async (body) => {
     const res = await handleLead(makeRequest(body), env, { fetchFn, now: () => NOW, randomId: () => 'id-1', waitUntil: () => {}, sleep: async () => {} });
     return { res, json: await res.json() };
