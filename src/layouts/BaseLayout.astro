@@ -70,13 +70,12 @@ const jsonLd = JSON.stringify({
     {noindex && <meta name="robots" content="noindex" />}
     <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- canonical link nu incarca resurse; SRI nu se aplica -->
     {!noindex && <link rel="canonical" href={canonicalURL} />}
-    {roURL && enURL && (
-      <Fragment>
-        <link rel="alternate" hreflang="ro" href={roURL} />
-        <link rel="alternate" hreflang="en" href={enURL} />
-        <link rel="alternate" hreflang="x-default" href={roURL} />
-      </Fragment>
-    )}
+    <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- link alternate nu incarca resurse; SRI nu se aplica -->
+    {roURL && enURL && <link rel="alternate" hreflang="ro" href={roURL} />}
+    <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- link alternate nu incarca resurse; SRI nu se aplica -->
+    {roURL && enURL && <link rel="alternate" hreflang="en" href={enURL} />}
+    <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- link alternate nu incarca resurse; SRI nu se aplica -->
+    {roURL && enURL && <link rel="alternate" hreflang="x-default" href={roURL} />}
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
