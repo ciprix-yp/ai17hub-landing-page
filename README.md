@@ -29,13 +29,13 @@ pnpm build
 node --test tests/*.test.mjs
 
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
-#    build cu cheia reală -> pnpm check:deploy -> deploy
+#    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)
 secret run ai17hub-site -- pnpm build
 secret run ai17hub-site -- pnpm check:deploy
 ```
 
 `pnpm check:deploy` verifică artefactul, nu doar variabila: cade dacă `dist/_astro/*.js` conține
-cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei). Oprește și artefactul cu câmpuri `{{…}}` necompletate în vreun `.html`/`.js` din `dist/` și mediul cu `AI17_FIRM_TEST` sau `FIRM_*` (deploy manual: acolo `CF_PAGES` lipsește, iar `firm()` nu mai oprește build-ul). Cere și ca toate câmpurile din `src/lib/firm.js` să fie completate în fișier (fără override din mediu) și numește câmpurile goale.
+cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY` (nu afișează chei). Oprește și artefactul cu câmpuri `{{…}}` necompletate în vreun `.html`/`.js` din `dist/` și mediul cu `AI17_FIRM_TEST` sau `FIRM_*` (deploy manual: acolo `CF_PAGES` lipsește, iar `firm()` nu mai oprește build-ul). Cere și ca toate câmpurile din `src/lib/firm.js` să fie completate în fișier (fără override din mediu) și numește câmpurile goale. Cere `dist/en/index.html` (un build fără engleză trece doar cu `ALLOW_NO_EN=1`, dat conștient la rularea lui `check:deploy`) și `functions/api/lead.js` în directorul curent (rulează din rădăcina repo-ului).
 
 ---
 
@@ -46,11 +46,10 @@ Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
 Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpurile, verifică Cloudflare Turnstile
 și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
 Corpul cererii poate avea `lang` (`"ro"` sau `"en"`, implicit `ro` dacă lipsește sau e `null`; orice altă valoare dă 400 `invalid` înainte de Turnstile): formularul de pe `/en/` trimite `en`, iar notificarea către echipă rămâne în română și adaugă rândul „Limba formularului”.
-La lansare D1 e dezactivat (`LEADS_DB` comentat): **nu există rate limit în aplicație** (îl face regula WAF de mai jos)
-și **nu se trimite confirmare către vizitator**; dacă notificarea cade, cererea eșuează (500) și formularul arată contactele.
-Cu D1 activ se adaugă: rate limit per IP în aplicație (atomic; cheia e IPv4 sau prefixul IPv6 /64), jurnalul lead-urilor și
-confirmarea către vizitator, doar din producție, doar pentru lead salvat, o dată la 24h pe același email normalizat
-(litere mici, fără `+tag`, gmail fără puncte) și cel mult 30 pe oră în total.
+La lansare D1 e dezactivat (`LEADS_DB` comentat): nu se trimite confirmare către vizitator; dacă notificarea cade,
+cererea eșuează (500) și formularul arată contactele. Cu D1 activ se adaugă limitarea per IP în aplicație, jurnalul
+lead-urilor și confirmarea către vizitator (detalii și praguri: runbook-ul intern).
+Endpointul răspunde doar pe calea exactă `/api/lead`; orice altă cale (`/api/lead/`, alte majuscule) primește 404 JSON.
 
 ### Medii și valori
 
@@ -66,10 +65,7 @@ confirmarea către vizitator, doar din producție, doar pentru lead salvat, o da
   hostname-ul tokenului să fie egal cu hostul cererii și respinge cheia de test.
 - **Preview**: `TURNSTILE_SECRET_KEY` = secretul oficial de test (din documentația Cloudflare Turnstile, „Testing”; nu-l scrie în repo),
   **fără** `RESEND_API_KEY`; `PUBLIC_TURNSTILE_SITE_KEY` de test la build (cel de test acceptă orice hostname).
-- **WAF** (1 regulă, plan Free): expresia `http.request.uri.path eq "/api/lead"`, numărare per IP, 30 cereri / 10 s, acțiune Block 10 s.
-  Fără D1 e singura limitare de volum.
-- **Redirecturi** (Bulk Redirects): `www.ai17hub.ro` -> `ai17hub.ro` și `ai17hub-landing-page.pages.dev` -> `ai17hub.ro`.
-- **Resend Free** = 100 emailuri/zi, se numără fiecare destinatar; verifică zilnic panoul. La depășire notificarea cade (500).
+- **WAF, redirecturi, cote Resend**: configurația și pragurile sunt în runbook-ul intern (nu se documentează în repo-ul public).
 
 Variabile (nume în `.env.example`):
 
@@ -77,7 +73,7 @@ Variabile (nume în `.env.example`):
 - runtime, secrete (dashboard sau `wrangler pages secret put`): `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`
 - runtime, publice (în `wrangler.toml`, secțiunea `[vars]`): `LEAD_NOTIFY_TO`, `LEAD_FROM`
 
-Numele proiectului Pages este `ai17hub-landing-page` (`wrangler.toml`). Cu un `wrangler.toml` care are
+Site-ul public ai17hub.ro se publică în proiectul Pages `ai17hub`; `name` din `wrangler.toml` (`ai17hub-landing-page`) e alt proiect (vezi „Deploy”). Cu un `wrangler.toml` care are
 `pages_build_output_dir`, dashboard-ul Pages îl tratează ca sursă de adevăr pentru binding-uri:
 jurnalul D1 (`LEADS_DB`, `migrations/0001_lead.sql`) trebuie declarat în `wrangler.toml` după
 `wrangler d1 create`, nu doar în dashboard. Până atunci e dezactivat; pașii sunt în `wrangler.toml`.
@@ -89,17 +85,17 @@ Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTI
 
 - Denumirea, sediul, Reg. Com., CUI, capitalul, entitatea Zoho și data publicării se completează într-un singur loc: `src/lib/firm.js`.
 - Pe Pages, build-ul de producție (`CF_PAGES=1` și branch `main`) pică dacă un câmp e gol și numește câmpurile lipsă; în orice alt build câmpul gol apare ca `{{NUME_CÂMP}}`.
-- Nu scrie o formă juridică în `FIRMA_DENUMIRE` până nu vine CUI-ul clientului.
+- Datele firmei vin de la ANAF (verificate la 01.12.2026) și se actualizează aici la schimbare. `FIRMA_SCURT` e brandul, nu persoana juridică.
 - `CONSENT_VERSION` din `server/lead.js` trebuie ținut în pas cu `DATA_PUBLICARII`: `confidentialitate-AAAA-LL-ZZ` (un test pică dacă diferă). `CONSENT_VERSION` este comun RO/EN: dacă se schimbă textul politicii în orice limbă, se urcă versiunea și `DATA_PUBLICARII`.
 - Pentru teste, `AI17_FIRM_TEST=1` permite suprascrierea câmpurilor din `FIRM_<NUME_CÂMP>`; fără el, suprascrierile sunt ignorate.
 
-## Build pe Cloudflare Pages (de setat de Ciprian)
+## Build pe Cloudflare Pages (de setat de proprietar)
 
 `pnpm build` rulează întâi `scripts/guard-build.mjs`. Doar pe Cloudflare Pages, la producție
 (`CF_PAGES=1` și `CF_PAGES_BRANCH=main`), build-ul pică dacă `PUBLIC_TURNSTILE_SITE_KEY` lipsește sau e cheia
 de test. Local, în CI GitHub, pe preview și pe alte branch-uri nu face nimic.
 
-De setat în dashboard: Pages -> proiectul `ai17hub-landing-page` -> Settings -> Variables and Secrets ->
+De setat în dashboard: Pages -> proiectul `ai17hub` -> Settings -> Variables and Secrets ->
 variabila de **build** `PUBLIC_TURNSTILE_SITE_KEY` (cheia publică reală), la mediul **Production**.
 (`[vars]` din `wrangler.toml` sunt variabile de runtime, nu de build.) Până o setezi, build-ul de producție
 pică intenționat, iar site-ul vechi rămâne live.
@@ -109,7 +105,7 @@ pică intenționat, iar site-ul vechi rămâne live.
 ## Versiunea engleză (`/en/`)
 
 - Textele stau în `src/i18n/ro.json` și `src/i18n/en.json` (aceleași chei; testul `tests/i18n.test.mjs` verifică paritatea). Pagina `/en/` e aceeași pagină, cu `lang="en"`.
-- Implicit engleza e **deschisă**. Pentru a o închide fără cod: setează `PUBLIC_EN_ENABLED=0` (la fel `false`, `off`, `no`) în variabilele de **build** Cloudflare Pages și redeploy.
+- Implicit engleza e **deschisă**. Pentru a o închide fără cod: setează `PUBLIC_EN_ENABLED=0` (la fel `false`, `off`, `no`) în variabilele de **build** Cloudflare Pages și redeploy; `check:deploy` cere atunci `ALLOW_NO_EN=1`.
 - Închisă: nu se generează nicio pagină `/en/**`, dispar comutatorul de limbă, `hreflang="en"` și intrările `/en/` din sitemap; HTML-ul românesc rămâne cel de dinainte de EN.
 - Deschisă, o valoare EN goală oprește build-ul și numește cheia.
 
@@ -117,8 +113,17 @@ pică intenționat, iar site-ul vechi rămâne live.
 
 ## Deploy
 
-Deploy-ul se face manual, cu `wrangler pages deploy dist`, doar cu acordul lui Ciprian
-(după `pnpm build` și `pnpm check:deploy`).
+Publicarea pe ai17hub.ro se face manual, doar cu acordul proprietarului:
+
+1. Build curat din commitul de pe `main` (director `dist/` nou, cu cheia Turnstile reală), apoi `pnpm check:deploy`.
+2. Din **rădăcina repo-ului** (acolo e `functions/`):
+   `wrangler pages deploy dist --project-name ai17hub --branch main`.
+   Fără `--project-name`/`--branch` se publică în alt proiect (cel din `wrangler.toml`) sau doar ca preview; încărcarea
+   prin drag-and-drop în dashboard nu include Functions, deci formularul nu ar merge.
+3. Secretele (`TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`) se pun pe proiectul `ai17hub`, nu pe cel din `wrangler.toml`.
+4. Control după publicare: `GET https://ai17hub.ro/api/lead` trebuie să răspundă 405 cu corp JSON.
+
+Detaliile operaționale: runbook-ul intern.
 
 ---
 
@@ -139,7 +144,7 @@ src/
 │   ├── CaptureForm.astro      # Formular captare → /api/lead
 │   ├── MassStudio.astro       # Social proof + galerie proiecte
 │   ├── Footer.astro           # 4 coloane + bara finală
-│   ├── WhatsAppButton.astro   # Floating button → Anca Stebingăr
+│   ├── WhatsAppButton.astro   # Floating button WhatsApp
 │   └── InfiniteLine.astro     # SVG linia verde animată
 └── pages/
     ├── index.astro            # Pagina principală
@@ -154,7 +159,7 @@ public/fonts/                  # Barlow self-hosted (SIL OFL, vezi OFL.txt)
 
 ## WhatsApp
 
-Butonul floating conectează direct la **Anca Patricița Stebingăr (+40 746 123 553)**  
+Butonul floating deschide WhatsApp către numărul public de contact al proiectului,  
 cu mesaj predefinit:  
 *"Bună! Sunt interesat/ă de AI17 HUB Constanța și aș vrea să aflu mai multe detalii despre proiect și posibilitățile de colaborare."*
 

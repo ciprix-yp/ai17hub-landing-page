@@ -2,6 +2,14 @@ name = "ai17hub-landing-page"
 compatibility_date = "2026-02-25"
 pages_build_output_dir = "./dist"
 
+# ATENTIE: `name` de mai sus NU e proiectul care serveste ai17hub.ro. Site-ul public e in proiectul Pages `ai17hub`.
+# Publicarea pe ai17hub.ro, manual si doar cu acordul proprietarului, dupa build curat din commitul de pe main si
+# `pnpm check:deploy`, din RADACINA repo-ului (acolo e functions/):
+#   wrangler pages deploy dist --project-name ai17hub --branch main
+# Fara --project-name si --branch se publica in alt proiect (cel din `name`) sau doar ca preview. Drag-and-drop in
+# dashboard nu include Functions (formularul n-ar merge). Secretele de mai jos se pun pe proiectul `ai17hub`.
+# Control dupa publicare: GET /api/lead => 405 cu corp JSON.
+
 # Cu un wrangler.toml care are pages_build_output_dir, dashboard-ul Cloudflare Pages il trateaza ca sursa de
 # adevar pentru binding-uri si variabile: ce lipseste de aici nu se mai poate seta din dashboard.
 # Variabile publice (fara secrete); valorile implicite din server/lead.js sunt aceleasi.
@@ -10,11 +18,11 @@ LEAD_NOTIFY_TO = "office@ai17hub.ro"
 LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 
 # Secrete (NU aici): TURNSTILE_SECRET_KEY, RESEND_API_KEY. Se pun din dashboard (Pages -> Settings -> Variables and Secrets)
-# sau cu `wrangler pages secret put <NUME> --project-name ai17hub-landing-page`. Local: .dev.vars (nu se comite)
+# sau cu `wrangler pages secret put <NUME> --project-name ai17hub`. Local: .dev.vars (nu se comite)
 # sau `wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=<cheie de test>`.
 
 # Jurnalul lead-urilor (functions/api/lead.js). Optional: fara binding, formularul merge doar prin email
-# (fara jurnal, fara rate limit si fara confirmare deduplicata; functia loghează un avertisment).
+# (fara jurnal si fara confirmare; functia loghează un avertisment).
 # Binding-ul D1 trebuie declarat AICI (nu doar in dashboard), dupa ce baza exista:
 #   1. wrangler d1 create ai17hub-leads --jurisdiction eu
 #   2. descomenteaza blocul de mai jos si pune database_id-ul primit (un id inventat ar rupe build-ul Pages)
