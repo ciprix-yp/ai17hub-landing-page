@@ -3,10 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { handleLead, normalizeEmail, confirmEmail } from '../server/lead.js';
 import { buildConfirmEmail, confirmIdempotencyKey, CONFIRM_FIRM, CONFIRM_COLORS, CONFIRM_PHONE_LABEL } from '../server/confirm-email.js';
 import { firmFileValues } from '../src/lib/firm.js';
+import { decodeEntities, stripElements } from './html-helpers.mjs';
 
 const ORIGIN = 'https://ai17hub.ro';
 const NOW = new Date('2026-12-02T10:00:00.000Z');
@@ -23,6 +25,22 @@ const req = (payload = body(), origin = ORIGIN) =>
     headers: { 'Content-Type': 'application/json', Origin: origin, 'CF-Connecting-IP': '203.0.113.7' },
     body: JSON.stringify(payload),
   });
+/** D1 pe node:sqlite cu migratia reala (interogarile serverului ruleaza pe SQL adevarat). */
+function newDb() {
+  const raw = new DatabaseSync(':memory:');
+  raw.exec(readFileSync(new URL('../migrations/0001_lead.sql', import.meta.url), 'utf8'));
+  return {
+    prepare(sql) {
+      const st = raw.prepare(sql);
+      return {
+        bind: (...a) => ({
+          first: async () => st.get(...a) ?? null,
+          run: async () => ({ meta: { changes: st.run(...a).changes } }),
+        }),
+      };
+    },
+  };
+}
 const hostOf = (url) => new URL(String(url)).hostname;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -87,7 +105,8 @@ test('confirmare: un singur destinatar (vizitatorul), Reply-To office@, antete a
   assert.deepEqual(c.to, [VISITOR]);
   assert.equal(c.reply_to, 'office@ai17hub.ro');
   assert.deepEqual(c.headers, { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All' });
-  assert.equal(c.subject, 'Îți mulțumim pentru mesaj – AI17 HUB');
+  assert.equal(c.subject, 'Îți mulțumim că ne-ai contactat – AI17 HUB');
+  assert.ok(c.text.split('\n').includes('Îți mulțumim că ne-ai contactat! Am primit datele trimise prin formularul de pe ai17hub.ro.'));
   assert.ok(c.text && c.html);
   assert.ok(!('cc' in c) && !('bcc' in c));
 });
@@ -97,10 +116,12 @@ test('lang=en => subiect si corp in engleza', async () => {
   const { settle } = await s.run(req(body({ lang: 'en' })));
   await settle();
   const c = s.calls[1].body;
-  assert.equal(c.subject, 'Thank you for your message – AI17 HUB');
-  assert.match(c.text, /^Hello,/);
+  assert.equal(c.subject, 'Thank you for contacting us – AI17 HUB');
+  const lines = c.text.split('\n');
+  assert.equal(lines[0], 'Hello,');
+  assert.ok(lines.includes('Thank you for contacting us! We received the details you sent through the form on ai17hub.ro.'));
   assert.ok(c.html.startsWith('<!doctype html>\n<html lang="en">'));
-  assert.ok(c.text.includes('https://ai17hub.ro/en/legal/privacy/'));
+  assert.ok(lines.some((l) => l === 'Privacy policy: https://ai17hub.ro/en/legal/privacy/'));
 });
 
 test('notificarea esueaza => 500 si confirmarea NU pleaca (nici 4xx, nici 5xx)', async () => {
@@ -126,15 +147,60 @@ test('preview: nu pleaca nimic spre Resend (nici notificare, nici confirmare)', 
   assert.equal(s.calls.length, 0);
 });
 
-test('LEAD_CONFIRM=off: notificarea pleaca, confirmarea nu; orice alta valoare nu opreste', async () => {
-  const off = setup({ env: { LEAD_CONFIRM: 'off' } });
-  await (await off.run()).settle();
-  assert.deepEqual(off.calls.map((c) => c.kind), ['notify']);
-  for (const value of [undefined, '', 'on', 'OFF', 'false']) {
+test('LEAD_CONFIRM: off|false|0|no (trim, litere mici) opresc confirmarea; notificarea pleaca; restul nu opreste', async () => {
+  for (const value of ['off', 'OFF', ' Off ', 'false', 'FALSE', '0', 'no', ' No\n']) {
+    const off = setup({ env: { LEAD_CONFIRM: value } });
+    await (await off.run()).settle();
+    assert.deepEqual(off.calls.map((c) => c.kind), ['notify'], `LEAD_CONFIRM=${JSON.stringify(value)}`);
+  }
+  for (const value of [undefined, '', 'on', 'true', '1', 'yes', 'offf']) {
     const s = setup({ env: { LEAD_CONFIRM: value } });
     await (await s.run()).settle();
     assert.deepEqual(s.calls.map((c) => c.kind), ['notify', 'confirm'], `LEAD_CONFIRM=${String(value)}`);
   }
+});
+
+test('LEAD_CONFIRM opreste confirmarea si pe calea CU D1 (inainte de shouldConfirm)', async () => {
+  const s = setup({ env: { LEADS_DB: newDb(), LEAD_CONFIRM: ' OFF ' } });
+  await (await s.run()).settle();
+  assert.deepEqual(s.calls.map((c) => c.kind), ['notify']);
+  const on = setup({ env: { LEADS_DB: newDb() } });
+  await (await on.run()).settle();
+  assert.deepEqual(on.calls.map((c) => c.kind), ['notify', 'confirm']);
+});
+
+test('adrese din domeniul propriu (@ai17hub.ro, orice litere): fara confirmare, cu si fara D1; alt subdomeniu/domeniu nu e exceptat', async () => {
+  for (const email of ['test@ai17hub.ro', 'Office@AI17HUB.RO', 'x+tag@ai17hub.ro']) {
+    for (const env of [{}, { LEADS_DB: newDb() }]) {
+      const s = setup({ env });
+      await (await s.run(req(body({ email })))).settle();
+      assert.deepEqual(s.calls.map((c) => c.kind), ['notify'], `${email} ${Object.keys(env).length ? 'D1' : 'fara D1'}`);
+    }
+  }
+  for (const email of ['x@mail.ai17hub.ro', 'x@ai17hub.com', 'x@notai17hub.ro']) {
+    const s = setup();
+    await (await s.run(req(body({ email })))).settle();
+    assert.deepEqual(s.calls.map((c) => c.kind), ['notify', 'confirm'], email);
+  }
+});
+
+test('notificarea are exact cheile de azi (fara html/headers): from, to, reply_to, subject, text', async () => {
+  const s = setup();
+  await (await s.run()).settle();
+  assert.deepEqual(Object.keys(s.calls[0].body).sort(), ['from', 'reply_to', 'subject', 'text', 'to']);
+});
+
+test('D1 prezent dar INSERT esueaza: NU se confirma (calea fara D1 e doar pentru !db)', async () => {
+  const db = newDb();
+  const broken = { ...db, prepare: (sql) => { if (sql.startsWith('INSERT')) throw new Error('D1 insert jos'); return db.prepare(sql); } };
+  const s = setup({ env: { LEADS_DB: broken } });
+  const out = await capture(async () => {
+    const r = await s.run();
+    await r.settle();
+    return r;
+  });
+  assert.equal(out.result.res.status, 200);
+  assert.deepEqual(s.calls.map((c) => c.kind), ['notify']);
 });
 
 test('payload fara campuri de la vizitator: nume/companie ostile nu apar in corp, subiect, antete sau cheie', async () => {
@@ -193,8 +259,52 @@ test('409 invalid_idempotent_request pe confirmare = deja confirmat: 200, fara r
   // singurul avertisment permis e cel vechi, fara legatura cu confirmarea (lipsa LEADS_DB la lansare)
   const noisy = out.lines.filter(([level, text]) => (level === 'error' || level === 'warn') && !text.includes('LEADS_DB'));
   assert.deepEqual(noisy, []);
-  assert.ok(out.lines.some(([, text]) => text.includes('invalid_idempotent_request')), 'log informativ');
+  assert.ok(out.lines.some(([level, text]) => level === 'log' && text.includes('a primit deja una')), 'log informativ');
   assert.ok(!out.lines.some(([, text]) => text.includes(VISITOR)));
+});
+
+/** Ruleaza o cerere cu raspunsul dat pe confirmare; intoarce { status, confirmCalls, lines } (zgomotul LEADS_DB filtrat). */
+async function confirmWith(resendResponse) {
+  const s = setup({ resend: (c) => (c.kind === 'confirm' ? resendResponse() : new Response('{}', { status: 200 })) });
+  const out = await capture(async () => {
+    const r = await s.run();
+    await r.settle();
+    return r;
+  });
+  return {
+    status: out.result.res.status,
+    confirmCalls: s.calls.filter((c) => c.kind === 'confirm').length,
+    lines: out.lines.filter(([, text]) => !text.includes('LEADS_DB')),
+  };
+}
+
+test('409 concurrent_idempotent_requests: silentios (fara eroare, fara reincercare), log „stare necunoscuta”, nu „a primit deja una”', async () => {
+  const r = await confirmWith(() => new Response('{"name":"concurrent_idempotent_requests"}', { status: 409 }));
+  assert.equal(r.status, 200);
+  assert.equal(r.confirmCalls, 1);
+  assert.deepEqual(r.lines.filter(([level]) => level !== 'log'), []);
+  assert.ok(r.lines.some(([, text]) => text.includes('stare necunoscuta')));
+  assert.ok(!r.lines.some(([, text]) => text.includes('a primit deja una')));
+});
+
+test('alt 409 (resource_locked / fara nume): eroare logata, fara reincercare, raspuns 200', async () => {
+  for (const payload of ['{"name":"resource_locked"}', '{}', 'nu e json']) {
+    const r = await confirmWith(() => new Response(payload, { status: 409 }));
+    assert.equal(r.status, 200, payload);
+    assert.equal(r.confirmCalls, 1, payload);
+    assert.ok(r.lines.some(([level, text]) => level === 'error' && text.includes('409')), payload);
+  }
+});
+
+test('numele de eroare de dedupe cu alt status (422/429/400) = eroare, nu dedupe', async () => {
+  for (const status of [400, 422, 429]) {
+    for (const name of ['invalid_idempotent_request', 'concurrent_idempotent_requests']) {
+      const r = await confirmWith(() => new Response(JSON.stringify({ name }), { status }));
+      assert.equal(r.status, 200);
+      assert.ok(r.lines.some(([level, text]) => level === 'error' && text.includes(String(status))), `${status} ${name}`);
+      assert.ok(!r.lines.some(([level, text]) => level === 'log' && /omisa/.test(text)), `${status} ${name}`);
+    }
+  }
 });
 
 test('409 pe NOTIFICARE ramane eroare (nu e tratat ca dedupe): 500', async () => {
@@ -277,20 +387,18 @@ test('promisiunea waitUntil nu cade niciodata (chiar daca derivarea cheii arunca
 test('continut: html si text spun acelasi lucru; link-urile din html sunt si in text', () => {
   for (const lang of ['ro', 'en']) {
     const { text, html } = buildConfirmEmail(lang);
-    const plain = html
-      .replace(/<(title|style)[\s\S]*?<\/\1>/g, '')
-      .replace(/<[^>]+>/g, '\n')
-      .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    // etichetele se scot cu stripElements (fara regex), apoi fiecare eticheta ramasa devine linie noua
+    const plain = decodeEntities(stripElements(html, ['title', 'style']).split('<').map((part, i) => (i === 0 ? part : part.slice(part.indexOf('>') + 1))).join('\n'));
     const blocks = plain.split('\n').map((l) => l.trim()).filter(Boolean);
-    const textBlob = text.replace(/\s+/g, ' ');
+    const textTokens = new Set(text.split(/\s+/));
     // fiecare paragraf paragraf din html (in afara de etichetele linkurilor) apare in text
     for (const line of text.split('\n').filter((l) => l.length > 30 && !l.includes('http'))) {
       assert.ok(blocks.some((b) => b.includes(line.trim()) || line.includes(b)), `${lang}: lipseste din html: ${line}`);
     }
     for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
-      const decoded = href.replace(/&amp;/g, '&');
-      if (decoded.startsWith('tel:')) assert.ok(textBlob.includes(CONFIRM_PHONE_LABEL));
-      else assert.ok(textBlob.includes(decoded), `${lang}: ${decoded} lipseste din text`);
+      const decoded = decodeEntities(href);
+      if (decoded.startsWith('tel:')) assert.ok(text.split('\n').some((l) => l.endsWith(`: ${CONFIRM_PHONE_LABEL}`)));
+      else assert.ok(textTokens.has(decoded), `${lang}: ${decoded} lipseste din text (token exact)`);
     }
     assert.ok(html.includes('max-width:560px'));
     assert.ok(!/<(img|link|script|style|iframe)\b/i.test(html), 'fara imagini, fonturi, scripturi sau urmarire');
@@ -320,9 +428,11 @@ test('continut: linkurile (WhatsApp, site, politica, telefon) = cele din site; m
   ]) {
     const { text, html } = buildConfirmEmail(lang);
     const wa = `https://wa.me/40746123553?text=${encodeURIComponent(dict['whatsapp.message'])}`;
-    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(([, h]) => h.replace(/&amp;/g, '&'));
+    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(([, h]) => decodeEntities(h));
     assert.deepEqual(hrefs, ['tel:+40746123553', wa, site, policy]);
-    for (const url of [wa, site, policy]) assert.ok(text.split('\n').some((l) => l.endsWith(url)), url);
+    const lines = new Set(text.split('\n'));
+    const labels = lang === 'ro' ? { site: 'Site', policy: 'Politica de confidențialitate' } : { site: 'Website', policy: 'Privacy policy' };
+    for (const line of [`WhatsApp: ${wa}`, `${labels.site}: ${site}`, `${labels.policy}: ${policy}`]) assert.ok(lines.has(line), line);
     assert.ok(text.includes('+40 746 123 553'));
     assert.ok(text.includes('48'));
   }
@@ -330,11 +440,16 @@ test('continut: linkurile (WhatsApp, site, politica, telefon) = cele din site; m
 
 test('continut: texte cerute (RO/EN), fara marketing; limba necunoscuta => RO', () => {
   const ro = buildConfirmEmail('ro');
-  assert.ok(ro.text.includes('Dacă nu tu ai completat formularul, ignoră acest mesaj sau scrie-ne la office@ai17hub.ro și ștergem adresa.'));
+  assert.ok(ro.text.includes('Dacă nu tu ai completat formularul, ignoră acest mesaj sau scrie-ne la office@ai17hub.ro și îți ștergem adresa din evidențele noastre.'));
   assert.ok(ro.text.includes('Echipa AI17 HUB'));
   assert.ok(ro.text.includes('Îți răspundem în cel mult 48 de ore, de la office@ai17hub.ro.'));
   const en = buildConfirmEmail('en');
-  assert.ok(en.text.includes('If you did not fill in the form, please ignore this message or write to us at office@ai17hub.ro and we will delete your address.'));
+  assert.ok(en.text.includes('If you did not fill in the form, please ignore this message or write to us at office@ai17hub.ro and we will delete your address from our records.'));
+  for (const { html } of [ro, en]) {
+    assert.ok(html.includes('<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">'));
+    assert.ok(html.includes('>AI17 HUB</p>') && html.includes('height:3px') && html.includes('background:#00E676'));
+    assert.equal(html.split('display:inline-block;padding:4px 0;').length - 1, 3, 'trei linkuri in lista cu tinta mai mare');
+  }
   assert.ok(en.text.includes('The AI17 HUB team'));
   const enReply = 'We will reply within 48 hours from office@ai17hub.ro.';
   assert.ok(en.text.includes(enReply) && en.html.includes(enReply), 'EN: acelasi text in text si html');
@@ -357,21 +472,7 @@ test('continut: contrast WCAG AA pentru text si linkuri pe fundalul deschis', ()
 });
 
 test('cu D1: confirmarea foloseste acelasi continut RO/EN, cheia pe id-ul lead-ului, nu pe email', async () => {
-  const { DatabaseSync } = await import('node:sqlite');
-  const raw = new DatabaseSync(':memory:');
-  raw.exec(readFileSync(new URL('../migrations/0001_lead.sql', import.meta.url), 'utf8'));
-  const db = {
-    prepare(sql) {
-      const st = raw.prepare(sql);
-      return {
-        bind: (...a) => ({
-          first: async () => st.get(...a) ?? null,
-          run: async () => ({ meta: { changes: st.run(...a).changes } }),
-        }),
-      };
-    },
-  };
-  const s = setup({ env: { LEADS_DB: db } });
+  const s = setup({ env: { LEADS_DB: newDb() } });
   await (await s.run(req(body({ lang: 'en' })))).settle();
   const confirm = s.calls.find((c) => c.kind === 'confirm');
   assert.ok(confirm);

@@ -259,10 +259,28 @@ const recipients = (value) => {
   return list.length > 0 ? list : [DEFAULT_TO];
 };
 
-/** Erorile 409 Resend care, pe confirmare, inseamna „casuta are deja una in ultimele 24 h”. */
-const IDEMPOTENCY_CONFLICTS = new Set(['invalid_idempotent_request', 'concurrent_idempotent_requests']);
+/**
+ * Erorile 409 Resend tratate silentios DOAR pe confirmarea fara D1 (mesaje fixe, fara date personale):
+ * `invalid_idempotent_request` = cheia (aceeasi casuta) a fost folosita in 24 h cu alt corp => deja confirmat;
+ * `concurrent_idempotent_requests` = o cerere cu aceeasi cheie e in curs => stare necunoscuta (poate a plecat, poate nu).
+ * Orice alt 409 sau alt status ramane eroare.
+ */
+const IDEMPOTENCY_CONFLICTS = new Map([
+  ['invalid_idempotent_request', 'lead: confirmare omisa, casuta a primit deja una in ultimele 24 h'],
+  ['concurrent_idempotent_requests', 'lead: confirmare omisa, stare necunoscuta (o cerere cu aceeasi cheie e in curs)'],
+]);
 
-const defaultSleep =(ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Valorile LEAD_CONFIRM care opresc confirmarea (dupa trim + litere mici): tolerant la scriere in dashboard / wrangler.toml. */
+const CONFIRM_OFF_VALUES = new Set(['off', 'false', '0', 'no']);
+const OWN_EMAIL_DOMAIN = 'ai17hub.ro';
+
+/** Confirmarea se trimite doar daca nu e oprita (LEAD_CONFIRM) si adresa nu e din domeniul propriu (fara bucle/zgomot). */
+function confirmWanted(env, lead) {
+  if (CONFIRM_OFF_VALUES.has(String(env.LEAD_CONFIRM ?? '').trim().toLowerCase())) return false;
+  return lead.emailKey.slice(lead.emailKey.lastIndexOf('@') + 1) !== OWN_EMAIL_DOMAIN;
+}
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Numele erorii Resend (ex. `daily_quota_exceeded`), doar daca are forma asteptata: niciodata mesajul (poate contine adrese). */
 async function resendErrorName(response) {
@@ -282,9 +300,9 @@ async function resendErrorName(response) {
  * IN PARALEL (sendBoth), deci 17 s in total pe calea waitUntil. Pe calea sincrona (fara D1) se aduna siteverify (8 s):
  * 8 + 17 = 25 s din cele 30 s ale clientului.
  * 409 la reincercare (`concurrent_idempotent_requests`): daca primul apel a expirat la noi dar Resend il mai
- * proceseaza, a doua cerere cu aceeasi cheie poate primi 409. Se trateaza ca orice 4xx: EROARE vizibila (cererea
- * esueaza pe calea sincrona, se noteaza in email_error pe cea cu D1), niciodata succes fals; e preferabil unui email
- * dublu sau unui succes neverificat.
+ * proceseaza, a doua cerere cu aceeasi cheie poate primi 409. Pe NOTIFICARE si pe confirmarea cu D1 se trateaza ca
+ * orice 4xx: EROARE vizibila (cererea esueaza pe calea sincrona, se noteaza in email_error pe cea cu D1), niciodata
+ * succes fals. Doar confirmarea fara D1 (`dedupe409`) trateaza silentios cele doua 409 din IDEMPOTENCY_CONFLICTS.
  * @returns {Promise<boolean>} true daca a plecat efectiv; false daca a fost doar logat
  */
 async function sendEmail(
@@ -328,9 +346,9 @@ async function sendEmail(
     const name = await resendErrorName(response);
     // Confirmarea fara D1: aceeasi cheie (aceeasi casuta) in 24 h => Resend raspunde 409. Nu e eroare: casuta a primit
     // deja confirmarea (payload diferit, `invalid_idempotent_request`) sau una e in curs (`concurrent_idempotent_requests`).
-    const conflictCode = IDEMPOTENCY_CONFLICTS.has(name) ? name : '';
-    if (dedupe409 && response.status === 409 && conflictCode) {
-      console.log(`lead: confirmare omisa, casuta a primit deja una in ultimele 24 h (${conflictCode})`);
+    const conflictNote = dedupe409 && response.status === 409 ? IDEMPOTENCY_CONFLICTS.get(name) : undefined;
+    if (conflictNote) {
+      console.log(conflictNote);
       return false;
     }
     console.error(['lead: Resend', kind, 'a raspuns', response.status, name].filter(Boolean).join(' '));
@@ -664,8 +682,8 @@ export async function handleLead(request, env, deps = {}) {
   }
 
   if (stored) {
-    // Decizia de confirmare se ia dupa INSERT; fara D1 sau fara lead salvat nu se confirma niciodata.
-    lead.sendConfirm = await shouldConfirm(db, lead, now);
+    // Cu D1 si lead salvat: decizia (comutator, domeniu propriu, dedupe pe email_key, plafon) se ia dupa INSERT.
+    lead.sendConfirm = confirmWanted(env, lead) && (await shouldConfirm(db, lead, now));
     waitUntil(sendBoth(env, fetchFn, lead, now, sleep));
     return okResponse();
   }
@@ -678,7 +696,8 @@ export async function handleLead(request, env, deps = {}) {
     return fail('server', 500);
   }
   // Confirmarea catre vizitator pleaca DOAR dupa o notificare reusita, in fundal (nu intarzie si nu schimba raspunsul).
-  // Fara stocare: dedupe-ul e cheia de idempotenta Resend (max. o confirmare / 24 h / casuta). Oprire: LEAD_CONFIRM=off.
-  if (env.LEAD_CONFIRM !== 'off') waitUntil(sendConfirmNoDb(env, fetchFn, lead, sleep));
+  // Fara stocare: dedupe-ul e cheia de idempotenta Resend (max. o confirmare / 24 h / casuta). Doar daca D1 lipseste:
+  // cu D1 prezent dar INSERT esuat nu se confirma (ca inainte). Oprire: LEAD_CONFIRM (vezi confirmWanted).
+  if (!db && confirmWanted(env, lead)) waitUntil(sendConfirmNoDb(env, fetchFn, lead, sleep));
   return okResponse();
 }

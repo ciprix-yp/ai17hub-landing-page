@@ -269,7 +269,8 @@ test('D1 prezent dar cade, Resend functioneaza => 200 (notificarea e urma), fara
       throw new Error('D1 indisponibil');
     },
   };
-  const { fetchFn, run } = setup({ env: { LEADS_DB: brokenDb } });
+  // LEAD_CONFIRM nesetat (confirmare pornita): D1 prezent dar nefunctional => tot nu se confirma
+  const { fetchFn, run } = setup({ env: { LEADS_DB: brokenDb, LEAD_CONFIRM: undefined } });
   const { res, json } = await quiet(() => run());
   assert.equal(res.status, 200);
   assert.deepEqual(json, { ok: true });
