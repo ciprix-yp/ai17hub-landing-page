@@ -4,11 +4,24 @@ import { getCollection } from 'astro:content';
 import { assertValidContent, keyFromFilePath, langFromFilePath, type ContentLang } from './content-validate.ts';
 import { COLLECTIONS, type CollectionName } from './content-schemas.ts';
 
+/**
+ * Cheia unei imagini pentru paritatea RO/EN. `image.src` ar înregistra imaginea ca referită și ar emite în `dist/` fișierul
+ * original (ex. un JPG de ~170 KB nefolosit, lângă variantele WebP); de aceea citim sursa brută, netrackuită, pe care Astro o
+ * expune sub `Symbol.for('astro:image-asset:raw-src')` (vezi `getUntrackedImage` în astro/dist/assets/utils/image-asset.js).
+ * Fără simbol (alt tip de valoare), cădem pe `src`.
+ */
+const RAW_SRC = Symbol.for('astro:image-asset:raw-src');
+function imageKey(image: unknown): string {
+  if (typeof image !== 'object' || image === null) return String(image ?? '');
+  const raw = (image as Record<symbol, unknown>)[RAW_SRC];
+  return String(raw ?? (image as { src?: unknown }).src ?? '');
+}
+
 /** Câmpurile `archive` care trebuie să coincidă în RO și EN: tipul, data și fișierele foto (în ordine). */
 function archiveParity(data: unknown): Record<string, string> | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   const { kind, date, photos } = data as { kind?: unknown; date?: unknown; photos?: unknown };
-  const files = Array.isArray(photos) ? photos.map((p: { image?: { src?: unknown } }) => String(p.image?.src ?? '')) : [];
+  const files = Array.isArray(photos) ? photos.map((p: { image?: unknown }) => imageKey(p.image)) : [];
   return { kind: String(kind), date: String(date), photos: files.join(' | ') };
 }
 

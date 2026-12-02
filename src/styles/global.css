@@ -87,13 +87,15 @@
 }
 
 /* Înălțimea antetului fix (NavBar.astro), sursa unică pentru tot ce trebuie să stea sub el (padding-ul hero-ului, scroll-margin).
-   Măsurată: 84 px pe un rând (de la 640 px), 112 px pe două rânduri (sub 640 px). La schimbarea antetului se actualizează aici. */
+   Măsurată în browser (tests/nav-height-browser.mjs, pe /, /en/, /evenimente/, /en/events/, la 320–1440 px, la scroll 0 și după scroll):
+   86 px pe un rând (de la 640 px), 114 px pe două rânduri (sub 640 px). Include linia de 1 px de sub antet (#nav-line) și,
+   după scroll, bordura de 1 px. La schimbarea antetului se actualizează aici; testul din browser pică dacă antetul real depășește valoarea. */
 :root {
-  --nav-h: 112px;
+  --nav-h: 114px;
 }
 @media (min-width: 640px) {
   :root {
-    --nav-h: 84px;
+    --nav-h: 86px;
   }
 }
 

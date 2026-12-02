@@ -1,7 +1,7 @@
 // Ancorele de secțiune nu trebuie să rămână sub antetul fix (NavBar.astro, hide-on-scroll: la scroll în sus reapare).
 // Contract pe sursă: regula `section[id]` din global.css scade un offset din --nav-h, iar fiecare secțiune cu id are
 // padding sus suficient ca titlul să rămână sub antet la cele trei intervale de lățime (nav-h și padding se schimbă la
-// 640 px și, pentru padding, la 768 px). Măsurătoarea reală în browser: vezi mesajul commit-ului.
+// 640 px și, pentru padding, la 768 px). Măsurătoarea reală în browser (antet vs --nav-h): tests/nav-height-browser.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

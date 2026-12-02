@@ -190,6 +190,106 @@ test('doar un eveniment (fără premii și nominalizări): niciun urmă de secț
   }
 });
 
+test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO, în ordine; JSON-LD cu exact 2 premii; fără „Grand Award” / „40%”', { timeout: 300_000 }, () => {
+  const r = build({ root: ROOT });
+  dirs.push(r.dir);
+  assert.equal(r.status, 0, r.output);
+  const T = {
+    ro: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: '4 decembrie 2026', d2: '29 septembrie 2026' },
+    en: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: 'December 4, 2026', d2: 'September 29, 2026' },
+  };
+  for (const [lang, L] of Object.entries(LANGS)) {
+    const t = T[lang];
+    const events = read(r.dir, L.events);
+    const text = visibleText(events);
+    assert.ok(events.includes('id="events-honors-title"'), `${lang}: secțiunea de premii`);
+    const idx = [t.share, t.office, t.impact, t.fomo].map((s) => text.indexOf(s));
+    assert.ok(idx.every((i) => i >= 0), `${lang}: toate intrările apar: ${idx}`);
+    assert.deepEqual([...idx].sort((a, b) => a - b), idx, `${lang}: ordinea SHARE, Office, Impact, FOMO`);
+    assert.ok(text.includes(t.d1) && text.includes(t.d2), `${lang}: datele afișate`);
+    // SHARE: ceremonia de pe 4 decembrie e la Royal Academy of Arts (nu la Barbican); DEVO, forma din articolul oficial.
+    assert.ok(text.includes('Royal Academy of Arts') && text.includes('SHARE Architecture Festival & Awards'), `${lang}: locul ceremoniei SHARE`);
+    assert.ok(text.includes('DEVO 2026 – Major Construction and Development Forum'), `${lang}: forma oficială DEVO`);
+    assert.ok(!text.includes('Projects Forum'), `${lang}: „Projects Forum” nu e forma oficială`);
+    assert.match(text, lang === 'ro' ? /ceremonia din 4 decembrie 2026, la Royal Academy of Arts/ : /ceremony on December 4, 2026, at the Royal Academy of Arts/, `${lang}: ceremonia e la Royal Academy of Arts`);
+    // linkuri oficiale externe
+    for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/projects/avram-iancu-17-hub/']) {
+      assert.ok(events.includes(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);
+    }
+    // poza portret: WebP generat, raport 3:4
+    const main = events.slice(events.indexOf('<main'), events.indexOf('</main>'));
+    const imgs = [...main.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    assert.equal(imgs.length, 1, `${lang}: o singură poză (premiul Office)`);
+    assert.match(imgs[0], /srcset="[^"]*\.webp[^"]*"/);
+    assert.match(imgs[0], /width="480"/);
+    assert.match(imgs[0], /height="640"/);
+    // pagina principală: secțiunea compactă cu „Vezi toate”
+    const section = read(r.dir, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
+    assert.ok(section, `${lang}: secțiunea pe pagina principală`);
+    assert.match(section, new RegExp(`<a href="${L.eventsPath}"[^>]*>\\s*${L.viewAll}\\s*</a>`));
+    assert.equal([...section.matchAll(/<li /g)].length, 3, `${lang}: 3 intrări (SHARE + 2 premii)`);
+    // JSON-LD: exact cele 2 premii câștigate, nu și SHARE
+    for (const file of [L.home, L.events]) {
+      const withAward = ldBlocks(read(r.dir, file)).filter((b) => 'award' in b);
+      assert.equal(withAward.length, 1, `${file}: un nod cu award`);
+      assert.equal(withAward[0].award.length, 2, `${file}: exact 2 premii`);
+      assert.ok(withAward[0].award[0].startsWith(t.office) && withAward[0].award[1].startsWith(t.impact), `${file}: ordinea premiilor`);
+      assert.ok(!JSON.stringify(withAward[0].award).includes('SHARE'), `${file}: SHARE nu e premiu câștigat`);
+    }
+  }
+  // Absențe în conținutul build-ului (nu în CSS, unde „40%” apare în keyframes): „Grand Award” (= Project of the Year, alt proiect) și cifra fără sursă.
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  for (const f of walk(r.dir).filter((p) => /\.(?:html|xml|json|txt)$/.test(p))) {
+    const s = readFileSync(f, 'utf8');
+    assert.ok(!/Grand Award/i.test(s), `${f}: „Grand Award”`);
+    assert.ok(!/40\s*%/.test(s), `${f}: „40%”`);
+  }
+  // Doar variantele WebP ale pozei: JPG-ul original (~170 KB) nu trebuie emis în dist/_astro (un upgrade Astro care schimbă simbolul
+  // intern `astro:image-asset:raw-src`, folosit în src/lib/content.ts, l-ar readuce în tăcere). Pozele trebuie să fie totuși acolo.
+  const astroFiles = readdirSync(join(r.dir, '_astro'));
+  const premii = astroFiles.filter((n) => n.startsWith('premii-romanian-awards-2026.'));
+  assert.ok(premii.some((n) => n.endsWith('.webp')), 'variantele WebP ale pozei lipsesc din dist/_astro');
+  assert.deepEqual(premii.filter((n) => /^premii-romanian-awards-2026\.[^_.]+\.jpg$/.test(n)), [], 'JPG-ul original nu trebuie emis în dist/_astro');
+});
+
+test('poze pe card: o singură poză portret => 3:4 fără decupare; o singură poză peisaj și un set mixt rămân în grila 4:3', { timeout: 300_000 }, () => {
+  const portrait = '../../assets/uploads/premii-romanian-awards-2026.jpg';
+  const landscape = '../../assets/renders/hub-exterior.jpg';
+  const item = (p, i) => `  - image: "${p}"\n    alt: "ALT${i + 1}"\n`;
+  const photos = (...paths) => 'photos:\n' + paths.map((p, i) => item(p, i)).join('');
+  const dir = buildWith([
+    { key: 'solo-portret', kind: 'award', date: '2026-11-03', photos: photos(portrait) },
+    { key: 'solo-peisaj', kind: 'award', date: '2026-11-02', photos: photos(landscape) },
+    { key: 'mixt', kind: 'award', date: '2026-11-01', photos: photos(portrait, landscape) },
+  ]);
+  for (const [lang, L] of Object.entries(LANGS)) {
+    const honors = read(dir, L.events).match(/<section[^>]*aria-labelledby="events-honors-title"[\s\S]*?<\/section>/)[0];
+    const card = (key) => honors.split('<article').find((a) => a.includes(awardTitle(lang, key)));
+    const [solo, peisaj, mixt] = ['solo-portret', 'solo-peisaj', 'mixt'].map(card);
+    for (const [name, c] of Object.entries({ solo, peisaj, mixt })) assert.ok(c, `${lang}: cardul ${name}`);
+
+    const imgsOf = (c) => [...c.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    // portret singur: raport nativ 3:4, lățime limitată, srcset 240/480/768 WebP
+    assert.equal(imgsOf(solo).length, 1);
+    assert.match(imgsOf(solo)[0], /aspect-\[3\/4\]/, `${lang}: poza portret are aspect-[3/4]`);
+    assert.ok(!/aspect-\[4\/3\]/.test(imgsOf(solo)[0]), `${lang}: poza portret nu e forțată la 4:3 (se decupa)`);
+    assert.match(imgsOf(solo)[0], /srcset="[^"]+\.webp 240w, [^"]+\.webp 480w, [^"]+\.webp 768w"/);
+    assert.match(solo, /<ul class="[^"]*sm:max-w-sm[^"]*"/, `${lang}: lista cu poza portret are lățime maximă`);
+    // peisaj singur: neschimbat (4:3, 320/640/960), fără lățime maximă
+    assert.equal(imgsOf(peisaj).length, 1);
+    assert.match(imgsOf(peisaj)[0], /aspect-\[4\/3\]/, `${lang}: poza peisaj rămâne 4:3`);
+    assert.ok(!/aspect-\[3\/4\]/.test(imgsOf(peisaj)[0]));
+    assert.match(imgsOf(peisaj)[0], /srcset="[^"]+ 320w, [^"]+ 640w, [^"]+ 960w"/);
+    assert.ok(!peisaj.includes('sm:max-w-sm'), `${lang}: peisajul nu primește max-w-sm`);
+    // două poze, una portret: toate în grila 4:3 (3:4 doar pentru o poză portret SINGURĂ)
+    assert.equal(imgsOf(mixt).length, 2);
+    for (const img of imgsOf(mixt)) {
+      assert.match(img, /aspect-\[4\/3\]/, `${lang}: setul mixt rămâne în grila 4:3`);
+      assert.ok(!/aspect-\[3\/4\]/.test(img));
+    }
+  }
+});
+
 test('izolare: build-urile din copie nu scriu în node_modules/.astro al repo-ului real', () => {
   const store = join(ROOT, 'node_modules/.astro/data-store.json');
   if (!existsSync(store)) return;

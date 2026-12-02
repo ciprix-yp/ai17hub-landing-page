@@ -117,6 +117,9 @@ export function awardsForJsonLd(entries: readonly ArchiveEntryLike[]): string[] 
 
 // --- Fotografii ----------------------------------------------------------------------------------
 
+/** `sizes` pentru o poză portret singură pe card (max. 384 px = `sm:max-w-sm`, altfel lățimea cardului). */
+export const PORTRAIT_PHOTO_SIZES = '(min-width: 640px) 384px, calc(100vw - 96px)';
+
 /**
  * Atributul `sizes` al unei poze dintr-un card, după numărul de poze și grila din `ArchiveCard`
  * (containerul de 1200 px cu 24 px padding pe lateral, cardul cu 24 px padding sub 768 px și 32 px de la 768 px, goluri de 12 px):
