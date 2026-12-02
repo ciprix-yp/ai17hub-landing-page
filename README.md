@@ -203,3 +203,5 @@ Utilizatorul poate modifica mesajul înainte de trimitere.
 - [ ] Conectare n8n webhook pentru email automat la fiecare lead
 - [ ] Adăugare pagini complete (Incubare, Parteneri, Lab, Evenimente)
 - [ ] Chatbot AI (după EU AI Act — Septembrie 2026)
+
+Notă de probă pentru content-guard (nu se face merge).
