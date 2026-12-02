@@ -176,7 +176,7 @@ test('stare de așteptare: regiune role="status" aria-live="polite" în markup; 
   assert.match(SCRIPT, /const TEXT = JSON\.parse\(textsEl\.textContent \?\? '\{\}'\) as FormTexts/);
   assert.match(SCRIPT, /antiSpamChecking: t\(lang, 'form\.antiSpamChecking'\)/);
   assert.equal(RO['form.antiSpamChecking'], 'Verificare anti-spam…');
-  assert.match(RO['form.errorCaptcha'], /^Verificarea anti-spam nu s-a putut încărca\. Scrie-ne la /);
+  assert.match(RO['form.errorCaptcha'], /^Verificarea anti-spam nu a reușit\. Încearcă din nou sau scrie-ne la /);
   assert.match(SCRIPT, /case 'captcha_unavailable':[\s\S]{0,160}showError\(CAPTCHA_UNAVAILABLE\)/);
   assert.match(SCRIPT, /const CAPTCHA_UNAVAILABLE: Message = messageFrom\(TEXT\.errorCaptcha\)/);
   for (const marker of ['{mail}', '{tel}', '{wa}']) assert.ok(RO['form.errorCaptcha'].includes(marker), marker);
@@ -273,4 +273,12 @@ test('Turnstile timeout-callback si unsupported-callback: aceeasi cale ca error-
   }
   assert.match(SCRIPT, /'timeout-callback': \(\) => void;/);
   assert.match(SCRIPT, /'unsupported-callback': \(\) => boolean;/);
+});
+
+test('form.errorCaptcha: textele exacte RO si EN (apostrof tipografic), cu {mail} {tel} {wa} in ambele limbi', () => {
+  assert.equal(RO['form.errorCaptcha'], 'Verificarea anti-spam nu a reușit. Încearcă din nou sau scrie-ne la {mail} ori sună-ne la {tel} / {wa}.');
+  assert.equal(EN_DICT['form.errorCaptcha'], 'The anti-spam check didn’t go through. Please try again, or email us at {mail}, call us at {tel}, or message us on {wa}.');
+  for (const dict of [RO, EN_DICT]) {
+    for (const marker of ['{mail}', '{tel}', '{wa}']) assert.equal(dict['form.errorCaptcha'].split(marker).length - 1, 1, marker);
+  }
 });

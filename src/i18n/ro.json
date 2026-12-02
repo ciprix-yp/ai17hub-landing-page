@@ -156,7 +156,7 @@
   "form.errorGdpr": "Este necesar acordul pentru prelucrarea datelor.",
   "form.errorRate": "Am primit deja mai multe cereri de pe această rețea. Te rugăm să încerci din nou peste puțin timp sau să ne scrii la {mail}.",
   "form.errorTechnical": "A apărut o eroare tehnică. Te rugăm să ne scrii la {mail}, să ne suni la {tel} sau să ne scrii pe {wa}.",
-  "form.errorCaptcha": "Verificarea anti-spam nu s-a putut încărca. Scrie-ne la {mail} sau sună-ne la {tel} / {wa}.",
+  "form.errorCaptcha": "Verificarea anti-spam nu a reușit. Încearcă din nou sau scrie-ne la {mail} ori sună-ne la {tel} / {wa}.",
   "form.successTitle": "Mulțumim!",
   "form.successBody": "Am primit datele tale. Te contactăm în maxim 48 de ore, de la {strong}office@ai17hub.ro{/strong}. Vei primi și o confirmare pe email. Dacă nu găsești mesajul, verifică și folderul Spam.",
   "form.successFollow": "Între timp, urmărește-ne pe {link}LinkedIn{/link} și {link}Instagram{/link} pentru imagini din hub.",
