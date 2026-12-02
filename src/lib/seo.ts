@@ -103,31 +103,43 @@ export function breadcrumbList(items: readonly BreadcrumbItem[]): JsonLdNode {
   };
 }
 
+export type OfferUnit = 'month' | 'day' | 'hour' | 'event';
+
+/** Coduri UN/CEFACT ale unităților de preț; `event` (preț per eveniment) nu are cantitate de referință. */
+const UNIT_CODES: Readonly<Record<Exclude<OfferUnit, 'event'>, string>> = { month: 'MON', day: 'DAY', hour: 'HUR' };
+
 export interface OfferInput {
   name?: string;
-  /** Prețul pe lună, fără TVA. */
+  /** Prețul (sau minimul, dacă există `priceMax`) per unitate, fără TVA. */
   price: number;
+  /** Maximul unui interval de preț; fără el rămâne `price`. */
+  priceMax?: number;
+  /** Unitatea la care se raportează prețul. Implicit `month`. */
+  unit?: OfferUnit;
   /** Cod ISO 4217. Implicit EUR. */
   currency?: string;
   url?: string;
 }
 
-/** Ofertă lunară; prețul e FĂRĂ TVA (`valueAddedTaxIncluded: false`). */
-export function offer({ name, price, currency = 'EUR', url }: OfferInput): JsonLdNode {
+/** Ofertă per lună/zi/oră/eveniment; prețul e FĂRĂ TVA (`valueAddedTaxIncluded: false`). */
+export function offer({ name, price, priceMax, unit = 'month', currency = 'EUR', url }: OfferInput): JsonLdNode {
   if (!Number.isFinite(price) || price < 0) throw new Error('offer: prețul trebuie să fie un număr >= 0');
+  if (priceMax !== undefined && (!Number.isFinite(priceMax) || priceMax < price)) {
+    throw new Error('offer: priceMax trebuie să fie un număr >= price');
+  }
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error('offer: moneda trebuie să fie cod ISO 4217 (ex. EUR)');
+  if (unit !== 'event' && !Object.hasOwn(UNIT_CODES, unit)) throw new Error('offer: unit trebuie să fie month, day, hour sau event');
+  const amount: JsonLdNode = priceMax === undefined ? { price } : { minPrice: price, maxPrice: priceMax };
   return {
     '@type': 'Offer',
     ...(name === undefined ? {} : { name }),
     ...(url === undefined ? {} : { url }),
     priceSpecification: {
       '@type': 'UnitPriceSpecification',
-      price,
+      ...amount,
       priceCurrency: currency,
       valueAddedTaxIncluded: false,
-      // Prețul se referă la o lună (UN/CEFACT MON).
-      referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON', unitText: 'month' },
-      unitCode: 'MON',
+      ...(unit === 'event' ? {} : { referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: UNIT_CODES[unit], unitText: unit } }),
     },
   };
 }
@@ -156,7 +168,9 @@ export function service({ name, description, url, offers }: ServiceInput): JsonL
 export interface EventLocation {
   name: string;
   /** Adresa poștală: text sau PostalAddress. */
-  address: string | { streetAddress: string; addressLocality?: string; addressCountry?: string };
+  address: string | { streetAddress: string; addressLocality?: string; postalCode?: string; addressCountry?: string };
+  /** URL-ul paginii locului (opțional); locul rămâne fizic. */
+  url?: string;
 }
 
 export interface EventInput {
@@ -171,8 +185,21 @@ export interface EventInput {
   offers?: readonly JsonLdNode[];
 }
 
+/** Ziua există în lună (an bisect inclus), ora 00-23 sau exact 24:00:00, minutele/secundele sub 60. */
+function isCalendarDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?/.exec(value);
+  if (m === null) return false;
+  const [year, month, day, hour, minute] = [m[1], m[2], m[3], m[4], m[5]].map(Number);
+  const second = m[6] === undefined ? 0 : Number(m[6]);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return false;
+  if (minute > 59 || second > 59) return false;
+  if (hour === 24) return minute === 0 && second === 0 && (m[7] === undefined || Number(m[7]) === 0);
+  return hour <= 23;
+}
+
 function checkDate(field: string, value: unknown): string {
-  if (typeof value !== 'string' || !ISO_WITH_TZ.test(value) || Number.isNaN(Date.parse(value))) {
+  if (typeof value !== 'string' || !ISO_WITH_TZ.test(value) || !isCalendarDate(value) || Number.isNaN(Date.parse(value))) {
     throw new Error(`event: ${field} trebuie să fie ISO 8601 cu fus orar (ex. 2026-12-31T20:00:00+02:00), primit: ${String(value)}`);
   }
   return value;
@@ -190,7 +217,8 @@ export function event(input: EventInput): JsonLdNode {
   const loc = raw.location;
   if (typeof loc !== 'object' || loc === null) throw new Error('event: location lipsește');
   const place: Readonly<Record<string, unknown>> = { ...loc };
-  if (place['@type'] !== undefined || place.url !== undefined) {
+  // Orice `@type` explicit e respins (VirtualLocation etc.); un `url` simplu pe un loc fizic e legitim și se păstrează.
+  if (place['@type'] !== undefined) {
     throw new Error('event: location trebuie să fie un loc fizic (name + address); online/VirtualLocation nu e acceptat');
   }
   if (typeof place.name !== 'string' || place.name.trim() === '') throw new Error('event: location.name lipsește');
@@ -199,7 +227,13 @@ export function event(input: EventInput): JsonLdNode {
   if (typeof address === 'string' && address.trim() !== '') {
     postal = { '@type': 'PostalAddress', streetAddress: address };
   } else if (typeof address === 'object' && address !== null && typeof (address as { streetAddress?: unknown }).streetAddress === 'string') {
-    postal = { '@type': 'PostalAddress', ...(address as { streetAddress: string }) };
+    // Câmpuri copiate explicit: un `@type` străin sau alte chei din intrare nu ajung în ieșire.
+    const a = address as Readonly<Record<string, unknown>>;
+    postal = { '@type': 'PostalAddress', streetAddress: a.streetAddress as string };
+    for (const field of ['addressLocality', 'postalCode', 'addressCountry'] as const) {
+      const v = a[field];
+      if (typeof v === 'string' && v !== '') postal[field] = v;
+    }
   } else {
     throw new Error('event: location.address lipsește');
   }
@@ -210,7 +244,7 @@ export function event(input: EventInput): JsonLdNode {
     startDate,
     ...(endDate === undefined ? {} : { endDate }),
     eventAttendanceMode: OFFLINE_MODE,
-    location: { '@type': 'Place', name: place.name, address: postal },
+    location: { '@type': 'Place', name: place.name, ...(typeof place.url === 'string' && place.url !== '' ? { url: place.url } : {}), address: postal },
     ...(input.description === undefined ? {} : { description: input.description }),
     ...(input.url === undefined ? {} : { url: input.url }),
     ...(input.image === undefined ? {} : { image: input.image }),
