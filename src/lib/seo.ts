@@ -6,6 +6,7 @@
 import { firm } from './firm.js';
 import { CONTACT_EMAIL, CONTACT_TELEPHONE } from './contact.ts';
 import { t, EN_ENABLED, type Lang } from './i18n.ts';
+import { pathFor, type RouteKey } from '../i18n/routes.ts';
 
 export const SITE_ORIGIN = 'https://ai17hub.ro';
 export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
@@ -101,6 +102,14 @@ export function breadcrumbList(items: readonly BreadcrumbItem[]): JsonLdNode {
       return { '@type': 'ListItem', position: i + 1, name: item.name, item: item.url };
     }),
   };
+}
+
+/** Acasă → pagina curentă (`key` din harta de rute, fără `{slug}`), cu adrese absolute în limba paginii. */
+export function pageBreadcrumbs(lang: Lang, key: RouteKey, pageName: string): JsonLdNode {
+  return breadcrumbList([
+    { name: t(lang, 'breadcrumb.home'), url: `${SITE_ORIGIN}${pathFor('home', lang)}` },
+    { name: pageName, url: `${SITE_ORIGIN}${pathFor(key, lang)}` },
+  ]);
 }
 
 export type OfferUnit = 'month' | 'day' | 'hour' | 'event';

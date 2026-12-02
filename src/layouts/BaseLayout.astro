@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import MotionToggle from '../components/MotionToggle.astro';
 import { t, alternateUrl, type Lang } from '../lib/i18n';
-import { localBusiness, serializeJsonLd } from '../lib/seo';
+import { localBusiness, serializeJsonLd, type JsonLdNode } from '../lib/seo';
 
 interface Props {
   /** Limba paginii (atributul `lang` și toate textele din layout). Implicit RO. */
@@ -14,12 +14,15 @@ interface Props {
   noindex?: boolean;
   /** Pagina are mișcare automată (slideshow, rotator); doar atunci apare butonul de pauză. */
   motion?: boolean;
+  /** Noduri JSON-LD în plus față de LocalBusiness (ex. BreadcrumbList), fiecare într-un <script> propriu. */
+  jsonLd?: readonly JsonLdNode[];
 }
 
 const {
   lang = 'ro',
   noindex = false,
   motion = false,
+  jsonLd: extraJsonLd = [],
   title = t(lang, 'meta.title'),
   description = t(lang, 'meta.description'),
   ogImage = 'https://ai17hub.ro/og-image.jpg',
@@ -89,6 +92,7 @@ const jsonLd = serializeJsonLd(localBusiness(lang));
 
     <!-- JSON-LD Structured Data -->
     <script type="application/ld+json" set:html={jsonLd}></script>
+    {extraJsonLd.map((node) => <script type="application/ld+json" set:html={serializeJsonLd(node)}></script>)}
   </head>
 
   <body>

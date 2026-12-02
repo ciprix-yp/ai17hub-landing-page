@@ -35,7 +35,7 @@ export const ROUTES = {
   venue: { ro: planned('/inchiriere-sali/'), en: planned('/en/venue-rental/') },
   lab: { ro: planned('/digital-lab/'), en: planned('/en/digital-lab/') },
   partners: { ro: planned('/parteneri/'), en: planned('/en/partners/') },
-  events: { ro: planned('/evenimente/'), en: planned('/en/events/') },
+  events: { ro: live('/evenimente/'), en: live('/en/events/') },
   event: { ro: planned('/evenimente/{slug}/'), en: planned('/en/events/{slug}/') },
   about: { ro: planned('/despre/'), en: planned('/en/about/') },
   contact: { ro: planned('/contact/'), en: planned('/en/contact/') },
