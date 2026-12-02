@@ -252,3 +252,13 @@ test('Turnstile error-callback: respinge cu turnstileFailure(code), logheaza doa
   assert.match(cb[1], /return true;/);
   assert.ok(!/new Error\(/.test(cb[1]), 'fara Error simplu (ar ajunge in ramura technical)');
 });
+
+test('Turnstile before-interactive-callback: scrollIntoView centrat, auto cu prefers-reduced-motion; statusul e deasupra butonului', () => {
+  const cb = SCRIPT.match(/'before-interactive-callback': \(\) => \{([\s\S]*?)\n          \},/);
+  assert.ok(cb, 'before-interactive-callback lipseste');
+  assert.match(cb[1], /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(cb[1], /box\.scrollIntoView\(\{ block: 'center', behavior: reduce \? 'auto' : 'smooth' \}\)/);
+  assert.ok(MARKUP.indexOf('id="form-status"') < MARKUP.indexOf('id="submit-btn"'), 'statusul trebuie sa fie deasupra butonului');
+  assert.ok(MARKUP.indexOf('id="form-status"') > MARKUP.indexOf('id="turnstile-box"'));
+  assert.match(MARKUP, /<p id="form-status"[^>]*role="status"[^>]*aria-live="polite"/);
+});

@@ -139,6 +139,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           appearance: 'interaction-only';
           language: 'ro' | 'en';
           callback: (token: string) => void;
+          'before-interactive-callback': () => void;
           'error-callback': (code?: string) => boolean;
           'expired-callback': () => void;
         },
@@ -201,6 +202,12 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           // Limba widgetului = limba paginii (valori acceptate de Cloudflare: `ro`, `en`, `auto`).
           language: TEXT.lang,
           callback: (token) => pending?.resolve(token),
+          // Widgetul interaction-only apare doar acum și împinge butonul în jos: îl aducem în vedere, ca bifa să nu rămână
+          // sub pliu. Cu prefers-reduced-motion, fără animație.
+          'before-interactive-callback': () => {
+            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            box.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+          },
           // Challenge picat, bot detectat, rețea: mesajul anti-spam cu căile de contact, nu eroarea tehnică după ~46 s.
           // Se loghează doar codul de eroare Turnstile (argumentul callback-ului), fără date personale.
           // `true` = eroare tratată (documentația Turnstile): widgetul nu mai încearcă și nu scrie în consolă.
