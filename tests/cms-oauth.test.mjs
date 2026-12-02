@@ -1,0 +1,515 @@
+// Teste unitare pentru proxy-ul OAuth Decap (server/cms-oauth.js): fara retea; fetch, ceas si random injectate.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import { readdirSync, readFileSync } from 'node:fs';
+import { handleAuth, handleCallback, handleRewrite, scriptSafeJson, successPage, allowedOrigin, timingSafeEqual } from '../server/cms-oauth.js';
+
+const ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
+const SECRET = 'test-client-secret-9f8e7d6c5b4a';
+const CLIENT_ID = 'Iv1.testclientid0001';
+const ENV = { PUBLIC_SITE_STAGE: 'preview', GITHUB_OAUTH_CLIENT_ID: CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET: SECRET };
+const NOW = 1_800_000_000_000;
+// Fixture fara forma unui token GitHub real (altfel scannerele de secrete il semnaleaza); trece oricum de TOKEN_RE.
+const TOKEN = 'faketoken_abcdefghijklmnopqrstuvwxyz0123456789';
+const CODE = 'abc123_CODE-xyz';
+// Separatoarele de linie Unicode, construite din coduri (nu literal in sursa).
+const LS = String.fromCharCode(0x2028);
+const PS = String.fromCharCode(0x2029);
+
+let counter = 0;
+const randomBytes = (n) => Uint8Array.from({ length: n }, (_, i) => (counter + i * 7 + 1) & 255);
+const baseDeps = (extra = {}) => ({ now: () => NOW, randomBytes: (n) => { counter += 1; return randomBytes(n); }, log: () => {}, ...extra });
+const req = (path, { origin = ORIGIN, method = 'GET', headers = {}, body } = {}) => new Request(`${origin}${path}`, { method, headers, body });
+const cookieOf = (response) => response.headers.get('Set-Cookie');
+const cookieValue = (response) => /^[^=]+=([^;]*)/.exec(cookieOf(response))[1];
+const stateOf = (response) => new URL(response.headers.get('Location')).searchParams.get('state');
+const githubOk = (body, status = 200) => async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Parcurge /auth si intoarce { state, cookie } pentru un callback valid. */
+async function startAuth(env = ENV, origin = ORIGIN) {
+  const r = await handleAuth(req('/api/cms/auth?provider=github', { origin }), env, baseDeps());
+  assert.equal(r.status, 302);
+  return { state: stateOf(r), cookie: `${/^([^=]+)=/.exec(cookieOf(r))[1]}=${cookieValue(r)}`, response: r };
+}
+const callback = (state, cookie, { code = CODE, extra = '', fetch = githubOk({ access_token: TOKEN }), env = ENV, now = NOW, origin = ORIGIN } = {}) =>
+  handleCallback(
+    req(`/api/cms/callback?state=${state}&code=${code}${extra}`, { origin, headers: cookie ? { Cookie: cookie } : {} }),
+    env,
+    baseDeps({ fetch, now: () => now }),
+  );
+
+async function bodyOf(response) {
+  return response.text();
+}
+
+// ---------- garda ----------
+
+test('garda: toate cauzele dau acelasi 404 generic (productie, stage gresit, fara client id, fara secret)', async () => {
+  const bodies = new Set();
+  const cases = [
+    { ...ENV, PUBLIC_SITE_STAGE: undefined },
+    { ...ENV, PUBLIC_SITE_STAGE: 'production' },
+    { ...ENV, PUBLIC_SITE_STAGE: 'Preview' },
+    { ...ENV, PUBLIC_SITE_STAGE: 'weird' },
+    { ...ENV, PUBLIC_SITE_STAGE: ['preview'] },
+    { ...ENV, GITHUB_OAUTH_CLIENT_ID: undefined },
+    { ...ENV, GITHUB_OAUTH_CLIENT_ID: '' },
+    { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: undefined },
+    { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: '' },
+    {},
+  ];
+  for (const env of cases) {
+    for (const handler of [handleAuth, handleCallback]) {
+      const r = await handler(req('/api/cms/auth?provider=github'), env, baseDeps());
+      assert.equal(r.status, 404, JSON.stringify(env));
+      bodies.add(await bodyOf(r));
+    }
+  }
+  // rewrite cere doar preview, nu credentiale
+  for (const env of [{}, { PUBLIC_SITE_STAGE: 'production' }, { PUBLIC_SITE_STAGE: 'x' }]) {
+    const r = await handleRewrite(req('/api/cms/rewrite', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"text":"a"}' }), env);
+    assert.equal(r.status, 404);
+    bodies.add(await bodyOf(r));
+  }
+  assert.equal(bodies.size, 1, 'corp identic');
+  assert.ok(![...bodies][0].toLowerCase().includes('preview') && ![...bodies][0].includes('GITHUB'));
+});
+
+test('garda: 404 are antetele de securitate si no-store', async () => {
+  const r = await handleAuth(req('/api/cms/auth?provider=github'), {}, baseDeps());
+  assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+});
+
+test('rewrite functioneaza pe preview fara credentiale OAuth', async () => {
+  const r = await handleRewrite(req('/api/cms/rewrite', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"text":"ab"}' }), { PUBLIC_SITE_STAGE: 'preview' });
+  assert.equal(r.status, 200);
+});
+
+test('metode: auth/callback doar GET (405 cu Allow), rewrite doar POST', async () => {
+  for (const handler of [handleAuth, handleCallback]) {
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
+      const r = await handler(req('/api/cms/auth?provider=github', { method, body: method === 'POST' || method === 'PUT' || method === 'PATCH' ? 'x' : undefined }), ENV, baseDeps());
+      assert.equal(r.status, 405, method);
+      assert.equal(r.headers.get('Allow'), 'GET');
+    }
+  }
+  const r = await handleRewrite(req('/api/cms/rewrite', { method: 'GET' }), ENV);
+  assert.equal(r.status, 405);
+  assert.equal(r.headers.get('Allow'), 'POST');
+});
+
+// ---------- origine ----------
+
+test('origine: acceptate pages.dev (un nivel) si localhost / 127.0.0.1', () => {
+  assert.equal(allowedOrigin(req('/x'))?.origin, ORIGIN);
+  assert.equal(allowedOrigin(req('/x', { origin: 'http://localhost:8788' }))?.origin, 'http://localhost:8788');
+  assert.equal(allowedOrigin(req('/x', { origin: 'http://127.0.0.1:8788' }))?.local, true);
+  assert.equal(allowedOrigin(req('/x', { origin: 'https://localhost' }))?.local, true);
+});
+
+test('origine: respinse (sufix strain, doua niveluri, http pe non-localhost, port, alte domenii)', async () => {
+  const bad = [
+    'https://evil.ai17hub-landing-page.pages.dev.evil.com',
+    'https://a.b.ai17hub-landing-page.pages.dev',
+    'https://ai17hub-landing-page.pages.dev',
+    'http://cms-sandbox.ai17hub-landing-page.pages.dev',
+    'https://cms-sandbox.ai17hub-landing-page.pages.dev:8443',
+    'https://xai17hub-landing-page.pages.dev',
+    'https://evil-ai17hub-landing-page.pages.dev.attacker.io',
+    'https://ai17hub.ro',
+    'https://localhost.evil.com',
+    'http://[::1]:8788',
+  ];
+  for (const origin of bad) {
+    assert.equal(allowedOrigin(new Request(`${origin}/x`)), null, origin);
+    for (const handler of [handleAuth, handleCallback]) {
+      const r = await handler(req('/api/cms/auth?provider=github', { origin }), ENV, baseDeps());
+      assert.equal(r.status, 404, origin);
+    }
+  }
+});
+
+test('origine: Host/Origin/Referer spoofate nu influenteaza redirect-ul', async () => {
+  const r = await handleAuth(
+    req('/api/cms/auth?provider=github', { headers: { Host: 'evil.com', Origin: 'https://evil.com', Referer: 'https://evil.com/x', 'X-Forwarded-Host': 'evil.com' } }),
+    ENV,
+    baseDeps(),
+  );
+  assert.equal(r.status, 302);
+  assert.equal(new URL(r.headers.get('Location')).searchParams.get('redirect_uri'), `${ORIGIN}/api/cms/callback`);
+  assert.ok(!r.headers.get('Location').includes('evil'));
+});
+
+// ---------- auth ----------
+
+test('auth: provider lipsa sau gresit => 400 generic, fara cookie', async () => {
+  for (const q of ['', '?provider=gitlab', '?provider=GitHub', '?provider=github%00', '?provider=']) {
+    const r = await handleAuth(req(`/api/cms/auth${q}`), ENV, baseDeps());
+    assert.equal(r.status, 400, q);
+    assert.equal(cookieOf(r), null);
+    assert.equal(await r.text(), '{"ok":false}');
+  }
+});
+
+test('auth: redirect la GitHub fara scope, cu allow_signup=false, redirect_uri corect', async () => {
+  const r = await handleAuth(req('/api/cms/auth?provider=github&scope=repo,user&site_id=evil.com&redirect_uri=https://evil.com'), ENV, baseDeps());
+  assert.equal(r.status, 302);
+  const location = new URL(r.headers.get('Location'));
+  assert.equal(`${location.origin}${location.pathname}`, 'https://github.com/login/oauth/authorize');
+  assert.equal(location.searchParams.get('client_id'), CLIENT_ID);
+  assert.equal(location.searchParams.get('redirect_uri'), `${ORIGIN}/api/cms/callback`);
+  assert.equal(location.searchParams.get('allow_signup'), 'false');
+  assert.ok(!location.searchParams.has('scope'));
+  assert.equal([...location.searchParams.keys()].sort().join(), 'allow_signup,client_id,redirect_uri,state');
+  assert.match(location.searchParams.get('state'), /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(r.headers.get('Cache-Control'), 'no-store');
+});
+
+test('auth: cookie __Host- cu atributele cerute; valoare state.expira.HMAC', async () => {
+  const r = await handleAuth(req('/api/cms/auth?provider=github'), ENV, baseDeps());
+  const c = cookieOf(r);
+  assert.match(c, /^__Host-cms_oauth_state=/);
+  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=600']) assert.ok(c.includes(attr), attr);
+  assert.ok(!/Domain=/i.test(c));
+  const [state, expires, mac] = cookieValue(r).split('.');
+  assert.equal(state, stateOf(r));
+  assert.equal(Number(expires), NOW + 600_000);
+  assert.match(mac, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(!c.includes(SECRET));
+});
+
+test('auth: pe localhost http cookie fara prefix si fara Secure', async () => {
+  const r = await handleAuth(req('/api/cms/auth?provider=github', { origin: 'http://localhost:8788' }), ENV, baseDeps());
+  const c = cookieOf(r);
+  assert.match(c, /^cms_oauth_state=/);
+  assert.ok(!c.includes('Secure') && !c.includes('__Host-'));
+  assert.ok(c.includes('HttpOnly') && c.includes('SameSite=Lax'));
+  assert.equal(new URL(r.headers.get('Location')).searchParams.get('redirect_uri'), 'http://localhost:8788/api/cms/callback');
+});
+
+test('auth: state diferit la fiecare apel (random real)', async () => {
+  const states = new Set();
+  for (let i = 0; i < 20; i += 1) {
+    const r = await handleAuth(req('/api/cms/auth?provider=github'), ENV);
+    states.add(stateOf(r));
+  }
+  assert.equal(states.size, 20);
+});
+
+// ---------- callback ----------
+
+test('callback: succes — HTML cu targetOrigin exact, fara *, fara secret/cod, CSP cu nonce, cookie sters', async () => {
+  const { state, cookie } = await startAuth();
+  let seen;
+  const fetch = async (url, init) => {
+    seen = { url, init };
+    return new Response(JSON.stringify({ access_token: TOKEN, refresh_token: 'fakerefresh_REFRESHTOKEN0123456789', expires_in: 28800, refresh_token_expires_in: 15811200, token_type: 'bearer', scope: '' }), { status: 200 });
+  };
+  const r = await callback(state, cookie, { fetch });
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  // schimbul de cod
+  assert.equal(seen.url, 'https://github.com/login/oauth/access_token');
+  assert.equal(seen.init.method, 'POST');
+  assert.equal(seen.init.redirect, 'manual');
+  assert.equal(seen.init.headers.Accept, 'application/json');
+  assert.ok(seen.init.signal instanceof AbortSignal);
+  assert.deepEqual(JSON.parse(seen.init.body), { client_id: CLIENT_ID, client_secret: SECRET, code: CODE, redirect_uri: `${ORIGIN}/api/cms/callback` });
+  // pagina
+  assert.ok(html.includes(TOKEN));
+  assert.ok(html.includes(JSON.stringify(ORIGIN)), 'targetOrigin exact');
+  assert.ok(!html.includes("'*'") && !html.includes('"*"') && !html.includes('*'), 'fara *');
+  assert.ok(!html.includes(SECRET) && !html.includes(CODE), 'fara secret/cod');
+  assert.ok(!/refresh|expires_in/.test(html), 'refresh_token ignorat');
+  assert.ok(html.includes('e.origin!==o') && html.includes('e.source!==w'));
+  assert.ok(html.includes('window.close()'));
+  // CSP cu nonce
+  const nonce = /<script nonce="([^"]+)">/.exec(html)[1];
+  const csp = r.headers.get('Content-Security-Policy');
+  assert.equal(csp, `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+  assert.equal((html.match(/<script/g) ?? []).length, 1);
+  assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(r.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.equal(r.headers.get('Cross-Origin-Opener-Policy'), 'same-origin-allow-popups');
+  assert.equal(r.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  assert.match(cookieOf(r), /^__Host-cms_oauth_state=; Max-Age=0;/);
+});
+
+test('callback: nonce diferit la fiecare raspuns', async () => {
+  const nonces = new Set();
+  for (let i = 0; i < 5; i += 1) {
+    const { state, cookie } = await startAuth();
+    const r = await handleCallback(req(`/api/cms/callback?state=${state}&code=${CODE}`, { headers: { Cookie: cookie } }), ENV, { fetch: githubOk({ access_token: TOKEN }), now: () => NOW });
+    nonces.add(/nonce="([^"]+)"/.exec(await r.text())[1]);
+  }
+  assert.equal(nonces.size, 5);
+});
+
+test('callback: protocolul Decap (handshake authorizing -> success) in script, rulat intr-un window simulat', async () => {
+  const { state, cookie } = await startAuth();
+  const html = await (await callback(state, cookie)).text();
+  const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1];
+  const sent = [];
+  const listeners = [];
+  const opener = { postMessage: (m, o) => sent.push([m, o]) };
+  const window = { opener, addEventListener: (type, fn) => listeners.push(fn), close: () => sent.push(['closed']) };
+  runInNewContext(script, { window }); // executa scriptul generat de server, cu un window simulat
+  assert.deepEqual(sent, [['authorizing:github', ORIGIN]]);
+  // mesaj de la o origine straina sau de la alta sursa: ignorat
+  listeners[0]({ origin: 'https://evil.com', source: opener, data: 'authorizing:github' });
+  listeners[0]({ origin: ORIGIN, source: {}, data: 'authorizing:github' });
+  listeners[0]({ origin: ORIGIN, source: opener, data: 'altceva' });
+  assert.equal(sent.length, 1);
+  listeners[0]({ origin: ORIGIN, source: opener, data: 'authorizing:github' });
+  assert.deepEqual(sent[1], [`authorization:github:success:${JSON.stringify({ token: TOKEN, provider: 'github' })}`, ORIGIN]);
+  assert.deepEqual(sent[2], ['closed']);
+});
+
+test('callback: fara window.opener scriptul nu face nimic si nu arunca', async () => {
+  const { state, cookie } = await startAuth();
+  const html = await (await callback(state, cookie)).text();
+  const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1];
+  runInNewContext(script, { window: { opener: null, addEventListener: () => assert.fail('nu trebuie ascultat'), close() {} } });
+});
+
+test('scriptSafeJson / successPage: </script>, <, >, &, U+2028/2029 sunt escapate', () => {
+  const evil = `a</script><script>alert(1)</script>&${LS}${PS}"\\`;
+  const out = scriptSafeJson({ token: evil });
+  assert.ok(!new RegExp(`[<>&${LS}${PS}]`).test(out));
+  assert.equal(JSON.parse(out).token, evil, 'round-trip');
+});
+
+test('successPage: token cu </script> nu poate iesi din script', async () => {
+  const page = successPage(`x</script><b>pwn</b>${LS}`, ORIGIN, 'N0nce');
+  const html = await page.text();
+  assert.equal((html.match(/<\/script>/g) ?? []).length, 1, 'un singur </script>');
+  assert.ok(!html.includes('<b>pwn'));
+  assert.ok(!html.includes(LS));
+});
+
+test('callback: state lipsa / gresit / cookie lipsa => 400 generic, cookie sters, fara apel GitHub', async () => {
+  const { state, cookie } = await startAuth();
+  const never = async () => assert.fail('nu trebuie apelat GitHub');
+  const other = (await startAuth()).state;
+  const cases = [
+    ['fara state', await handleCallback(req(`/api/cms/callback?code=${CODE}`, { headers: { Cookie: cookie } }), ENV, baseDeps({ fetch: never }))],
+    ['state gresit', await callback(other, cookie, { fetch: never })],
+    ['state scurt', await callback('abc', cookie, { fetch: never })],
+    ['fara cookie', await callback(state, null, { fetch: never })],
+    ['cookie gunoi', await callback(state, '__Host-cms_oauth_state=gunoi', { fetch: never })],
+    ['cookie cu alt nume', await callback(state, cookie.replace('__Host-', 'x'), { fetch: never })],
+  ];
+  const bodies = new Set();
+  for (const [name, r] of cases) {
+    assert.equal(r.status, 400, name);
+    assert.match(cookieOf(r), /Max-Age=0/, name);
+    bodies.add(await r.text());
+  }
+  assert.equal(bodies.size, 1, 'pagina de eroare identica, fara detalii');
+});
+
+test('callback: cookie expirat, cookie semnat cu alt secret, MAC alterat => 400', async () => {
+  const { state, cookie } = await startAuth();
+  const never = async () => assert.fail('nu trebuie apelat GitHub');
+  // expirat
+  const expired = await callback(state, cookie, { fetch: never, now: NOW + 600_001 });
+  assert.equal(expired.status, 400);
+  // chiar la limita: valid pana la expirare exclusiv
+  const edge = await callback(state, cookie, { now: NOW + 599_999 });
+  assert.equal(edge.status, 200);
+  // alt secret
+  const forged = await startAuth({ ...ENV, GITHUB_OAUTH_CLIENT_SECRET: 'alt-secret' });
+  assert.equal((await callback(forged.state, forged.cookie, { fetch: never })).status, 400);
+  // MAC alterat si expirare mutata in viitor
+  const [s, e, m] = cookie.split('=')[1].split('.');
+  const name = cookie.split('=')[0];
+  assert.equal((await callback(state, `${name}=${s}.${Number(e) + 1_000_000}.${m}`, { fetch: never })).status, 400);
+  assert.equal((await callback(state, `${name}=${s}.${e}.${m.slice(0, -1)}A`, { fetch: never })).status, 400);
+  assert.equal((await callback(state, `${name}=${s}.${e}.`, { fetch: never })).status, 400);
+  assert.equal((await callback(state, `${name}=${s}.${e}`, { fetch: never })).status, 400);
+});
+
+test('callback: cod lipsa sau cu format invalid, `error` de la GitHub => 400, fara apel GitHub', async () => {
+  const { state, cookie } = await startAuth();
+  const never = async () => assert.fail('nu trebuie apelat GitHub');
+  const noCode = await handleCallback(req(`/api/cms/callback?state=${state}`, { headers: { Cookie: cookie } }), ENV, baseDeps({ fetch: never }));
+  assert.equal(noCode.status, 400);
+  for (const code of ['a%20b', 'a%2Fb', '%3Cscript%3E', 'x'.repeat(257), '..%2F..', 'a;b', '']) {
+    assert.equal((await callback(state, cookie, { code, fetch: never })).status, 400, code);
+  }
+  const err = await callback(state, cookie, { code: CODE, extra: '&error=access_denied&error_description=No', fetch: never });
+  assert.equal(err.status, 400);
+  assert.ok(!(await err.text()).includes('access_denied'));
+  assert.equal((await callback(state, cookie, { code: 'x'.repeat(256) })).status, 200, 'limita 256 acceptata');
+});
+
+test('callback: esecuri la schimbul de cod (fetch arunca, timeout, non-200, non-JSON, 200 cu error, token invalid) => pagina generica', async () => {
+  const { state, cookie } = await startAuth();
+  const variants = {
+    'fetch arunca': async () => { throw new Error(`boom ${SECRET} ${CODE}`); },
+    timeout: async () => { throw new DOMException('timeout', 'TimeoutError'); },
+    '500': githubOk({ access_token: TOKEN }, 500),
+    '302': async () => new Response(null, { status: 302, headers: { Location: 'https://evil.com' } }),
+    'non-JSON': async () => new Response('<html>nu json</html>', { status: 200 }),
+    'JSON array': githubOk([TOKEN]),
+    'JSON null': async () => new Response('null', { status: 200 }),
+    '200 cu error': githubOk({ error: 'bad_verification_code', error_description: `The code ${CODE} is incorrect` }),
+    'error si token': githubOk({ error: 'x', access_token: TOKEN }),
+    'fara token': githubOk({ token_type: 'bearer' }),
+    'token numeric': githubOk({ access_token: 12345678901234567890 }),
+    'token prea scurt': githubOk({ access_token: 'short' }),
+    'token cu caractere invalide': githubOk({ access_token: `${TOKEN}</script>` }),
+    'token cu spatiu': githubOk({ access_token: `${TOKEN} extra` }),
+    'token prea lung': githubOk({ access_token: 'a'.repeat(256) }),
+    'corp enorm': async () => new Response(`{"access_token":"${TOKEN}","pad":"${'x'.repeat(70_000)}"}`, { status: 200 }),
+  };
+  for (const [name, fetch] of Object.entries(variants)) {
+    const r = await callback(state, cookie, { fetch });
+    assert.ok(r.status === 502, `${name}: status ${r.status}`);
+    const body = await r.text();
+    assert.ok(!body.includes(TOKEN) && !body.includes(SECRET) && !body.includes(CODE) && !/bad_verification|boom|GITHUB|stack/i.test(body), name);
+    assert.match(cookieOf(r), /Max-Age=0/, name);
+    assert.ok(!(r.headers.get('Content-Security-Policy') ?? '').includes('nonce'));
+  }
+});
+
+test('callback: pe localhost http foloseste cookie-ul fara prefix si il sterge', async () => {
+  const origin = 'http://localhost:8788';
+  const { state, cookie } = await startAuth(ENV, origin);
+  assert.ok(cookie.startsWith('cms_oauth_state='));
+  const r = await callback(state, cookie, { origin });
+  assert.equal(r.status, 200);
+  assert.match(cookieOf(r), /^cms_oauth_state=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax$/);
+  assert.ok((await r.text()).includes(JSON.stringify(origin)));
+});
+
+test('callback: cookie de pe alta origine (pages.dev vs localhost) nu se potriveste cu numele asteptat', async () => {
+  const { state, cookie } = await startAuth();
+  const r = await callback(state, cookie.replace('__Host-cms_oauth_state', 'cms_oauth_state'), { fetch: async () => assert.fail('nu') });
+  assert.equal(r.status, 400);
+});
+
+test('console: niciun apel console.* nu primeste token, secret, cod sau corpul GitHub (cu logul implicit)', async () => {
+  const calls = [];
+  const original = {};
+  for (const m of ['log', 'info', 'warn', 'error', 'debug']) {
+    original[m] = console[m];
+    console[m] = (...args) => calls.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a) ?? String(a))).join(' '));
+  }
+  try {
+    const { state, cookie } = await startAuth();
+    const fails = [
+      async () => { throw new Error(`${SECRET} ${CODE} ${TOKEN}`); },
+      githubOk({ error: 'bad_verification_code', error_description: `${CODE} ${SECRET}`, access_token: TOKEN }),
+      async () => new Response(`${TOKEN} ${SECRET} nu e json`, { status: 200 }),
+      githubOk({ access_token: `${TOKEN}!` }),
+      githubOk({}, 500),
+    ];
+    for (const fetch of fails) {
+      // fara `log` injectat: se foloseste cel implicit (console.warn cu motive fixe)
+      await handleCallback(req(`/api/cms/callback?state=${state}&code=${CODE}`, { headers: { Cookie: cookie } }), ENV, { fetch, now: () => NOW });
+    }
+    await callback(state, cookie, { fetch: githubOk({ access_token: TOKEN }) });
+  } finally {
+    Object.assign(console, original);
+  }
+  assert.ok(calls.length > 0, 'se logheaza motive fixe');
+  for (const line of calls) {
+    for (const secret of [TOKEN, SECRET, CODE, CLIENT_ID, 'fakerefresh', 'bad_verification']) assert.ok(!line.includes(secret), `console contine ${secret}: ${line}`);
+    assert.match(line, /^cms-oauth: [a-zA-Z ăîșțâ()]+$/u, 'motiv scurt, fix');
+  }
+});
+
+// ---------- rewrite ----------
+
+const rewrite = (body, { headers = {}, origin = ORIGIN, env = ENV, method = 'POST' } = {}) =>
+  handleRewrite(req('/api/cms/rewrite', { origin, method, headers: { Origin: origin, 'Content-Type': 'application/json', ...headers }, body }), env);
+
+test('rewrite: succes {text:"[stub] ..."} cu no-store; textul e trimmuit', async () => {
+  const r = await rewrite(JSON.stringify({ text: '  Salut lume  ' }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { text: '[stub] Salut lume' });
+  assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  assert.match(r.headers.get('Content-Type'), /^application\/json/);
+});
+
+test('rewrite: text invalid => 400 {ok:false}', async () => {
+  const bad = [
+    '{}', '{"text":1}', '{"text":null}', '{"text":""}', '{"text":"   "}', '{"text":["a"]}', '[]', 'null', '"x"', 'nu json', '',
+    JSON.stringify({ text: 'a'.repeat(4001) }),
+  ];
+  for (const body of bad) {
+    const r = await rewrite(body);
+    assert.equal(r.status, 400, body.slice(0, 40));
+    assert.deepEqual(await r.json(), { ok: false });
+  }
+  assert.equal((await rewrite(JSON.stringify({ text: 'a'.repeat(4000) }))).status, 200);
+});
+
+test('rewrite: corp peste 8 KiB (cu sau fara Content-Length) => 400', async () => {
+  const huge = JSON.stringify({ text: 'a', pad: 'b'.repeat(9000) });
+  assert.equal((await rewrite(huge)).status, 400);
+  assert.equal((await rewrite(JSON.stringify({ text: 'ă'.repeat(4000), pad: 'é'.repeat(100) }))).status, 400, 'octeti, nu caractere');
+  assert.equal((await rewrite(huge, { headers: { 'Content-Length': '10' } })).status, 400);
+});
+
+test('rewrite: Content-Type gresit => 400; Origin lipsa sau strain => 403', async () => {
+  assert.equal((await rewrite('{"text":"a"}', { headers: { 'Content-Type': 'text/plain' } })).status, 400);
+  assert.equal((await rewrite('{"text":"a"}', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })).status, 400);
+  const noOrigin = await handleRewrite(new Request(`${ORIGIN}/api/cms/rewrite`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"text":"a"}' }), ENV);
+  assert.equal(noOrigin.status, 403);
+  for (const origin of ['https://evil.com', 'null', `${ORIGIN}.evil.com`, 'http://cms-sandbox.ai17hub-landing-page.pages.dev', `${ORIGIN}/`]) {
+    const r = await handleRewrite(new Request(`${ORIGIN}/api/cms/rewrite`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{"text":"a"}' }), ENV);
+    assert.equal(r.status, 403, origin);
+  }
+});
+
+test('rewrite: nicio cerere externa (fetch global neatins)', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = () => assert.fail('rewrite nu are voie sa faca cereri externe');
+  try {
+    assert.equal((await rewrite('{"text":"a"}')).status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('rewrite: input ostil (HTML/script) e intors ca text JSON, fara interpretare', async () => {
+  const r = await rewrite(JSON.stringify({ text: '<img src=x onerror=alert(1)>' }));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).text, '[stub] <img src=x onerror=alert(1)>');
+  assert.match(r.headers.get('Content-Type'), /json/);
+});
+
+// ---------- utilitare ----------
+
+test('timingSafeEqual: egale, diferite, lungimi diferite, tipuri gresite', () => {
+  assert.equal(timingSafeEqual('abc', 'abc'), true);
+  assert.equal(timingSafeEqual('abc', 'abd'), false);
+  assert.equal(timingSafeEqual('abc', 'abcd'), false);
+  assert.equal(timingSafeEqual('abc', undefined), false);
+  assert.equal(timingSafeEqual(null, null), false);
+});
+
+// ---------- contract ----------
+
+test('contract: functions/api/cms/*.js — doar .js, exporta handlere, importa doar din server/ si src/lib/site-stage.js', () => {
+  const dir = new URL('../functions/api/cms/', import.meta.url);
+  const files = readdirSync(dir).sort();
+  assert.deepEqual(files, ['auth.js', 'callback.js', 'rewrite.js']);
+  for (const name of files) {
+    const text = readFileSync(new URL(name, dir), 'utf8');
+    assert.match(text, /export const onRequest = /, name);
+    const imports = [...text.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
+    assert.ok(imports.length > 0, name);
+    for (const spec of imports) assert.match(spec, /^\.\.\/\.\.\/\.\.\/(server\/[\w-]+\.js|src\/lib\/site-stage\.js)$/, `${name}: import nepermis ${spec}`);
+    assert.ok(!/\b(process|require)\b/.test(text), name);
+  }
+  const server = readFileSync(new URL('../server/cms-oauth.js', import.meta.url), 'utf8');
+  const serverImports = [...server.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
+  assert.deepEqual(serverImports, ['../src/lib/site-stage.js']);
+  assert.ok(!/localStorage|eval\(|new Function|innerHTML/.test(server));
+});
