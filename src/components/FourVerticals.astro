@@ -2,12 +2,16 @@
 import RichText from './RichText.astro';
 import InfiniteLine from './InfiniteLine.astro';
 import { t, type Lang } from '../lib/i18n';
+import { pathFor, isLive } from '../i18n/routes.ts';
 
 interface Props {
   lang?: Lang;
 }
 
 const { lang = 'ro' } = Astro.props;
+
+// Doar cardul Evenimente duce la o pagină proprie (doar dacă ruta e live, ca în NavBar); celelalte trei nu au pagină.
+const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 
 // Textele cardurilor: src/i18n/*.json (chei verticals.*); aici rămân doar `interest` și iconul.
 const cards = [
@@ -33,6 +37,8 @@ const cards = [
     title: t(lang, 'verticals.eventTitle'),
     body: t(lang, 'verticals.eventBody'),
     accent: t(lang, 'verticals.eventAccent'),
+    href: eventsHref,
+    linkText: t(lang, 'verticals.eventLink'),
     icon: '◇',
   },
   {
@@ -90,6 +96,15 @@ const cards = [
                 {card.accent}
               </span>
             </div>
+            {card.href && (
+              <a
+                href={card.href}
+                class="mt-4 -mb-3 inline-flex items-center min-h-[44px] font-sans font-semibold text-accent underline underline-offset-2 hover:no-underline"
+                style="font-size: 0.9375rem;"
+              >
+                {card.linkText}
+              </a>
+            )}
           </div>
 
         </article>

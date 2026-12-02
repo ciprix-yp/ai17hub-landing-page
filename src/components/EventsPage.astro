@@ -84,6 +84,14 @@ const breadcrumbs = pageBreadcrumbs(lang, 'events', pageName);
         <h2 id="events-cta-title" class="font-editorial text-sand" style="font-size: clamp(1.5rem, 3.4vw, 2.25rem);">{t(lang, 'events.ctaTitle')}</h2>
         <p class="font-sans text-grey-light mt-3 mb-8" style="font-size: 1rem; line-height: 1.65;">{t(lang, 'events.ctaText')}</p>
         <a href={contactHref} class="btn-primary text-sm px-6 py-3">{t(lang, 'events.ctaButton')}</a>
+        <p class="font-sans text-grey-light mt-8" style="font-size: 0.9375rem;">{t(lang, 'events.contactLead')}</p>
+        <p class="flex flex-wrap justify-center gap-x-6" style="font-size: 0.9375rem;">
+          <a href="tel:+40746123553" class="inline-flex items-center min-h-[44px] text-sand underline underline-offset-2 hover:no-underline">+40 746 123 553</a>
+          <a href="mailto:office@ai17hub.ro" class="inline-flex items-center min-h-[44px] text-sand underline underline-offset-2 hover:no-underline">office@ai17hub.ro</a>
+        </p>
+        <p class="mt-2">
+          <a href={homeHref} class="font-sans font-semibold text-accent underline underline-offset-2 hover:no-underline inline-flex items-center min-h-[48px]">← {t(lang, 'events.backHome')}</a>
+        </p>
       </div>
     </section>
   </main>

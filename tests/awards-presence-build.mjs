@@ -87,8 +87,8 @@ function buildWith(entries) {
 }
 
 const LANGS = {
-  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', viewAll: 'Vezi toate', title: 'Premii și nominalizări' },
-  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', viewAll: 'View all', title: 'Awards & nominations' },
+  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', viewAll: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii și nominalizări' },
+  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', viewAll: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards & nominations' },
 };
 const awardTitle = (lang, key) => `${lang === 'ro' ? 'Premiu' : 'Award'} de test ${key}`;
 const eventTitle = (lang) => `${lang === 'ro' ? 'Eveniment' : 'Event'} de test ev-test`;
@@ -111,7 +111,7 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
     for (const k of [awardTitle(lang, 'premiu-a'), nomTitle(lang, 'nom-b'), nomTitle(lang, 'nom-c')]) assert.ok(text.includes(k), `${lang}: ${k}`);
     assert.ok(!text.includes(nomTitle(lang, 'nom-d')), `${lang}: a patra intrare nu apare pe pagina principală`);
     assert.ok(text.includes(L.title), `${lang}: titlul secțiunii`);
-    assert.match(section, new RegExp(`<a href="${L.eventsPath}"[^>]*>\\s*${L.viewAll}\\s*</a>`), `${lang}: link „${L.viewAll}”`);
+    assert.ok(section.includes(`<a href="${L.eventsPath}"`) && text.includes(L.viewAll), `${lang}: link „${L.viewAll}” spre ${L.eventsPath}`);
     assert.ok(section.indexOf(awardTitle(lang, 'premiu-a')) < section.indexOf(nomTitle(lang, 'nom-b')), `${lang}: cele mai noi primele`);
     assert.ok(!/position:\s*(?:fixed|sticky)|animation/i.test(section), `${lang}: nu e banner`);
 
@@ -226,7 +226,22 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     // pagina principală: secțiunea compactă cu „Vezi toate”
     const section = read(r.dir, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
     assert.ok(section, `${lang}: secțiunea pe pagina principală`);
-    assert.match(section, new RegExp(`<a href="${L.eventsPath}"[^>]*>\\s*${L.viewAll}\\s*</a>`));
+    assert.ok(section.includes(`<a href="${L.eventsPath}"`) && decode(section.replace(/<[^>]+>/g, ' ')).includes(L.viewAll), `${lang}: link spre ${L.eventsPath}`);
+    // Singura secțiune de premii, imediat după hero și înaintea verticalelor/spațiilor; cardul Evenimente duce la pagină.
+    const homeHtml = read(r.dir, L.home);
+    assert.equal(homeHtml.split('id="premii"').length - 1, 1, `${lang}: un singur id="premii"`);
+    assert.equal(homeHtml.split('id="awards-title"').length - 1, 1, `${lang}: un singur titlu de premii`);
+    const at = homeHtml.indexOf('id="premii"');
+    for (const id of ['verticale', 'spatii', 'poveste']) assert.ok(at < homeHtml.indexOf(`id="${id}"`), `${lang}: premiile înainte de #${id}`);
+    assert.ok(homeHtml.indexOf('id="hero"') < at, `${lang}: premiile după hero`);
+    const cardStart = homeHtml.indexOf('data-interest="evenimente"');
+    const evCard = homeHtml.slice(cardStart, homeHtml.indexOf('</article>', cardStart));
+    assert.ok(evCard.includes(`<a href="${L.eventsPath}"`) && decode(evCard.replace(/<[^>]+>/g, ' ')).includes(L.seeEvents), `${lang}: cardul Evenimente are link spre ${L.eventsPath}`);
+    // Pagina Evenimente: cale înapoi acasă și contact direct.
+    const evPage = read(r.dir, L.events);
+    const evMain = evPage.slice(evPage.indexOf('<main'), evPage.indexOf('</main>'));
+    assert.ok(evMain.includes(`<a href="${L.homePath}"`), `${lang}: breadcrumb spre acasă`);
+    assert.ok(decode(evMain.replace(/<[^>]+>/g, ' ')).includes(`← ${L.backHome}`) && evMain.includes('href="tel:+40746123553"') && evMain.includes('href="mailto:office@ai17hub.ro"'), `${lang}: „${L.backHome}”, telefon și email pe pagina Evenimente`);
     assert.equal([...section.matchAll(/<li /g)].length, 3, `${lang}: 3 intrări (SHARE + 2 premii)`);
     // JSON-LD: exact cele 2 premii câștigate, nu și SHARE
     for (const file of [L.home, L.events]) {

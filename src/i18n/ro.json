@@ -73,6 +73,7 @@
   "verticals.eventTitle": "Săli pentru 65–100 de persoane în centrul Constanței.",
   "verticals.eventBody": "Săli multifuncționale · Lobby. Conferințe, workshop-uri, lansări, spectacole. Scrie-ne ca să-ți planifici evenimentul.",
   "verticals.eventAccent": "65–100 locuri",
+  "verticals.eventLink": "Vezi evenimentele →",
   "verticals.labTag": "LAB CLIENT",
   "verticals.labTitle": "BIM · LIDAR · Urban Intelligence · Eficiență Energetică.",
   "verticals.labBody": "Servicii tehnice pentru proiecte de anvergură. Echipamente de ultimă generație. Expertiză complexă SAS cu proiecte naționale.",
@@ -239,5 +240,7 @@
   "events.ctaTitle": "Ai o întrebare sau vrei să afli mai multe?",
   "events.ctaText": "Scrie-ne și îți răspundem.",
   "events.ctaButton": "Scrie-ne",
-  "awards.viewAll": "Vezi toate"
+  "awards.viewAll": "Evenimente și premii →",
+  "events.backHome": "Înapoi la pagina principală",
+  "events.contactLead": "Sau scrie-ne direct:"
 }
