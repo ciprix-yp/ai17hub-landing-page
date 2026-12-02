@@ -94,6 +94,28 @@ test('langFromFilePath și keyFromFilePath', () => {
   }
 });
 
+test('keyFromFilePath: cheia trebuie să fie kebab-case (fără puncte, majuscule sau underscore)', () => {
+  for (const bad of ['x.ro.en.md', 'pages/Incubation.ro.md', 'pages/a_b.en.md', 'pages/.ro.md']) {
+    assert.throws(() => keyFromFilePath(bad), /invalid/, bad);
+  }
+  assert.throws(() => keyFromFilePath('pages/x.ro.en.md'), /Cheie invalidă în numele fișierului/);
+  assert.equal(keyFromFilePath('pages/digital-lab.ro.md'), 'digital-lab');
+});
+
+test('getContent: fără fallback la entry.id, cere filePath', () => {
+  const src = readFileSync(new URL('../src/lib/content.ts', import.meta.url), 'utf8');
+  assert.ok(!src.includes('?? entry.id'));
+  assert.match(src, /nu are filePath/);
+});
+
+test('content.config.ts: colecții explicite, fără wrapper de loader', () => {
+  const src = readFileSync(new URL('../src/content.config.ts', import.meta.url), 'utf8');
+  assert.ok(!src.includes('readdirSync') && !src.includes('Object.fromEntries'));
+  for (const n of ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees']) {
+    assert.match(src, new RegExp(`\\b${n}: defineCollection\\(`), n);
+  }
+});
+
 const entry = (collection, key, lang, slug) => ({ collection, key, lang, slug });
 const pair = (collection, key, ro, en) => [entry(collection, key, 'ro', ro), entry(collection, key, 'en', en)];
 
@@ -155,4 +177,9 @@ test('validator: slug diferit de hartă și la colecția services (nu doar pages
   assert.deepEqual(validateContent(pair('services', 'lab-bim', 'modelare-bim', 'bim-modeling')), []);
   // Colecțiile care nu sunt legate de hartă (journal) rămân libere, chiar dacă cheia coincide cu una din hartă.
   assert.deepEqual(validateContent(pair('journal', 'lab-bim', 'orice', 'anything')), []);
+});
+
+test('validator: cheie de rută dinamică (event) într-o colecție legată de hartă: slug-ul rămâne liber', () => {
+  assert.deepEqual(validateContent(pair('pages', 'event', 'a', 'b')), []);
+  assert.match(validateContent(pair('pages', 'event', 'Slug Rău', 'b'))[0], /invalid/);
 });

@@ -10,7 +10,8 @@ export async function getContent<C extends CollectionName>(name: C, lang: Conten
   const mine = [];
   for (const c of COLLECTIONS) {
     for (const entry of await getCollection(c)) {
-      const filePath = entry.filePath ?? entry.id;
+      const filePath = entry.filePath;
+      if (filePath === undefined) throw new Error(`Intrarea „${entry.id}” din colecția „${c}” nu are filePath (loader fără fișiere?)`);
       const info = { collection: c, key: keyFromFilePath(filePath), lang: langFromFilePath(filePath), slug: entry.data.slug };
       infos.push(info);
       if (c === name && info.lang === lang) mine.push({ key: info.key, lang, entry });

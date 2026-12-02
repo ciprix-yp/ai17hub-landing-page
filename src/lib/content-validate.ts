@@ -15,10 +15,13 @@ export function langFromFilePath(filePath: string): ContentLang {
   return m[2] as ContentLang;
 }
 
-/** Cheia stabilă: numele fișierului fără sufixul de limbă; aruncă la nume invalid. */
+/** Cheia stabilă: numele fișierului fără sufixul de limbă; aruncă la nume invalid sau la cheie care nu e kebab-case. */
 export function keyFromFilePath(filePath: string): string {
   const m = FILE_RE.exec(filePath);
   if (!m) throw new Error(`Nume de fișier de conținut invalid: „${filePath}” (se cere <cheie>.ro.md sau <cheie>.en.md)`);
+  if (!SLUG_PATTERN.test(m[1])) {
+    throw new Error(`Cheie invalidă în numele fișierului „${filePath}”: „${m[1]}” (kebab-case, litere mici, fără puncte)`);
+  }
   return m[1];
 }
 
