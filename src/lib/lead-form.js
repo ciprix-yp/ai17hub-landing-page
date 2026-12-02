@@ -47,6 +47,19 @@ export class CaptchaUnavailableError extends Error {
 }
 
 /**
+ * Eșec raportat de widgetul Turnstile însuși (error-callback, timeout-callback, unsupported-callback): challenge picat,
+ * bot detectat, rețea, browser neacceptat. Vizitatorul primește mesajul anti-spam cu căile de contact
+ * (`captcha_unavailable`), nu eroarea tehnică după ~46 s. `code` e doar codul de eroare Turnstile (sau 'timeout' /
+ * 'unsupported'); orice altceva decât un cod scurt alfanumeric devine 'unknown', ca să nu ajungă text arbitrar în consolă.
+ * @param {unknown} code
+ * @returns {CaptchaUnavailableError & { code: string }}
+ */
+export function turnstileFailure(code) {
+  const safe = typeof code === 'string' && /^[\w-]{1,32}$/.test(code) ? code : 'unknown';
+  return Object.assign(new CaptchaUnavailableError(`Turnstile: ${safe}`), { code: safe });
+}
+
+/**
  * Cronometrează încărcarea scriptului anti-spam; orice eșec (onerror, timeout) devine CaptchaUnavailableError,
  * ca să se poată deosebi de o eroare tehnică (token expirat, eșec de execuție, server).
  * @template T

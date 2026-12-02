@@ -33,7 +33,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
 <script type="application/json" id="form-texts" is:inline set:html={textsJson} />
 
 <script>
-  import { submitLead, guardScriptLoad, createSubmitButton, clearConsentErrorOnCheck } from '../lib/lead-form.js';
+  import { submitLead, guardScriptLoad, turnstileFailure, createSubmitButton, clearConsentErrorOnCheck } from '../lib/lead-form.js';
   import { isValidEmail } from '../lib/email.js';
 
   const form = document.getElementById('capture-form') as HTMLFormElement | null;
@@ -139,7 +139,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           appearance: 'interaction-only';
           language: 'ro' | 'en';
           callback: (token: string) => void;
-          'error-callback': () => void;
+          'error-callback': (code?: string) => boolean;
           'expired-callback': () => void;
         },
       ): string;
@@ -201,7 +201,15 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           // Limba widgetului = limba paginii (valori acceptate de Cloudflare: `ro`, `en`, `auto`).
           language: TEXT.lang,
           callback: (token) => pending?.resolve(token),
-          'error-callback': () => pending?.reject(new Error('Turnstile a eșuat')),
+          // Challenge picat, bot detectat, rețea: mesajul anti-spam cu căile de contact, nu eroarea tehnică după ~46 s.
+          // Se loghează doar codul de eroare Turnstile (argumentul callback-ului), fără date personale.
+          // `true` = eroare tratată (documentația Turnstile): widgetul nu mai încearcă și nu scrie în consolă.
+          'error-callback': (code) => {
+            const failure = turnstileFailure(code);
+            console.error('Turnstile error code:', failure.code);
+            pending?.reject(failure);
+            return true;
+          },
           'expired-callback': () => resetTurnstile(),
         });
       } else {

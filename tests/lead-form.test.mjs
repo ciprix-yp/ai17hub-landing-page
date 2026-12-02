@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { submitLead, withTimeout, createSubmitButton, clearConsentErrorOnCheck, guardScriptLoad, CaptchaUnavailableError, SCRIPT_LOAD_TIMEOUT_MS, FIELD_CODES } from '../src/lib/lead-form.js';
+import { submitLead, withTimeout, createSubmitButton, clearConsentErrorOnCheck, guardScriptLoad, turnstileFailure, CaptchaUnavailableError, SCRIPT_LOAD_TIMEOUT_MS, FIELD_CODES } from '../src/lib/lead-form.js';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -246,6 +246,29 @@ test('token expirat / eșec de execuție (eroare simplă din getToken) rămâne 
   assert.equal((await promise).kind, 'technical');
   assert.equal(calls.fetch.length, 0);
   assert.equal(calls.reenable, 1);
+});
+
+test('turnstileFailure: eroarea Turnstile din widget => captcha_unavailable (nu technical), doar codul in mesaj', async () => {
+  const failure = turnstileFailure('110200');
+  assert.ok(failure instanceof CaptchaUnavailableError);
+  assert.equal(failure.code, '110200');
+  assert.equal(failure.message, 'Turnstile: 110200');
+  const { calls, promise } = run({
+    getToken: async () => {
+      throw turnstileFailure('300030');
+    },
+  });
+  const result = await promise;
+  assert.equal(result.kind, 'captcha_unavailable');
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.reenable, 1);
+});
+
+test('turnstileFailure: cod lipsa sau cu continut arbitrar => unknown (nimic personal in consola)', () => {
+  for (const bad of [undefined, null, 42, '', 'ion@firma.ro', 'a'.repeat(33), 'două cuvinte']) {
+    assert.equal(turnstileFailure(bad).code, 'unknown');
+  }
+  assert.equal(turnstileFailure('timeout').code, 'timeout');
 });
 
 test('busy se apeleaza o data, inaintea tokenului; reenable/resetWidget/busy lipsa => TypeError fara niciun efect', async () => {

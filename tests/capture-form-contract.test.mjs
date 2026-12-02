@@ -242,3 +242,13 @@ test('focus de tastatura vizibil pe .form-input (contur 2px accent, nu doar lini
   const base = MARKUP.match(/\n  \.form-input\s*\{([^}]*)\}/)[1];
   assert.match(base, /outline:\s*none/, 'aspectul in repaus ramane neschimbat');
 });
+
+test('Turnstile error-callback: respinge cu turnstileFailure(code), logheaza doar codul, intoarce true', () => {
+  const cb = SCRIPT.match(/'error-callback': \(code\) => \{([\s\S]*?)\n          \},/);
+  assert.ok(cb, 'error-callback lipseste');
+  assert.match(cb[1], /const failure = turnstileFailure\(code\)/);
+  assert.match(cb[1], /console\.error\('Turnstile error code:', failure\.code\)/);
+  assert.match(cb[1], /pending\?\.reject\(failure\)/);
+  assert.match(cb[1], /return true;/);
+  assert.ok(!/new Error\(/.test(cb[1]), 'fara Error simplu (ar ajunge in ramura technical)');
+});
