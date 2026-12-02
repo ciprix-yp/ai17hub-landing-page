@@ -41,6 +41,8 @@
 
 - [AI17 HUB in English](https://ai17hub.ro/en/): the hub, spaces, services, story, and contact form
 - [AI17 HUB in Romanian](https://ai17hub.ro/): the same page in Romanian
+- [Events (archive) in English](https://ai17hub.ro/en/events/): the AI17 HUB archive, most recent first, with the date, place and a short summary for each entry
+- [Events (archive) in Romanian](https://ai17hub.ro/evenimente/): the same archive in Romanian
 - [Privacy policy](https://ai17hub.ro/en/legal/privacy/): how personal data is used
 - [Cookie policy](https://ai17hub.ro/en/legal/cookies/): use of cookies
 

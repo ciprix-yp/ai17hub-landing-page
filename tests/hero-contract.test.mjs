@@ -142,6 +142,8 @@ test('hero pe telefon: eyebrow în flux deasupra H1, hint de scroll doar de la l
   assert.match(HERO_HTML, /hero-ctas hero-enter flex flex-wrap gap-3 md:gap-4/);
   assert.match(HERO_STYLE, /#hero \{ min-height: max\(100svh, 680px\); \}/);
   assert.match(HERO_STYLE, /\.hero-content \{[^}]*padding-top: 90px; padding-bottom: 88px;/);
+  // Antetul are două rânduri sub 640 px (linkul „Evenimente” pe rând propriu): conținutul hero-ului coboară sub el.
+  assert.match(HERO_STYLE, /@media \(max-width: 639\.98px\) \{\s*\.hero-content \{ padding-top: calc\(var\(--nav-h\) \+ 20px\); \}/);
   assert.match(HERO_STYLE, /@media \(min-width: 768px\) \{[^}]*#hero \{ height: 100svh; min-height: 600px; \}/s);
   const toggle = readFileSync(new URL('../src/components/MotionToggle.astro', import.meta.url), 'utf8');
   assert.match(toggle, /fixed right-\[30px\] sm:right-auto sm:left-6/);
@@ -154,4 +156,16 @@ test('voalul hero e clasa .hero-overlay din global.css (fara background inline);
   assert.match(HERO_HTML, /class="hero-overlay absolute inset-0 pointer-events-none"\s+style="z-index: 1;"/);
   assert.match(CSS, /\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.85\), rgba\(28, 28, 28, 0\.78\) 55%, rgba\(28, 28, 28, 0\.68\)\);/);
   assert.match(CSS, /@media \(min-width: 768px\) \{\s*\.hero-overlay \{\s*background: linear-gradient\(to right, rgba\(28, 28, 28, 0\.88\) 0%, rgba\(28, 28, 28, 0\.66\) 50%, rgba\(28, 28, 28, 0\.1\) 100%\);/);
+});
+
+test('înălțimea antetului: o singură variabilă (--nav-h), folosită de hero și de scroll-margin al erorii din formular', () => {
+  // Valorile sunt cele măsurate în browser: 112 px sub 640 px (două rânduri), 84 px de la 640 px (un rând).
+  assert.match(CSS, /:root \{\s*--nav-h: 112px;\s*\}\s*@media \(min-width: 640px\) \{\s*:root \{\s*--nav-h: 84px;/);
+  const form = readFileSync(new URL('../src/components/CaptureForm.astro', import.meta.url), 'utf8');
+  assert.match(form, /id="form-error"[^>]*scroll-margin-top: calc\(var\(--nav-h\) \+ 12px\);/);
+  assert.doesNotMatch(form, /scroll-margin-top: \d+px/, 'fără valori fixe calibrate pe un antet vechi');
+  for (const file of ['HeroSlideshow', 'CaptureForm', 'EventsPage', 'AwardsSection', 'Spaces', 'Timeline1906']) {
+    const src = readFileSync(new URL(`../src/components/${file}.astro`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /scroll-mt-\d|scroll-margin-top: \d+px/, `${file}: scroll-margin fix`);
+  }
 });

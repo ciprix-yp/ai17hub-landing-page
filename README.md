@@ -28,6 +28,12 @@ pnpm build
 # 6. Teste (formular + gardă deploy; folosesc node:sqlite, fără flag-uri pe Node 22.23.4)
 node --test tests/*.test.mjs
 
+# 6b. Build-uri de test rulate și singure (sunt importate și din tests/capture-form.test.mjs, deci intră în comanda de mai sus):
+#     node tests/legal-build.mjs                    # date firmă, texte legale
+#     node tests/events-build.mjs                   # pagina Evenimente: H1, hreflang, breadcrumb, sitemap, antet, CTA (structural)
+#     node --test tests/awards-presence-build.mjs   # prezența ȘI absența premiilor: copie temporară a proiectului cu arhivă controlată,
+#                                                   # fără să atingă src/content/ sau node_modules/.astro (~13 s)
+
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
 #    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)
 secret run ai17hub-site -- pnpm build

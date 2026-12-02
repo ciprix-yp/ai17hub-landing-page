@@ -86,6 +86,26 @@
   --font-editorial: Georgia, "Times New Roman", serif;
 }
 
+/* Înălțimea antetului fix (NavBar.astro), sursa unică pentru tot ce trebuie să stea sub el (padding-ul hero-ului, scroll-margin).
+   Măsurată: 84 px pe un rând (de la 640 px), 112 px pe două rânduri (sub 640 px). La schimbarea antetului se actualizează aici. */
+:root {
+  --nav-h: 112px;
+}
+@media (min-width: 640px) {
+  :root {
+    --nav-h: 84px;
+  }
+}
+
+/* Ancorele de secțiune (#aplica, #poveste, #spatii, #proiect, #verticale, #jurnal, #echipa, #premii): la salt, titlul secțiunii
+   nu rămâne sub antetul fix (care reapare la scroll în sus). Secțiunile au 4–7 rem padding sus (py-16/20/28), deci se scade
+   din înălțimea antetului 3,5 rem: titlul ajunge la cel puțin 0,5 rem sub antet (cel mai strâns caz: py-16 la 320 px, 8 px),
+   fără gol mare deasupra. O singură regulă, fără scroll-padding pe html (s-ar aduna cu scroll-margin-ul din #form-error).
+   Contract: tests/anchor-offset-contract.test.mjs. */
+section[id] {
+  scroll-margin-top: max(0px, calc(var(--nav-h) - 3.5rem));
+}
+
 @layer base {
   html {
     scroll-behavior: auto; /* Lenis handles smooth scroll */

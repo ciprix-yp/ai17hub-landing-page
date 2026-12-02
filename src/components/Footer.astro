@@ -2,12 +2,13 @@
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../lib/social';
 import { firm } from '../lib/firm.js';
 import LangSwitch from './LangSwitch.astro';
+import { isLive, pathFor } from '../i18n/routes.ts';
 import { t, legalLink, homePath, alternateUrl, EN_ENABLED, type Lang } from '../lib/i18n';
 
 interface Props {
   lang?: Lang;
   /**
-   * Varianta compactă (pagini legale, 404): linkurile legale, datele firmei și semnătura, fără ancorele
+   * Varianta compactă (pagini legale, 404, Evenimente): linkurile legale, datele firmei și semnătura, fără ancorele
    * către secțiunile paginii principale. Implicit: footerul complet.
    */
   compact?: boolean;
@@ -23,7 +24,7 @@ const navLinks = [
   { label: t(lang, 'footer.navIncubation'), href: '#aplica' },
   { label: t(lang, 'footer.navLab'), href: '#verticale' },
   { label: t(lang, 'footer.navPartners'), href: '#verticale' },
-  { label: t(lang, 'footer.navEvents'), href: '#verticale' },
+  { label: t(lang, 'footer.navEvents'), href: isLive('events', lang) ? pathFor('events', lang) : '#verticale' },
 ];
 
 const socialLinks = [

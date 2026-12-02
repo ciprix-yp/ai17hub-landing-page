@@ -196,3 +196,12 @@ test('serializeJsonLd: escape „<”, JSON valid la round-trip', () => {
 test('event: respinge zile calendaristice inexistente (2026-02-30)', () => {
   assert.throws(() => event({ ...EV, startDate: '2026-02-30T10:00:00Z' }), /ISO 8601/);
 });
+
+test('localBusiness: cheia award apare doar cu premii, fără duplicate de Organization', () => {
+  assert.ok(!('award' in localBusiness('ro', { enEnabled: true })));
+  assert.ok(!('award' in localBusiness('ro', { awards: [] })));
+  const ld = localBusiness('en', { enEnabled: true, awards: ['Premiu de test (2026)'] });
+  assert.deepEqual(ld.award, ['Premiu de test (2026)']);
+  assert.equal(ld['@type'], 'LocalBusiness');
+  assert.ok(!('award' in ld.parentOrganization));
+});
