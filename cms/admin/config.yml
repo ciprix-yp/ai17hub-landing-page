@@ -1,0 +1,76 @@
+# Configuratia Decap CMS (doar sandbox: stage `preview`; build-ul o copiaza in dist/admin/ doar pe preview).
+# Colectiile oglindesc schemele din src/lib/content-schemas.ts; testele (tests/cms-config.test.mjs) verifica coerenta.
+#
+# Autentificare: GitHub App `ai17-cms-test`, prin proxy-ul OAuth din functions/api/cms/ (T3).
+# URL-ul de autentificare = base_url + "/" + auth_endpoint = https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth
+# Scope-ul NU se trimite: permisiunile vin din aplicatia GitHub.
+#   fallback pentru OAuth App (nu GitHub App): auth_scope: public_repo
+# Tokenurile de utilizator ale aplicatiei expira dupa 8 ore; dupa expirare editorul cere autentificare noua
+# (Decap nu stie refresh token si nu se stocheaza niciunul).
+# Rularea locala (backend local) nu e activata aici; se activeaza temporar, vezi documentatia.
+backend:
+  name: github
+  repo: ciprix-yp/ai17hub-landing-page
+  branch: cms-sandbox
+  base_url: https://cms-sandbox.ai17hub-landing-page.pages.dev
+  auth_endpoint: api/cms/auth
+
+publish_mode: editorial_workflow
+locale: ro
+site_url: https://cms-sandbox.ai17hub-landing-page.pages.dev
+display_url: https://cms-sandbox.ai17hub-landing-page.pages.dev
+
+media_folder: src/assets/uploads
+public_folder: ../../assets/uploads
+
+i18n:
+  structure: multiple_files
+  locales: [ro, en]
+  default_locale: ro
+
+collections:
+  # Fisierele sunt `<cheie>.ro.md` si `<cheie>.en.md`. Cheia = numele fisierului = slug-ul din limba implicita
+  # (ro); NU se scrie in frontmatter (vezi src/content/README.md). `slug` din frontmatter e cel tradus, per limba.
+  - name: pages
+    label: Pagini
+    label_singular: Pagină
+    folder: src/content/pages
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{slug}}"
+    identifier_field: slug
+    summary: "{{title}}"
+    i18n: true
+    fields:
+      - label: Adresa paginii (slug)
+        name: slug
+        widget: string
+        i18n: true
+        hint: Litere mici, cifre și cratimă, fără diacritice (ex. despre-noi).
+        pattern: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'Doar litere mici, cifre și cratimă între cuvinte, fără diacritice']
+      - label: Titlu
+        name: title
+        widget: string
+        i18n: true
+      - label: Descriere (SEO)
+        name: description
+        widget: ai-text
+        i18n: true
+        hint: Maximum 300 de caractere.
+        pattern: ['^[\s\S]{1,300}$', 'Între 1 și 300 de caractere']
+      - label: Imagine (Open Graph)
+        name: image
+        widget: image
+        i18n: duplicate
+        required: false
+      - label: Nu indexa pagina (noindex)
+        name: noindex
+        widget: boolean
+        i18n: duplicate
+        default: false
+        required: false
+      - label: Conținut
+        name: body
+        widget: markdown
+        i18n: true

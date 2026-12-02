@@ -2,12 +2,13 @@
 // ca toate build-urile `astro build` sa ruleze in serie, in acelasi proces (doua build-uri paralele in acelasi cache
 // dau esecuri aleatorii). Se poate rula si singur: `node --test tests/cms-stage-build.mjs`.
 //
-// Build-ul `preview` copiaza cms/admin/ in dist/admin/ DOAR daca directorul sursa exista (il adauga T2); copierea
-// in sine e acoperita cu un director sursa injectat in tests/cms-admin-integration.test.mjs. Aici: productie curata,
-// valoare invalida => build pica, preview trece, iar daca exista cms/admin, dist/admin il oglindeste.
+// Build-ul `preview` copiaza cms/admin/ si bundle-ul Decap in dist/admin/; copierea in sine e acoperita si cu
+// directoare injectate in tests/cms-admin-integration.test.mjs. Aici: productie curata (si check:deploy trece),
+// valoare invalida => build pica, preview trece cu editorul complet, iar check:deploy pica pe dist-ul de preview.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, textFiles } from './legal-build.mjs';
@@ -44,18 +45,52 @@ test('build cu PUBLIC_SITE_STAGE necunoscut pica, fara dist', { timeout: 300_000
   }
 });
 
-test('build preview: trece; dist/admin exista daca exista cms/admin (si il oglindeste), altfel nu', { timeout: 300_000 }, () => {
-  const r = stageBuild('preview');
+// Build-uri cu valorile reale din src/lib/firm.js si o cheie Turnstile "reala" (nu cea de test), ca sa poata fi
+// verificate cu `pnpm check:deploy` (DIST_DIR = dist-ul de test).
+const REAL_KEY = '0x4AAAAAAAfake-site-key-for-tests';
+const realBuild = (stage) => build({ real: true, extraEnv: { PUBLIC_SITE_STAGE: stage, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY } });
+/** Ruleaza check:deploy (din radacina repo-ului) pe un dist dat, fara PUBLIC_SITE_STAGE in mediu. */
+function checkDeploy(distDir) {
+  const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, DIST_DIR: distDir };
+  for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_SITE_STAGE') delete env[k];
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-deploy.mjs')], { cwd: ROOT, env, encoding: 'utf8' });
+  return { status: r.status, output: `${r.stdout}${r.stderr}` };
+}
+
+test('build production real: fara dist/admin, iar check:deploy trece', { timeout: 300_000 }, () => {
+  const r = realBuild('');
   try {
     assert.equal(r.status, 0, r.output);
+    assert.ok(!existsSync(join(r.dir, 'admin')), 'dist/admin nu trebuie sa existe in productie');
+    const check = checkDeploy(r.dir);
+    assert.equal(check.status, 0, check.output);
+    assert.match(check.output, /check:deploy: ok/);
+  } finally {
+    rmSync(r.dir, { recursive: true, force: true });
+  }
+});
+
+test('build preview: editorul complet in dist/admin, iar check:deploy pica pe el', { timeout: 300_000 }, () => {
+  const r = realBuild('preview');
+  try {
+    assert.equal(r.status, 0, r.output);
+    const admin = join(r.dir, 'admin');
+    // Fisierele din cms/admin/ (index.html, config.yml, widgets.js) sunt oglindite intocmai.
     const source = join(ROOT, 'cms', 'admin');
-    if (existsSync(source)) {
-      const names = readdirSync(source).sort();
-      assert.ok(names.length > 0, 'cms/admin nu e gol');
-      assert.deepEqual(readdirSync(join(r.dir, 'admin')).sort(), names);
-    } else {
-      assert.ok(!existsSync(join(r.dir, 'admin')), 'fara cms/admin nu apare dist/admin');
-    }
+    const names = readdirSync(source).sort();
+    assert.deepEqual(names, ['config.yml', 'index.html', 'widgets.js']);
+    for (const name of names) assert.equal(readFileSync(join(admin, name), 'utf8'), readFileSync(join(source, name), 'utf8'), name);
+    // Bundle-ul Decap: intrarea, chunk-urile, fara .map; fiecare fisier sub limita Pages (25 MiB).
+    const decap = join(admin, 'decap');
+    const files = readdirSync(decap);
+    assert.ok(files.includes('decap-cms.js'));
+    assert.ok(files.some((f) => /^\d+\.decap-cms\.js$/.test(f)), 'chunk-uri');
+    assert.ok(!files.some((f) => f.endsWith('.map')), 'fara .map');
+    for (const f of files) assert.ok(statSync(join(decap, f)).size < 25 * 1024 * 1024, `${f} >= 25 MiB`);
+    // check:deploy opreste artefactul de preview.
+    const check = checkDeploy(r.dir);
+    assert.notEqual(check.status, 0, 'check:deploy trebuie sa pice pe un dist de preview');
+    assert.match(check.output, /editorul CMS|dist\/admin|\badmin\b/);
   } finally {
     rmSync(r.dir, { recursive: true, force: true });
   }

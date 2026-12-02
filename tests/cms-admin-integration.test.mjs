@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cmsAdminIntegration } from '../scripts/cms-admin-integration.mjs';
+import { cmsAdminIntegration, resolveDecapDist } from '../scripts/cms-admin-integration.mjs';
 
 /** Sandbox cu un `src` (sursa editorului) si un `out` (outDir al build-ului). */
 function sandbox(t) {
@@ -16,7 +16,12 @@ function sandbox(t) {
   mkdirSync(out);
   writeFileSync(join(src, 'index.html'), '<p>admin</p>');
   writeFileSync(join(src, 'sub', 'a.js'), 'x');
-  return { src, out, dir: pathToFileURL(`${out}/`) };
+  // Bundle Decap fals: ce se copiaza (intrare, chunk, wasm, licenta) si ce nu (map, duplicatul cms.js, css).
+  const decap = join(root, 'decap-dist');
+  mkdirSync(decap);
+  for (const name of ['decap-cms.js', '103.decap-cms.js', 'abc123.wasm', 'decap-cms.js.LICENSE.txt']) writeFileSync(join(decap, name), name);
+  for (const name of ['decap-cms.js.map', '103.decap-cms.js.map', 'cms.js', '103.cms.js', 'cms.css']) writeFileSync(join(decap, name), name);
+  return { src, out, decap, dir: pathToFileURL(`${out}/`) };
 }
 const done = (integration, dir) => integration.hooks['astro:build:done']({ dir });
 
@@ -33,19 +38,35 @@ test('production cu dist/admin pre-existent: arunca', async (t) => {
 });
 
 test('preview: copiaza recursiv sursa in dist/admin', async (t) => {
-  const { src, out, dir } = sandbox(t);
-  await done(cmsAdminIntegration('preview', { sourceDir: src }), dir);
+  const { src, out, decap, dir } = sandbox(t);
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
   assert.equal(readFileSync(join(out, 'admin', 'index.html'), 'utf8'), '<p>admin</p>');
   assert.equal(readFileSync(join(out, 'admin', 'sub', 'a.js'), 'utf8'), 'x');
 });
 
-test('preview fara director sursa: nu face nimic si nu arunca', async (t) => {
-  const { src, out, dir } = sandbox(t);
-  await done(cmsAdminIntegration('preview', { sourceDir: join(src, 'nu-exista') }), dir);
-  assert.ok(!existsSync(join(out, 'admin')));
+test('preview: copiaza in dist/admin/decap doar ce serveste editorul (fara .map, cms.js, css)', async (t) => {
+  const { src, out, decap, dir } = sandbox(t);
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+  assert.deepEqual(readdirSync(join(out, 'admin', 'decap')).sort(), ['103.decap-cms.js', 'abc123.wasm', 'decap-cms.js', 'decap-cms.js.LICENSE.txt']);
 });
 
-test('calea implicita a sursei nu depinde de cwd si e cms/admin din repo', () => {
-  // Fara sourceDir: nu arunca la construire; (la T1 cms/admin nu exista inca, deci hook-ul e no-op pe preview).
+test('preview fara director sursa al editorului: copiaza totusi bundle-ul si nu arunca', async (t) => {
+  const { src, out, decap, dir } = sandbox(t);
+  await done(cmsAdminIntegration('preview', { sourceDir: join(src, 'nu-exista'), decapDist: decap }), dir);
+  assert.ok(!existsSync(join(out, 'admin', 'index.html')));
+  assert.ok(existsSync(join(out, 'admin', 'decap', 'decap-cms.js')));
+});
+
+test('preview cu bundle Decap lipsa: arunca cu mesaj clar', async (t) => {
+  const { src, out, dir } = sandbox(t);
+  await assert.rejects(done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: join(out, 'nu-exista') }), dir), /decap-cms/);
+});
+
+test('resolveDecapDist gaseste pachetul instalat, fara cale .pnpm hardcodata', () => {
+  const dist = resolveDecapDist();
+  assert.ok(existsSync(join(dist, 'decap-cms.js')), dist);
+});
+
+test('calea implicita a sursei nu depinde de cwd', () => {
   assert.equal(cmsAdminIntegration('preview').name, 'cms-admin');
 });

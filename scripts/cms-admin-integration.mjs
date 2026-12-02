@@ -1,21 +1,43 @@
-// Integrare Astro: publica editorul CMS (sursele din cms/admin/) in dist/admin/, DOAR pe etapa `preview`.
+// Integrare Astro: publica editorul CMS in dist/admin/, DOAR pe etapa `preview`.
 // Sursele nu stau in public/, ca sa nu ajunga in productie din greseala.
 //
 // - production: nu copiaza nimic; daca dist/admin exista oricum (ex. public/admin aparut din greseala), build-ul pica.
-// - preview: copiaza cms/admin/** in dist/admin/ (daca directorul sursa exista). `dir` vine din hook, deci merge
-//   si cu --outDir.
-import { existsSync } from 'node:fs';
+// - preview: copiaza cms/admin/** in dist/admin/ (daca directorul sursa exista) si bundle-ul Decap din
+//   node_modules/decap-cms/dist/ in dist/admin/decap/ (doar ce serveste editorul: decap-cms.js, chunk-urile
+//   `<n>.decap-cms.js`, fisierele .wasm si licenta; fara .map si fara duplicatul `cms.js`). Daca pachetul lipseste,
+//   build-ul arunca: un preview fara editor nu are rost. `dir` vine din hook, deci merge si cu --outDir.
+// Pachetul NU se importa din cod: doar se copiaza.
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const DEFAULT_SOURCE = fileURLToPath(new URL('../cms/admin/', import.meta.url));
 
+/** Limita Cloudflare Pages pe fisier: 25 MiB. */
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/** Ce din bundle serveste editorul: intrarea, chunk-urile ei, wasm-urile si licenta. */
+export const DECAP_FILE = /^(?:decap-cms\.js|\d+\.decap-cms\.js|[0-9a-f]+\.wasm|decap-cms\.js\.LICENSE\.txt)$/;
+
+/** Directorul dist/ al pachetului decap-cms, rezolvat prin Node (nu prin calea .pnpm). Arunca daca lipseste. */
+export function resolveDecapDist() {
+  let pkgJson;
+  try {
+    pkgJson = createRequire(import.meta.url).resolve('decap-cms/package.json');
+  } catch {
+    throw new Error('cms-admin: pachetul decap-cms lipseste din node_modules (ruleaza pnpm install); un build preview nu are rost fara editor.');
+  }
+  return join(dirname(pkgJson), 'dist');
+}
+
 /**
  * @param {import('../src/lib/site-stage.js').SiteStage} stage
- * @param {{ sourceDir?: string }} [options] sourceDir: director sursa (implicit cms/admin/; schimbat doar de teste)
+ * @param {{ sourceDir?: string, decapDist?: string }} [options] sourceDir: sursa editorului (implicit cms/admin/);
+ *   decapDist: bundle-ul Decap (implicit rezolvat din node_modules). Schimbate doar de teste.
  */
-export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE } = {}) {
+export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE, decapDist } = {}) {
   return {
     name: 'cms-admin',
     hooks: {
@@ -28,8 +50,19 @@ export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE } = {}) 
           }
           return;
         }
-        if (!existsSync(sourceDir)) return;
-        await cp(sourceDir, target, { recursive: true });
+        const bundle = decapDist ?? resolveDecapDist();
+        if (!existsSync(join(bundle, 'decap-cms.js'))) {
+          throw new Error('cms-admin: lipseste decap-cms.js din pachetul decap-cms; reinstaleaza dependentele.');
+        }
+        if (existsSync(sourceDir)) await cp(sourceDir, target, { recursive: true });
+        const decapTarget = join(target, 'decap');
+        await cp(bundle, decapTarget, { recursive: true, filter: (src) => src === bundle || DECAP_FILE.test(src.slice(bundle.length + 1)) });
+        const copied = readdirSync(decapTarget);
+        const biggest = Math.max(...copied.map((name) => statSync(join(decapTarget, name)).size));
+        if (biggest >= MAX_FILE_BYTES) {
+          throw new Error(`cms-admin: un fisier din bundle-ul Decap depaseste 25 MiB (${biggest} octeti), limita Cloudflare Pages.`);
+        }
+        console.log(`cms-admin: ${copied.length} fisiere Decap in dist/admin/decap (cel mai mare ${(biggest / 1048576).toFixed(1)} MiB)`);
       },
     },
   };
