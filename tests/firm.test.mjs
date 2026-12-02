@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firm, FIRM_FIELDS, DATA_PUBLICARII, DATA_PUBLICARII_RO, DATA_PUBLICARII_EN } from '../src/lib/firm.js';
+import { firm, FIRM_FIELDS, FIRMA_SEDIU_EN, firmFileValues, DATA_PUBLICARII, DATA_PUBLICARII_RO, DATA_PUBLICARII_EN } from '../src/lib/firm.js';
 
 // firm() citește mediul la fiecare apel, deci testele pot seta și restaura variabilele.
 const KEYS = ['CF_PAGES', 'CF_PAGES_BRANCH', 'AI17_FIRM_TEST', ...FIRM_FIELDS.map((f) => `FIRM_${f}`)];
@@ -78,4 +78,46 @@ test('data publicării: ISO coerent cu formele RO și EN', () => {
   const en = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   assert.equal(DATA_PUBLICARII_RO, `${d} ${ro[m - 1]} ${y}`);
   assert.equal(DATA_PUBLICARII_EN, `${d} ${en[m - 1]} ${y}`);
+});
+
+const SEDIU_RO = 'Str. Theodor Burada nr. 38A, et. 2, Constanța, jud. Constanța, România';
+const SEDIU_EN = 'Str. Theodor Burada nr. 38A, et. 2, Constanța, Constanța County, Romania';
+
+test('sediul: RO exact ca înainte, EN în forma internațională (strada rămâne în română)', () => {
+  withRawEnv({}, () => {
+    assert.equal(firmFileValues().FIRMA_SEDIU, SEDIU_RO);
+    assert.equal(FIRMA_SEDIU_EN, SEDIU_EN);
+    assert.equal(firm('FIRMA_SEDIU'), SEDIU_RO);
+    assert.equal(firm('FIRMA_SEDIU', 'ro'), SEDIU_RO);
+    assert.equal(firm('FIRMA_SEDIU', 'en'), SEDIU_EN);
+    assert.ok(!SEDIU_EN.includes('România') && !SEDIU_EN.includes('jud.'));
+    // limba nu schimbă celelalte câmpuri
+    assert.equal(firm('FIRMA_CUI', 'en'), firm('FIRMA_CUI', 'ro'));
+  });
+});
+
+test('sediul EN și override din mediu: FIRM_FIRMA_SEDIU suprascrie ambele limbi; FIRM_FIRMA_SEDIU_EN doar EN', () => {
+  // Doar FIRMA_SEDIU suprascris: EN nu mai afișează adresa veche din fișier, ci valoarea suprascrisă ca atare.
+  withRawEnv({ AI17_FIRM_TEST: '1', FIRM_FIRMA_SEDIU: 'Str. Test nr. 1, Oras Test' }, () => {
+    assert.equal(firm('FIRMA_SEDIU', 'ro'), 'Str. Test nr. 1, Oras Test');
+    assert.equal(firm('FIRMA_SEDIU', 'en'), 'Str. Test nr. 1, Oras Test');
+  });
+  // Ambele suprascrise: fiecare limbă ia valoarea ei.
+  withRawEnv({ AI17_FIRM_TEST: '1', FIRM_FIRMA_SEDIU: 'RO val', FIRM_FIRMA_SEDIU_EN: 'EN val' }, () => {
+    assert.equal(firm('FIRMA_SEDIU', 'ro'), 'RO val');
+    assert.equal(firm('FIRMA_SEDIU', 'en'), 'EN val');
+  });
+  // Doar varianta EN suprascrisă: RO rămâne cel din fișier.
+  withRawEnv({ AI17_FIRM_TEST: '1', FIRM_FIRMA_SEDIU_EN: 'EN val' }, () => {
+    assert.equal(firm('FIRMA_SEDIU', 'ro'), SEDIU_RO);
+    assert.equal(firm('FIRMA_SEDIU', 'en'), 'EN val');
+  });
+  // Fără AI17_FIRM_TEST=1 nimic nu se suprascrie.
+  withRawEnv({ FIRM_FIRMA_SEDIU: 'zz', FIRM_FIRMA_SEDIU_EN: 'yy' }, () => {
+    assert.equal(firm('FIRMA_SEDIU', 'en'), SEDIU_EN);
+  });
+  // FIRMA_SEDIU gol (suprascris gol) rămâne placeholder și în EN, ca garda de producție/check-deploy să-l prindă.
+  withRawEnv({ AI17_FIRM_TEST: '1', FIRM_FIRMA_SEDIU: '' }, () => {
+    assert.equal(firm('FIRMA_SEDIU', 'en'), '{{FIRMA_SEDIU}}');
+  });
 });

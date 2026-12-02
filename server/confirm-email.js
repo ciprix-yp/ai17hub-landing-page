@@ -8,6 +8,8 @@
 export const CONFIRM_FIRM = Object.freeze({
   denumire: 'MASSTUDIO SRL',
   sediu: 'Str. Theodor Burada nr. 38A, et. 2, Constanța, jud. Constanța, România',
+  // Forma EN (email EN); copie a FIRMA_SEDIU_EN din src/lib/firm.js. Serverul nu citește override-uri din mediu.
+  sediuEn: 'Str. Theodor Burada nr. 38A, et. 2, Constanța, Constanța County, Romania',
   rc: 'J2017002488130',
   cui: 'RO37943819',
 });
@@ -95,7 +97,7 @@ export function buildConfirmEmail(lang = 'ro') {
   const l = lang === 'en' ? 'en' : 'ro';
   const wa = waUrl(l);
   const tel = `tel:+${PHONE_DIGITS}`;
-  const legal = `${CONFIRM_FIRM.denumire} · ${c.seat}: ${CONFIRM_FIRM.sediu} · ${c.registry}: ${CONFIRM_FIRM.rc} · ${c.cui}: ${CONFIRM_FIRM.cui}`;
+  const legal = `${CONFIRM_FIRM.denumire} · ${c.seat}: ${l === 'en' ? CONFIRM_FIRM.sediuEn : CONFIRM_FIRM.sediu} · ${c.registry}: ${CONFIRM_FIRM.rc} · ${c.cui}: ${CONFIRM_FIRM.cui}`;
 
   const text = [
     c.greeting,

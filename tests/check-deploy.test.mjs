@@ -28,8 +28,10 @@ const FIRM_MODULE = `import { readFileSync } from 'node:fs';
 const data = JSON.parse(readFileSync(new URL('./firm-fixture.json', import.meta.url), 'utf8'));
 export const emptyFirmFields = () => data.empty;
 export const firmFileValues = () => data.values;
+export const FIRMA_SEDIU_EN = data.sediuEn;
 `;
-const firmSource = (empty, values = VALUES) => ({ empty, values });
+const SEDIU_EN = 'Str. Țării nr. 1, Constanța, Constanța County, Romania';
+const firmSource = (empty, values = VALUES) => ({ empty, values, sediuEn: SEDIU_EN });
 const FIRM_FILLED = firmSource([]);
 const FIRM_EMPTY = firmSource(['FIRMA_DENUMIRE', 'FIRMA_CUI']);
 const FOOTER = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA_CAPITAL'];
@@ -37,11 +39,14 @@ const FOOTER = ['FIRMA_DENUMIRE', 'FIRMA_SEDIU', 'FIRMA_RC', 'FIRMA_CUI', 'FIRMA
 function goodPages(escaped = ESCAPED) {
   const row = FOOTER.map((f) => escaped[f]).join(' · ');
   const policy = `${row} ${escaped.ZOHO_ENTITATE}`;
+  // Paginile EN au sediul in forma EN, nu pe cea RO.
+  const rowEn = FOOTER.map((f) => (f === 'FIRMA_SEDIU' ? SEDIU_EN : escaped[f])).join(' · ');
+  const policyEn = `${rowEn} ${escaped.ZOHO_ENTITATE}`;
   return {
     'index.html': `<footer>${row}</footer>`,
     'legal/confidentialitate/index.html': `<main>${policy}</main>`,
-    'en/index.html': `<footer>${row}</footer>`,
-    'en/legal/privacy/index.html': `<main>${policy}</main>`,
+    'en/index.html': `<footer>${rowEn}</footer>`,
+    'en/legal/privacy/index.html': `<main>${policyEn}</main>`,
   };
 }
 const SCRIPT_SRC = readFileSync(SCRIPT, 'utf8');
@@ -202,6 +207,13 @@ test('valoarea din subsol lipseste doar pe EN sau doar din politica => esec pe p
   const noZoho = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'legal/confidentialitate/index.html': good['legal/confidentialitate/index.html'].replace(ESCAPED.ZOHO_ENTITATE, 'x') });
   assert.equal(noZoho.code, 1);
   assert.match(noZoho.out, /legal\/confidentialitate\/index\.html: ZOHO_ENTITATE/);
+});
+
+test('pagina EN cu sediul in forma RO (fara "Constanta County, Romania") => esec pe FIRMA_SEDIU', () => {
+  const good = goodPages();
+  const en = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'en/index.html': good['en/index.html'].replace(SEDIU_EN, VALUES.FIRMA_SEDIU) });
+  assert.equal(en.code, 1);
+  assert.match(en.out, /en\/index\.html: FIRMA_SEDIU/);
 });
 
 test('pagina cu o singura valoare partiala (FIRMA_DENUMIRE trunchiata) => esec; fara pagini => esec', () => {

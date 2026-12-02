@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { handleLead, normalizeEmail, confirmEmail } from '../server/lead.js';
 import { buildConfirmEmail, confirmIdempotencyKey, CONFIRM_FIRM, CONFIRM_COLORS, CONFIRM_PHONE_LABEL } from '../server/confirm-email.js';
-import { firmFileValues } from '../src/lib/firm.js';
+import { firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
 import { decodeEntities, stripElements } from './html-helpers.mjs';
 
 const ORIGIN = 'https://ai17hub.ro';
@@ -410,13 +410,24 @@ test('continut: valorile firmei din email = src/lib/firm.js (SEDIU, RC, CUI, den
   const f = firmFileValues();
   assert.equal(CONFIRM_FIRM.denumire, f.FIRMA_DENUMIRE);
   assert.equal(CONFIRM_FIRM.sediu, f.FIRMA_SEDIU);
+  assert.equal(CONFIRM_FIRM.sediuEn, FIRMA_SEDIU_EN);
+  assert.equal(CONFIRM_FIRM.sediuEn, 'Str. Theodor Burada nr. 38A, et. 2, Constanța, Constanța County, Romania');
+  assert.equal(CONFIRM_FIRM.sediu, 'Str. Theodor Burada nr. 38A, et. 2, Constanța, jud. Constanța, România');
   assert.equal(CONFIRM_FIRM.rc, f.FIRMA_RC);
   assert.equal(CONFIRM_FIRM.cui, f.FIRMA_CUI);
   for (const lang of ['ro', 'en']) {
     const { text, html } = buildConfirmEmail(lang);
-    for (const v of [f.FIRMA_DENUMIRE, f.FIRMA_SEDIU, f.FIRMA_RC, f.FIRMA_CUI]) {
+    const seat = lang === 'en' ? FIRMA_SEDIU_EN : f.FIRMA_SEDIU;
+    for (const v of [f.FIRMA_DENUMIRE, seat, f.FIRMA_RC, f.FIRMA_CUI]) {
       assert.ok(text.includes(v), `${lang} text: ${v}`);
       assert.ok(html.includes(v.replace(/&/g, '&amp;')), `${lang} html: ${v}`);
+    }
+    // EN: nicio urma de forma RO a sediului; RO ramane exact.
+    if (lang === 'en') {
+      for (const out of [text, html]) assert.ok(!out.includes('România') && !out.includes('jud.'), 'EN fara România / jud.');
+      assert.ok(text.includes(`Registered office: ${FIRMA_SEDIU_EN}`));
+    } else {
+      assert.ok(text.includes(`Sediu: ${f.FIRMA_SEDIU}`));
     }
   }
 });
