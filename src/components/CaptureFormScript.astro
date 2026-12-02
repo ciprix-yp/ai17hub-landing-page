@@ -212,15 +212,17 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           },
           // Challenge picat, bot detectat, rețea: mesajul anti-spam cu căile de contact, nu eroarea tehnică după ~46 s.
           // Se loghează doar codul de eroare Turnstile (argumentul callback-ului), fără date personale.
-          // `true` = eroare tratată (documentația Turnstile): widgetul nu mai încearcă și nu scrie în consolă.
+          // Întoarcem `true` ca semnal că eroarea e tratată de noi; efectul nu e documentat de Cloudflare, iar
+          // comportamentul nu depinde de el (respingem promisiunea oricum).
           'error-callback': (code) => {
             const failure = turnstileFailure(code);
             console.error('Turnstile error code:', failure.code);
             pending?.reject(failure);
             return true;
           },
-          // Challenge interactiv expirat (vizitatorul n-a bifat la timp) sau browser neacceptat: aceeași cale ca eroarea,
-          // ca vizitatorul să nu aștepte 60 s. `unsupported-callback` întoarce `true` (tratat), ca la error-callback.
+          // Challenge interactiv nerezolvat la timp sau browser neacceptat: aceeași cale ca eroarea, ca vizitatorul să
+          // nu aștepte 60 s. `unsupported-callback` întoarce `true` din același motiv ca error-callback (semnal, fără
+          // dependență de efect).
           'timeout-callback': () => {
             console.error('Turnstile error code:', 'timeout');
             pending?.reject(turnstileFailure('timeout'));
