@@ -111,7 +111,7 @@ test('getContent: fără fallback la entry.id, cere filePath', () => {
 test('content.config.ts: colecții explicite, fără wrapper de loader', () => {
   const src = readFileSync(new URL('../src/content.config.ts', import.meta.url), 'utf8');
   assert.ok(!src.includes('readdirSync') && !src.includes('Object.fromEntries'));
-  for (const n of ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees']) {
+  for (const n of ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees', 'archive']) {
     assert.match(src, new RegExp(`\\b${n}: defineCollection\\(`), n);
   }
 });
