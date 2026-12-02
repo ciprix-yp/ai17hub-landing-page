@@ -244,6 +244,12 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.ok(!/Grand Award/i.test(s), `${f}: „Grand Award”`);
     assert.ok(!/40\s*%/.test(s), `${f}: „40%”`);
   }
+  // Doar variantele WebP ale pozei: JPG-ul original (~170 KB) nu trebuie emis în dist/_astro (un upgrade Astro care schimbă simbolul
+  // intern `astro:image-asset:raw-src`, folosit în src/lib/content.ts, l-ar readuce în tăcere). Pozele trebuie să fie totuși acolo.
+  const astroFiles = readdirSync(join(r.dir, '_astro'));
+  const premii = astroFiles.filter((n) => n.startsWith('premii-romanian-awards-2026.'));
+  assert.ok(premii.some((n) => n.endsWith('.webp')), 'variantele WebP ale pozei lipsesc din dist/_astro');
+  assert.deepEqual(premii.filter((n) => /^premii-romanian-awards-2026\.[^_.]+\.jpg$/.test(n)), [], 'JPG-ul original nu trebuie emis în dist/_astro');
 });
 
 test('poze pe card: o singură poză portret => 3:4 fără decupare; o singură poză peisaj și un set mixt rămân în grila 4:3', { timeout: 300_000 }, () => {
