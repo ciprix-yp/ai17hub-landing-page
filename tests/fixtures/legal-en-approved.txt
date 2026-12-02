@@ -53,7 +53,7 @@ We use the following service providers, which process data on our behalf, with a
 
 When you submit the form, your data reaches office@ai17hub.ro by email (sent through Resend). After submitting, you see an on-screen message that we have received your data, and we automatically send you a single confirmation email at the address in the form, also through Resend. We do not use it for marketing, and we send at most one every 24 hours for the same address. To enforce this limit, Resend keeps a key derived from your address (a hash, not the address itself) for 24 hours. The website does not save the data in a database.
 
-Resend is based in the USA and stores the emails there, outside the European Economic Area. The transfer to Resend is based on the standard contractual clauses (Art. 46 GDPR) in the Resend agreement. Resend also participates in the EU-US Data Privacy Framework, recognised by an adequacy decision of the European Commission (Art. 45 GDPR). You can ask us for information about these safeguards, including a copy, at office@ai17hub.ro.
+Resend is based in the USA and stores the emails there, outside the European Economic Area. The transfer to Resend is based on the standard contractual clauses (Art. 46 GDPR) in the Resend agreement. Resend also participates in the EU-US Data Privacy Framework, recognized by an adequacy decision of the European Commission (Art. 45 GDPR). You can ask us for information about these safeguards, including a copy, at office@ai17hub.ro.
 
 ### 6. How long we keep the data
 
