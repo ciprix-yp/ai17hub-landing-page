@@ -89,8 +89,13 @@ test('avatarul GitHub: in img-src din /admin/*, nu in CSP-ul public', () => {
     for (const csp of values(b, 'Content-Security-Policy')) {
       const sources = csp.split(/[;\s]+/).filter(Boolean);
       for (const source of sources) {
-        const host = source.replace(/^https?:\/\//, '');
-        assert.ok(!host.startsWith(AVATAR_HOST) && !host.endsWith(AVATAR_HOST), `${b.path}: ${source}`);
+        let hostname = null;
+        try {
+          hostname = new URL(source).hostname;
+        } catch {
+          // 'self', data:, *, nume de directive: nu sunt URL-uri
+        }
+        assert.notEqual(hostname, AVATAR_HOST, `${b.path}: ${source}`);
       }
     }
   }
