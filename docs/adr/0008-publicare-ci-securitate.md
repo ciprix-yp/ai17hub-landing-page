@@ -10,7 +10,7 @@ Domeniul `ai17hub.ro` se publică acum manual pe proiectul Pages `ai17hub`, făr
 
 - Domeniul mutat pe proiectul Pages legat de git (probă pe subdomeniu, `ai17hub` păstrat 30 de zile ca rollback).
 - Job de test obligatoriu, preview pe PR protejat cu Access, smoke după deploy, rollback din Pages + `git revert`.
-- Niciun secret configurat de noi în GitHub Actions (acțiunile primesc doar tokenul implicit, doar citire). Workflow-urile de PR rulează doar pe `pull_request`, nu pe `pull_request_target`; `ci.yml` rulează în plus pe push în `main` (și `workflow_dispatch`).
+- Niciun secret configurat de noi în GitHub Actions (acțiunile primesc doar tokenul implicit, cu permisiuni minime: citire, plus `security-events: write` doar pe jobul CodeQL). Niciun workflow nu folosește `pull_request_target`; `ci.yml` rulează pe `pull_request` și pe push în `main` (și `workflow_dispatch`).
 - CSP pe zone:
   - public: `'self'` + Turnstile;
   - harta ca imagine statică + link OSM;
