@@ -214,7 +214,7 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.match(text, lang === 'ro' ? /ceremonia din 4 decembrie 2026, la Royal Academy of Arts/ : /ceremony on December 4, 2026, at the Royal Academy of Arts/, `${lang}: ceremonia e la Royal Academy of Arts`);
     // linkuri oficiale externe
     for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/projects/avram-iancu-17-hub/']) {
-      assert.match(events, new RegExp(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);
+      assert.ok(events.includes(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);
     }
     // poza portret: WebP generat, raport 3:4
     const main = events.slice(events.indexOf('<main'), events.indexOf('</main>'));

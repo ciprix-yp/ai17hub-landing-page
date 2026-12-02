@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createTcpServer } from 'node:net';
 import { tmpdir, homedir } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +51,18 @@ function findChrome() {
 }
 
 /** Server static minimal peste dist/ (aceleași căi ca pe Cloudflare Pages: /x/ => /x/index.html). */
+/** Un port TCP liber pe loopback: sistemul îl alege (listen(0)), îl citim, apoi închidem serverul. */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = createTcpServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
 function serve(dir) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -104,23 +117,24 @@ before(async () => {
   server = await serve(DIST);
   origin = `http://127.0.0.1:${server.address().port}`;
   profile = mkdtempSync(join(tmpdir(), 'ai17-nav-chrome-'));
-  chrome = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  // Portul de depanare îl alege testul (port liber obținut de la sistem), nu se citește din fișierele Chrome-ului.
+  const port = await freePort();
+  assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535, `port de depanare invalid: ${port}`);
+  chrome = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   // Executabil care nu pornește (permisiuni, arhitectură greșită): eroare clară, nu așteptare de 10 s fără motiv.
   let spawnError;
   chrome.on('error', (err) => { spawnError = err; });
-  // DevToolsActivePort se scrie în două rânduri (port, apoi calea); îl citim abia când conține `\n`, ca să nu prindem un fișier pe jumătate scris.
-  const portFile = join(profile, 'DevToolsActivePort');
-  let port;
-  for (let i = 0; i < 100 && !spawnError && port === undefined; i++) {
-    if (existsSync(portFile)) {
-      const text = readFileSync(portFile, 'utf8');
-      if (text.includes('\n')) port = text.split('\n')[0];
-    }
-    if (port === undefined) await new Promise((r) => setTimeout(r, 100));
+  // Așteptăm (max. 10 s) ca endpoint-ul DevTools să răspundă.
+  let targets;
+  for (let i = 0; i < 100 && !spawnError && targets === undefined; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+      if (res.ok) targets = await res.json();
+    } catch { /* Chrome încă pornește */ }
+    if (targets === undefined) await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(!spawnError, `Chrome nu a putut fi pornit (${exe}): ${spawnError?.message}`);
-  assert.ok(port, `Chrome a pornit, dar fără DevToolsActivePort (${exe})`);
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  assert.ok(targets, `Chrome a pornit, dar endpoint-ul DevTools nu răspunde pe portul ${port} (${exe})`);
   const page = targets.find((t) => t.type === 'page');
   cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send('Page.enable');
