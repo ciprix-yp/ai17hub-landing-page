@@ -184,3 +184,13 @@ test('pathForIn: pe o hartă sintetică, slug-ul care coliziona cu o rută stati
   assert.equal(pathForIn(fake, 'list', 'en', { slug: 'arhiva' }), '/en/x/arhiva/');
   assert.equal(pathForIn(fake, 'archive', 'ro'), '/x/arhiva/');
 });
+
+test('catch-all EN: lista de chei permise e exact rutele EN live statice și are throw pentru restul', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/pages/en/[...slug].astro', import.meta.url), 'utf8');
+  const m = /if \(!\[([^\]]*)\]\.includes\(key \?\? ''\)\) \{\s*throw new Error/.exec(src);
+  assert.ok(m, 'lipsește garda cu throw pentru cheia live fără pagină în src/pages/en/[...slug].astro');
+  const allowed = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
+  const live = liveRoutes().filter((r) => r.lang === 'en' && !r.path.includes('{slug}')).map((r) => r.key).sort();
+  assert.deepEqual(allowed, live, 'lista din catch-all nu coincide cu rutele EN live statice din hartă');
+});
