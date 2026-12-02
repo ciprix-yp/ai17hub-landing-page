@@ -4,12 +4,15 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
-// Perechile legale RO ↔ EN au slug-uri diferite, deci integrarea sitemap nu le leagă singură (potrivește după cale,
-// fără prefixul de limbă). Aceleași perechi ca LEGAL_EN din src/lib/i18n.ts (un test le compară).
-const LEGAL_PAIRS = [
-  ['https://ai17hub.ro/legal/confidentialitate/', 'https://ai17hub.ro/en/legal/privacy/'],
-  ['https://ai17hub.ro/legal/cookies/', 'https://ai17hub.ro/en/legal/cookies/'],
-];
+import { ROUTE_KEYS, isDynamicRoute, isLive, pathFor } from './src/i18n/routes.ts';
+
+// Perechile RO ↔ EN cu slug-uri diferite (paginile legale) nu sunt legate de integrarea sitemap (potrivește după
+// cale, fără prefixul de limbă). Se deduc din harta `src/i18n/routes.ts`: chei statice `live` în ambele limbi,
+// fără pagina principală (o leagă integrarea singură) și fără 404 (nu intră în sitemap).
+const SITE = 'https://ai17hub.ro';
+const LEGAL_PAIRS = ROUTE_KEYS.filter(
+  (key) => key !== 'home' && key !== '404' && !isDynamicRoute(key) && isLive(key, 'ro') && isLive(key, 'en'),
+).map((key) => [`${SITE}${pathFor(key, 'ro')}`, `${SITE}${pathFor(key, 'en')}`]);
 // Paginile care ajung în sitemap (le notează `filter`, care rulează înaintea `serialize`): un alternate se emite doar
 // dacă și perechea există (EN închis => nicio pagină /en/ => niciun alternate).
 const emitted = new Set();

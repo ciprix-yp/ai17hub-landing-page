@@ -8,21 +8,26 @@ import NotFoundPage from '../../components/NotFoundPage.astro';
 import LegalDoc from '../../components/LegalDoc.astro';
 import { COOKIES_EN, PRIVACY_EN } from '../../i18n/legal.en.js';
 import { EN_ENABLED } from '../../lib/i18n';
+import { liveRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
 
+// Rutele vin din harta `src/i18n/routes.ts`: doar variantele EN `live` și fără segment dinamic generează pagini.
+// Parametrul `slug` e calea fără prefixul `/en/` și fără slash final (`undefined` la pagina principală).
 export function getStaticPaths() {
   if (!EN_ENABLED) return [];
-  return [
-    { params: { slug: undefined } },
-    { params: { slug: 'legal/privacy' } },
-    { params: { slug: 'legal/cookies' } },
-    { params: { slug: '404' } },
-  ];
+  return liveRoutes()
+    .filter((r) => r.lang === 'en' && !r.path.includes('{slug}'))
+    .map((r) => {
+      const slug = r.path.replace(/^\/en\/?/, '').replace(/\/$/, '');
+      return { params: { slug: slug === '' ? undefined : slug } };
+    });
 }
 
 const { slug } = Astro.params;
+const match = keyForPath(slug === undefined ? pathFor('home', 'en') : `/en/${slug}`);
+const key: RouteKey | undefined = match?.key;
 ---
 
-{slug === '404' ? <NotFoundPage lang="en" />
-  : slug === 'legal/privacy' ? <LegalDoc doc={PRIVACY_EN} />
-  : slug === 'legal/cookies' ? <LegalDoc doc={COOKIES_EN} />
+{key === '404' ? <NotFoundPage lang="en" />
+  : key === 'privacy' ? <LegalDoc doc={PRIVACY_EN} />
+  : key === 'cookies' ? <LegalDoc doc={COOKIES_EN} />
   : <HomePage lang="en" />}

@@ -266,10 +266,13 @@ const LEGAL_PAIR_FILES = [
 
 test('EN deschis: perechile legale au hreflang reciproce (ro/en/x-default), canonical și og:locale pe limbă; termenii fără hreflang', async () => {
   const dir = openBuild();
-  const { LEGAL_PAIRS } = await import('../src/lib/i18n.ts');
+  const { ROUTES, isLive } = await import('../src/i18n/routes.ts');
+  const legalPairs = ['privacy', 'cookies', 'terms']
+    .filter((key) => isLive(key, 'ro') && isLive(key, 'en'))
+    .map((key) => [ROUTES[key].ro.path, ROUTES[key].en.path]);
   assert.deepEqual(
-    LEGAL_PAIRS.map((p) => [p.ro, p.en]),
-    LEGAL_PAIR_FILES.map((p) => [p[2].slice(0, -1), p[3].slice(0, -1)]),
+    legalPairs,
+    LEGAL_PAIR_FILES.map((p) => [p[2], p[3]]),
   );
   for (const [roFile, enFile, roPath, enPath] of LEGAL_PAIR_FILES) {
     const ro = read(dir, roFile);
@@ -299,6 +302,27 @@ test('EN deschis: sitemap cu paginile legale EN și alternate reciproce între s
     assert.ok(xml.includes(`<loc>${en}</loc>${links}`), `${enPath}: alternate`);
   }
   assert.ok(xml.includes('<loc>https://ai17hub.ro/legal/termeni/</loc></url>'), 'termeni: fără alternate');
+});
+
+test('EN deschis: hreflang și sitemap urmează harta de rute (doar rutele live; planned nu apar; fără 404)', async () => {
+  const dir = openBuild();
+  const { liveRoutes, alternatesFor } = await import('../src/i18n/routes.ts');
+  const routes = liveRoutes().filter((r) => r.key !== '404' && !r.path.includes('{slug}'));
+  const file = (p) => (p === '/' ? 'index.html' : `${p.slice(1)}index.html`);
+  const urls = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const xml = read(dir, 'sitemap-0.xml');
+  assert.deepEqual(
+    urls(xml).sort(),
+    routes.map((r) => `https://ai17hub.ro${r.path}`).sort(),
+    'sitemap = rutele live',
+  );
+  for (const { key, path } of routes) {
+    const html = read(dir, file(path));
+    const alt = alternatesFor(key);
+    const expected = alt.ro && alt.en ? Object.fromEntries(Object.entries(alt).map(([l, p]) => [l, `https://ai17hub.ro${p}`])) : {};
+    assert.deepEqual(alternates(html), expected, `${path}: hreflang`);
+    assert.ok(html.includes(`<link rel="canonical" href="https://ai17hub.ro${path}">`), `${path}: canonical`);
+  }
 });
 
 test('EN deschis: comutatorul din footerul compact (legal, termeni, 404): țintă corectă, ≥44 px, hreflang/lang/aria pe limba țintă', () => {
