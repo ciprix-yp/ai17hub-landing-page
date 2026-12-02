@@ -1,0 +1,44 @@
+# content-guard: un PR al unui non-mentenant (sau de pe un branch `cms/*`) poate atinge doar continutul
+# (src/content/**/*.md, imagini in src/assets/uploads/). Inlocuieste CODEOWNERS (autorul unic nu se poate
+# auto-aproba). Regula e in scripts/content-guard.mjs; contextul check-ului este exact `content-guard`.
+#
+# De ce `pull_request_target` si nu `pull_request`: cu `pull_request` ruleaza workflow-ul din PR, deci un editor cu
+# drept de scriere si-ar putea modifica sau sterge garda in acelasi PR. Cu `pull_request_target` workflow-ul si
+# scriptul vin din branch-ul de BAZA (de incredere).
+#
+# Siguranta pull_request_target (NU relaxa nimic de mai jos):
+#   - permissions: doar `contents: read`, nicio referinta la secrete;
+#   - checkout-ul e cel implicit (baza), NU codul PR-ului; nu exista `ref:` catre head;
+#   - codul PR-ului nu se executa niciodata, doar se citeste cu `git diff`;
+#   - valorile controlate de atacator (head.ref, user.login) trec doar prin `env:`, niciodata in `run:`.
+# Actiunile sunt fixate pe SHA (Dependabot le tine la zi).
+name: content-guard
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  content-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Credentialele raman in config: `git fetch` de mai jos are nevoie de ele (repo privat); tokenul e doar
+          # `contents: read`, iar codul PR-ului nu se executa.
+          fetch-depth: 0
+      - name: Aduce capul PR-ului (doar citire, nu se executa)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/head"
+      - name: Verifica ca PR-ul atinge doar continut
+        env:
+          GUARD_AUTHOR: ${{ github.event.pull_request.user.login }}
+          GUARD_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          GUARD_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GUARD_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/content-guard.mjs
