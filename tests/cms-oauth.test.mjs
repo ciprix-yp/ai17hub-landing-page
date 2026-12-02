@@ -306,7 +306,7 @@ test('callback: succes — HTML cu targetOrigin exact, fara *, fara secret/cod, 
   assert.ok(!html.includes("'*'") && !html.includes('"*"') && !html.includes('*'), 'fara *');
   assert.ok(!html.includes(SECRET) && !html.includes(CODE), 'fara secret/cod');
   assert.ok(!/refresh|expires_in/.test(html), 'refresh_token ignorat');
-  assert.ok(html.includes('e.origin!==o') && html.includes('e.source!==w'));
+  assert.ok(html.includes('e.origin!==o') && !html.includes('e.source'));
   assert.ok(html.includes('window.close()'));
   // CSP cu nonce
   const nonce = /<script nonce="([^"]+)">/.exec(html)[1];
@@ -340,14 +340,33 @@ test('callback: protocolul Decap (handshake authorizing -> success) in script, r
   const window = { opener, addEventListener: (type, fn) => listeners.push(fn), close: () => sent.push(['closed']) };
   runInNewContext(script, { window }); // executa scriptul generat de server, cu un window simulat
   assert.deepEqual(sent, [['authorizing:github', ORIGIN]]);
-  // mesaj de la o origine straina sau de la alta sursa: ignorat
+  // mesaj de la o origine straina sau cu alt continut: ignorat (sursa nu se verifica, vezi testul WebKit de mai jos)
   listeners[0]({ origin: 'https://evil.com', source: opener, data: 'authorizing:github' });
-  listeners[0]({ origin: ORIGIN, source: {}, data: 'authorizing:github' });
   listeners[0]({ origin: ORIGIN, source: opener, data: 'altceva' });
   assert.equal(sent.length, 1);
   listeners[0]({ origin: ORIGIN, source: opener, data: 'authorizing:github' });
   assert.deepEqual(sent[1], [`authorization:github:success:${JSON.stringify({ token: TOKEN, provider: 'github' })}`, ORIGIN]);
   assert.deepEqual(sent[2], ['closed']);
+});
+
+// Regresie (Safari/WebKit, 02.12): in WebKit raspunsul editorului la handshake soseste in popup cu `event.source` egal cu
+// popup-ul insusi (nu cu window.opener). O verificare `source === opener` respingea mesajul, tokenul nu pleca, popup-ul
+// ramanea deschis si Decap ramanea pe login. Reprodus in Playwright WebKit (Chromium da source = opener).
+test('callback: handshake-ul se incheie oricare ar fi event.source (WebKit: source = popup-ul insusi, sau null)', async () => {
+  for (const sourceOf of [(w) => w, () => null, () => undefined, () => ({})]) {
+    const { state, cookie } = await startAuth();
+    const html = await (await callback(state, cookie)).text();
+    const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1];
+    const sent = [];
+    const listeners = [];
+    const opener = { postMessage: (m, o) => sent.push([m, o]) };
+    const window = { opener, addEventListener: (type, fn) => listeners.push(fn), close: () => sent.push(['closed']) };
+    runInNewContext(script, { window });
+    listeners[0]({ origin: ORIGIN, source: sourceOf(window), data: 'authorizing:github' });
+    assert.deepEqual(sent.slice(1), [[`authorization:github:success:${JSON.stringify({ token: TOKEN, provider: 'github' })}`, ORIGIN], ['closed']]);
+    // targetOrigin ramane exact originea admin-ului, niciodata `*`
+    assert.ok(sent.filter((s) => s.length === 2).every(([, target]) => target === ORIGIN));
+  }
 });
 
 test('callback: fara window.opener scriptul arata text de rezerva vizibil, nu trimite nimic si nu arunca', async () => {
