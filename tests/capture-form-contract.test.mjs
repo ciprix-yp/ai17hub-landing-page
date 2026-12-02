@@ -262,3 +262,15 @@ test('Turnstile before-interactive-callback: scrollIntoView centrat, auto cu pre
   assert.ok(MARKUP.indexOf('id="form-status"') > MARKUP.indexOf('id="turnstile-box"'));
   assert.match(MARKUP, /<p id="form-status"[^>]*role="status"[^>]*aria-live="polite"/);
 });
+
+test('Turnstile timeout-callback si unsupported-callback: aceeasi cale ca error-callback (captcha_unavailable)', () => {
+  for (const [name, reason, returnsTrue] of [['timeout-callback', 'timeout', false], ['unsupported-callback', 'unsupported', true]]) {
+    const cb = SCRIPT.match(new RegExp(`'${name}': \\(\\) => \\{([\\s\\S]*?)\\n          \\},`));
+    assert.ok(cb, `${name} lipseste`);
+    assert.match(cb[1], new RegExp(`pending\\?\\.reject\\(turnstileFailure\\('${reason}'\\)\\)`));
+    assert.equal(/return true;/.test(cb[1]), returnsTrue, name);
+    assert.ok(!/new Error\(/.test(cb[1]), name);
+  }
+  assert.match(SCRIPT, /'timeout-callback': \(\) => void;/);
+  assert.match(SCRIPT, /'unsupported-callback': \(\) => boolean;/);
+});

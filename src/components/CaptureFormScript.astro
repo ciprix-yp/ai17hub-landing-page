@@ -141,6 +141,8 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
           callback: (token: string) => void;
           'before-interactive-callback': () => void;
           'error-callback': (code?: string) => boolean;
+          'timeout-callback': () => void;
+          'unsupported-callback': () => boolean;
           'expired-callback': () => void;
         },
       ): string;
@@ -215,6 +217,17 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
             const failure = turnstileFailure(code);
             console.error('Turnstile error code:', failure.code);
             pending?.reject(failure);
+            return true;
+          },
+          // Challenge interactiv expirat (vizitatorul n-a bifat la timp) sau browser neacceptat: aceeași cale ca eroarea,
+          // ca vizitatorul să nu aștepte 60 s. `unsupported-callback` întoarce `true` (tratat), ca la error-callback.
+          'timeout-callback': () => {
+            console.error('Turnstile error code:', 'timeout');
+            pending?.reject(turnstileFailure('timeout'));
+          },
+          'unsupported-callback': () => {
+            console.error('Turnstile error code:', 'unsupported');
+            pending?.reject(turnstileFailure('unsupported'));
             return true;
           },
           'expired-callback': () => resetTurnstile(),
