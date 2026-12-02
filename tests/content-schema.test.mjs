@@ -146,3 +146,13 @@ test('validator: duplicate cheie+limbă și slug duplicat', () => {
   // același slug în colecții diferite e în regulă
   assert.deepEqual(validateContent([...pair('journal', 'x', 'la-fel', 'a'), ...pair('partners', 'x', 'la-fel', 'b')]), []);
 });
+
+test('validator: slug diferit de hartă și la colecția services (nu doar pages)', () => {
+  const bad = validateContent(pair('services', 'lab-bim', 'bim', 'bim-modeling'));
+  assert.equal(bad.length, 1);
+  assert.match(bad[0], /services\/lab-bim\.ro\.md/);
+  assert.match(bad[0], /„modelare-bim”/);
+  assert.deepEqual(validateContent(pair('services', 'lab-bim', 'modelare-bim', 'bim-modeling')), []);
+  // Colecțiile care nu sunt legate de hartă (journal) rămân libere, chiar dacă cheia coincide cu una din hartă.
+  assert.deepEqual(validateContent(pair('journal', 'lab-bim', 'orice', 'anything')), []);
+});

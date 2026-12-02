@@ -194,6 +194,12 @@ test('i18n: t() și helperii de marcaje', () => {
   assert.equal(alternateUrl('en', '/en/legal/privacy/'), '/legal/confidentialitate/');
   assert.equal(alternateUrl('en', '/en/legal/cookies'), '/legal/cookies/');
   assert.equal(alternateUrl('en', '/en/legal/terms/'), null);
+  // Adresa trebuie să aparțină limbii cerute: o cale EN cu lang=ro (sau invers) nu are alternată.
+  assert.equal(alternateUrl('ro', '/en/'), null);
+  assert.equal(alternateUrl('en', '/'), null);
+  assert.equal(alternateUrl('ro', '/en/legal/privacy/'), null);
+  assert.equal(alternateUrl('en', '/legal/cookies/'), null);
+  assert.equal(alternateUrl('ro', '/incubare/'), null, 'rută planned: fără alternată');
 });
 
 test('i18n: PUBLIC_EN_ENABLED — implicit deschis; 0/false/off/no (fără majuscule, cu spații) îl închid', () => {

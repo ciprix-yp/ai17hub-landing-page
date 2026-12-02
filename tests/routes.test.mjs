@@ -132,3 +132,13 @@ test('alternatesFor: terms nu are alternată EN (planned)', () => {
 test('alternatesFor: pagină planned în ambele limbi nu are alternate', () => {
   assert.deepEqual(alternatesFor('incubation'), {});
 });
+
+test('rutele EN live (statice) au o ramură în catch-all; altfel ar randa pagina principală la adresa lor', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/pages/en/[...slug].astro', import.meta.url), 'utf8');
+  const keys = liveRoutes().filter((r) => r.lang === 'en' && r.key !== 'home' && !r.path.includes('{slug}')).map((r) => r.key);
+  assert.ok(keys.length > 0);
+  for (const key of keys) {
+    assert.ok(src.includes(`key === '${key}'`), `ruta EN live „${key}” nu are ramură în src/pages/en/[...slug].astro: ar randa pagina principală`);
+  }
+});

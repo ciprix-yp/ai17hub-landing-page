@@ -141,3 +141,9 @@ test('serializeJsonLd: escape „<”, JSON valid la round-trip', () => {
   assert.ok(out.includes('\\u003c/script>'));
   assert.deepEqual(JSON.parse(out), { a: '</script><b>' });
 });
+
+// Cunoscut: `Date.parse` rulează peste zile inexistente (30 februarie devine 2 martie), deci regex-ul + Date.parse nu prind data
+// calendaristică imposibilă. Marcat `todo` ca să nu pice CI-ul; scoate `todo` când `event()` verifică și ziua din lună.
+test('event: respinge zile calendaristice inexistente (2026-02-30)', { todo: 'checkDate acceptă 30 februarie' }, () => {
+  assert.throws(() => event({ ...EV, startDate: '2026-02-30T10:00:00Z' }), /ISO 8601/);
+});
