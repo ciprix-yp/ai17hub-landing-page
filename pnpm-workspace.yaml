@@ -2,3 +2,6 @@ allowBuilds:
   esbuild: true
   sharp: true
 minimumReleaseAge: 10080
+overrides:
+  # GHSA-w5p7-h5w8-2hfq (ReDoS in trim <0.0.3), tranzitiv prin decap-cms > remark-parse / mdast-util-to-hast.
+  trim: 0.0.3

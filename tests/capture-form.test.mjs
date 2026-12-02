@@ -89,3 +89,5 @@ test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" 
 import './legal-build.mjs';
 // Build-urile pentru versiunea engleză (rute, hreflang, sitemap, comutatorul de build), tot în serie.
 import './i18n-routes.mjs';
+// Build-urile pentru etapa PUBLIC_SITE_STAGE (productie curata, valoare invalida, preview), tot in serie.
+import './cms-stage-build.mjs';

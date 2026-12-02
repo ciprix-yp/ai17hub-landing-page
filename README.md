@@ -93,6 +93,8 @@ Endpointul răspunde doar pe calea exactă `/api/lead`; orice altă cale (`/api/
 Variabile (nume în `.env.example`):
 
 - build: `PUBLIC_TURNSTILE_SITE_KEY`
+- build + runtime, etapa: `PUBLIC_SITE_STAGE` (implicit `production`; `preview` doar în mediul Preview al proiectului Pages, activează editorul CMS; vezi `docs/cms.md`)
+- runtime, doar Preview, pentru CMS: `GITHUB_OAUTH_CLIENT_ID` (variabilă), `GITHUB_OAUTH_CLIENT_SECRET` (secret); vezi `docs/cms.md`
 - runtime, secrete (dashboard sau `wrangler pages secret put`): `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`
 - runtime, publice (în `wrangler.toml`, secțiunea `[vars]`): `LEAD_NOTIFY_TO`, `LEAD_FROM`
 - runtime, opțional (comutator de oprire, vezi „Oprirea de urgență”): `LEAD_CONFIRM`
