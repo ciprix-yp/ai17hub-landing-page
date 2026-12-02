@@ -1,0 +1,37 @@
+# CI: testele și verificările de build, obligatorii pe fiecare PR și pe main.
+# Rulează doar pe `pull_request` (nu `pull_request_target`) și pe push în main.
+# Fără secrete: permisiuni doar de citire, niciun secret în env.
+# Acțiunile sunt fixate pe SHA (Dependabot le ține la zi).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # versiunea pnpm se citește din "packageManager" din package.json (12.4.1)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tests/*.test.mjs
+      - run: node --test tests/legal-build.mjs
+      - run: pnpm astro check
+      - run: pnpm build
+        env:
+          # Cheia publică de test Cloudflare Turnstile (valoare documentată, nu secret).
+          # CF_PAGES nu se setează: build-ul de producție nu rulează aici.
+          PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA

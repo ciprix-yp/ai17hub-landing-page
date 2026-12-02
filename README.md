@@ -39,6 +39,12 @@ cheia de test Cloudflare sau nu conține valoarea din `PUBLIC_TURNSTILE_SITE_KEY
 
 ---
 
+## Arhitectură
+
+Arhitectura site-ului complet (diagrama, etapele, spike-urile și ADR-urile 0001–0008) este în [`docs/arhitectura.md`](docs/arhitectura.md).
+
+---
+
 ## Formularul de contact
 
 Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
