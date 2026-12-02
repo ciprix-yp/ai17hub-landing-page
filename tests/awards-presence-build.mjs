@@ -241,6 +241,44 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
   }
 });
 
+test('poze pe card: o singură poză portret => 3:4 fără decupare; o singură poză peisaj și un set mixt rămân în grila 4:3', { timeout: 300_000 }, () => {
+  const portrait = '../../assets/uploads/premii-romanian-awards-2026.jpg';
+  const landscape = '../../assets/renders/hub-exterior.jpg';
+  const item = (p, i) => `  - image: "${p}"\n    alt: "ALT${i + 1}"\n`;
+  const photos = (...paths) => 'photos:\n' + paths.map((p, i) => item(p, i)).join('');
+  const dir = buildWith([
+    { key: 'solo-portret', kind: 'award', date: '2026-11-03', photos: photos(portrait) },
+    { key: 'solo-peisaj', kind: 'award', date: '2026-11-02', photos: photos(landscape) },
+    { key: 'mixt', kind: 'award', date: '2026-11-01', photos: photos(portrait, landscape) },
+  ]);
+  for (const [lang, L] of Object.entries(LANGS)) {
+    const honors = read(dir, L.events).match(/<section[^>]*aria-labelledby="events-honors-title"[\s\S]*?<\/section>/)[0];
+    const card = (key) => honors.split('<article').find((a) => a.includes(awardTitle(lang, key)));
+    const [solo, peisaj, mixt] = ['solo-portret', 'solo-peisaj', 'mixt'].map(card);
+    for (const [name, c] of Object.entries({ solo, peisaj, mixt })) assert.ok(c, `${lang}: cardul ${name}`);
+
+    const imgsOf = (c) => [...c.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    // portret singur: raport nativ 3:4, lățime limitată, srcset 240/480/768 WebP
+    assert.equal(imgsOf(solo).length, 1);
+    assert.match(imgsOf(solo)[0], /aspect-\[3\/4\]/, `${lang}: poza portret are aspect-[3/4]`);
+    assert.ok(!/aspect-\[4\/3\]/.test(imgsOf(solo)[0]), `${lang}: poza portret nu e forțată la 4:3 (se decupa)`);
+    assert.match(imgsOf(solo)[0], /srcset="[^"]+\.webp 240w, [^"]+\.webp 480w, [^"]+\.webp 768w"/);
+    assert.match(solo, /<ul class="[^"]*sm:max-w-sm[^"]*"/, `${lang}: lista cu poza portret are lățime maximă`);
+    // peisaj singur: neschimbat (4:3, 320/640/960), fără lățime maximă
+    assert.equal(imgsOf(peisaj).length, 1);
+    assert.match(imgsOf(peisaj)[0], /aspect-\[4\/3\]/, `${lang}: poza peisaj rămâne 4:3`);
+    assert.ok(!/aspect-\[3\/4\]/.test(imgsOf(peisaj)[0]));
+    assert.match(imgsOf(peisaj)[0], /srcset="[^"]+ 320w, [^"]+ 640w, [^"]+ 960w"/);
+    assert.ok(!peisaj.includes('sm:max-w-sm'), `${lang}: peisajul nu primește max-w-sm`);
+    // două poze, una portret: toate în grila 4:3 (3:4 doar pentru o poză portret SINGURĂ)
+    assert.equal(imgsOf(mixt).length, 2);
+    for (const img of imgsOf(mixt)) {
+      assert.match(img, /aspect-\[4\/3\]/, `${lang}: setul mixt rămâne în grila 4:3`);
+      assert.ok(!/aspect-\[3\/4\]/.test(img));
+    }
+  }
+});
+
 test('izolare: build-urile din copie nu scriu în node_modules/.astro al repo-ului real', () => {
   const store = join(ROOT, 'node_modules/.astro/data-store.json');
   if (!existsSync(store)) return;
