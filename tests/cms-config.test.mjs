@@ -119,13 +119,44 @@ test('limitele din schema sunt reflectate in config (slug pattern, description m
   assert.ok(re.test('rand 1\nrand 2'), 'permite linii multiple');
 });
 
-/** Taguri <script>: [tag, atribute, continut]; tagul de inchidere accepta spatii (`</script >`). */
-const scriptTags = (html) => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+/**
+ * Taguri <script>, fara regex pe taguri: [tag, atribute, continut]. Deschiderea e `<script` (fara litera/cifra dupa),
+ * continutul merge pana la urmatorul `</script` (browserele accepta spatii si atribute in tagul de inchidere).
+ */
+function scriptTags(html) {
+  const lower = html.toLowerCase();
+  const tags = [];
+  let from = 0;
+  for (;;) {
+    const open = lower.indexOf('<script', from);
+    if (open < 0) return tags;
+    const next = lower.charAt(open + 7);
+    if (/[a-z0-9]/.test(next)) {
+      from = open + 7;
+      continue;
+    }
+    const openEnd = html.indexOf('>', open);
+    if (openEnd < 0) return tags;
+    const close = lower.indexOf('</script', openEnd);
+    const contentEnd = close < 0 ? html.length : close;
+    tags.push([html.slice(open, openEnd + 1), html.slice(open + 7, openEnd), html.slice(openEnd + 1, contentEnd)]);
+    if (close < 0) return tags;
+    from = close + 8;
+  }
+}
 
-test('extractorul de <script> prinde si `</script >` cu continut inline', () => {
-  const tags = scriptTags('<script src="/a.js"></script ><script>alert(1)</script\t\n><SCRIPT>x</SCRIPT >');
-  assert.equal(tags.length, 3);
-  assert.deepEqual(tags.map((m) => m[2].trim()), ['', 'alert(1)', 'x']);
+test('extractorul de <script> prinde orice tag de inchidere, cu continut inline', () => {
+  const html = [
+    '<script src="/a.js"></script >',
+    '<script>alert(1)</script\t\n>',
+    '<SCRIPT>x</SCRIPT >',
+    '<script>y</script foo>',
+    '<script>z</script\t\n bar>',
+    '<scripts>nu e script</scripts>',
+  ].join('');
+  const tags = scriptTags(html);
+  assert.deepEqual(tags.map((m) => m[2].trim()), ['', 'alert(1)', 'x', 'y', 'z']);
+  assert.equal(/src="([^"]+)"/.exec(tags[0][1])?.[1], '/a.js');
 });
 
 test('index.html: fara script inline, fara handlere on*=, fara style=, cu scripturile externe si noindex', () => {
