@@ -13,6 +13,8 @@
 // Opreste si artefactul cu urme ale editorului CMS (dist/admin, marcaje decap-cms, /api/cms, ai-text, cms/admin,
 // fisier config.yml) si mediul cu PUBLIC_SITE_STAGE setat la altceva decat production/gol: CMS-ul traieste doar pe
 // stage `preview`. Functiile functions/api/cms/ NU se verifica aici (se gardeaza la runtime, cu isPreviewRuntime).
+// Fisierul `_headers` nu e scanat (nu are extensie din lista), deci regulile `/admin/*` si `/api/cms/*` din el nu
+// dau fals pozitiv; `/admin` in `_headers` este acceptat doar acolo.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptyFirmFields, firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
