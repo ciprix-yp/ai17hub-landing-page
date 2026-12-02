@@ -4,7 +4,7 @@
 
 ## Context
 
-Site-ul trece de la o pagină la ~23 de pagini, în RO și EN. Perechile de rute legale sunt acum scrise de mână (`LEGAL_*`), iar meniul, comutatorul de limbă, hreflang și sitemap trebuie să rămână consecvente.
+Site-ul actual e o pagină de pre-lansare; ținta e ~23 de pagini în RO și EN. Perechile de rute legale sunt acum scrise de mână (`LEGAL_*`), iar meniul, comutatorul de limbă, hreflang și sitemap trebuie să rămână consecvente.
 
 ## Decizie
 

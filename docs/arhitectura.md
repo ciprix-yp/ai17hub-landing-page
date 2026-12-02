@@ -19,7 +19,7 @@ flowchart LR
     CF --> R2[(R2 UE, PDF-uri incubare)]
     D1 --> OB[outbox]
     OB --> M[monday, regiunea UE]
-    EV[Aplicația de evenimente\nevenimente.ai17hub.ro] -->|endpoint public, la build| BLD[Build site]
+    EV[Aplicația de evenimente<br/>evenimente.ai17hub.ro] -->|endpoint public, la build| BLD[Build site]
     EV -->|/api/intake/events| CF
     BLD --> CF
     WA[WhatsApp] -->|panou + cod de referință, apoi wa.me; ulterior hook BSP| CF

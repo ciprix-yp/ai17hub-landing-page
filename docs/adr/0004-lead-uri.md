@@ -1,6 +1,6 @@
 # ADR 0004 — Lead-uri: o singură intrare cu mai multe surse
 
-**Stare:** Propus. Depinde de confirmările din „Întrebări deschise” (monday CRM sau work management; acces de administrator) și de spike-ul de cost pentru upload-ul de 15 MB (ADR 0008).
+**Stare:** Propus. Confirmări lipsă: monday CRM sau work management; acces de administrator monday.
 
 ## Context
 

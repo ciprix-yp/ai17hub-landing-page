@@ -4,7 +4,7 @@
 
 ## Context
 
-Evenimentele sunt gestionate de aplicația de evenimente (`evenimente.ai17hub.ro`). Site-ul trebuie să le afișeze fără ca Anca să lucreze în două locuri.
+Evenimentele sunt gestionate de aplicația de evenimente (`evenimente.ai17hub.ro`). Site-ul trebuie să le afișeze; Anca lucrează doar în adminul aplicației de evenimente.
 
 ## Decizie
 
