@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUTES, ROUTE_KEYS, pathFor, alternatesFor, keyForPath, liveRoutes, isLive } from '../src/i18n/routes.ts';
+import { ROUTES, ROUTE_KEYS, pathFor, pathForIn, alternatesFor, keyForPath, liveRoutes, isLive } from '../src/i18n/routes.ts';
 
 const SAMPLE_SLUG = 'conferinta-2026';
 const params = (key) => (ROUTES[key].ro.path.includes('{slug}') ? { slug: SAMPLE_SLUG } : undefined);
@@ -169,4 +169,18 @@ test('keyForPath: două treceri, rutele statice au prioritate; pathFor respinge 
     }
   }
   assert.equal(pathFor('event', 'ro', { slug: 'x' }), '/evenimente/x/');
+});
+
+test('pathForIn: pe o hartă sintetică, slug-ul care coliziona cu o rută statică de sub același prefix e respins', () => {
+  const variant = (path) => ({ path, status: 'planned' });
+  const fake = {
+    list: { ro: variant('/x/{slug}/'), en: variant('/en/x/{slug}/') },
+    archive: { ro: variant('/x/arhiva/'), en: variant('/en/x/archive/') },
+  };
+  assert.throws(() => pathForIn(fake, 'list', 'ro', { slug: 'arhiva' }), /coliziona/);
+  assert.throws(() => pathForIn(fake, 'list', 'en', { slug: 'archive' }), /coliziona/);
+  assert.equal(pathForIn(fake, 'list', 'ro', { slug: 'altceva' }), '/x/altceva/');
+  // Colizunea e pe limbă: „arhiva” nu e rută statică în EN.
+  assert.equal(pathForIn(fake, 'list', 'en', { slug: 'arhiva' }), '/en/x/arhiva/');
+  assert.equal(pathForIn(fake, 'archive', 'ro'), '/x/arhiva/');
 });

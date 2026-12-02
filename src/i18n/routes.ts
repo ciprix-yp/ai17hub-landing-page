@@ -76,28 +76,27 @@ const trimSlash = (p: string): string => (p.length > 1 && p.endsWith('/') ? p.sl
 
 const isDynamic = (path: string): boolean => path.includes(PLACEHOLDER);
 
-/** Adresa unei rute; la rutele dinamice cere `params.slug` (litere mici, cifre, cratimă). */
-export function pathFor(key: RouteKey, lang: RouteLang, params: RouteParams = {}): string {
-  const { path } = ROUTES[key][lang];
+/**
+ * `pathFor` pe o hartă dată (exportată pentru teste cu hărți sintetice). Un slug care ar da adresa unei rute
+ * statice din aceeași hartă și limbă e respins (ambiguu); lista adreselor statice se deduce din hartă.
+ */
+export function pathForIn(routes: Readonly<Record<string, RouteEntry>>, key: string, lang: RouteLang, params: RouteParams = {}): string {
+  const { path } = routes[key][lang];
   if (!isDynamic(path)) return path;
   const { slug } = params;
   if (slug === undefined || !SLUG_RE.test(slug)) {
     throw new Error(`Ruta "${key}" cere un slug valid (litere mici, cifre, cratimă); primit: ${String(slug)}`);
   }
   const out = path.replace(PLACEHOLDER, slug);
-  // Un slug care ar da adresa unei rute statice ar fi ambiguu; lista adreselor statice vine din hartă.
-  if (STATIC_PATHS.has(`${lang}\0${trimSlash(out)}`)) {
-    throw new Error(`Slug-ul „${slug}” din ruta "${key}" coliziona cu o rută statică (${out})`);
-  }
+  const collides = Object.values(routes).some((entry) => !isDynamic(entry[lang].path) && trimSlash(entry[lang].path) === trimSlash(out));
+  if (collides) throw new Error(`Slug-ul „${slug}” din ruta "${key}" coliziona cu o rută statică (${out})`);
   return out;
 }
 
-/** Adresele statice (fără `{slug}`) ale hărții, pe limbă, fără slash final; folosite la detectarea coliziunilor. */
-const STATIC_PATHS: ReadonlySet<string> = new Set(
-  ROUTE_KEYS.flatMap((key) =>
-    ROUTE_LANGS.filter((lang) => !isDynamic(ROUTES[key][lang].path)).map((lang) => `${lang}\0${trimSlash(ROUTES[key][lang].path)}`),
-  ),
-);
+/** Adresa unei rute; la rutele dinamice cere `params.slug` (litere mici, cifre, cratimă). */
+export function pathFor(key: RouteKey, lang: RouteLang, params: RouteParams = {}): string {
+  return pathForIn(ROUTES, key, lang, params);
+}
 
 export const isDynamicRoute = (key: RouteKey): boolean => isDynamic(ROUTES[key].ro.path);
 
