@@ -159,8 +159,8 @@ test('voalul hero e clasa .hero-overlay din global.css (fara background inline);
 });
 
 test('înălțimea antetului: o singură variabilă (--nav-h), folosită de hero și de scroll-margin al erorii din formular', () => {
-  // Valorile sunt cele măsurate în browser: 112 px sub 640 px (două rânduri), 84 px de la 640 px (un rând).
-  assert.match(CSS, /:root \{\s*--nav-h: 112px;\s*\}\s*@media \(min-width: 640px\) \{\s*:root \{\s*--nav-h: 84px;/);
+  // Valorile sunt cele măsurate în browser: 114 px sub 640 px (două rânduri), 86 px de la 640 px (un rând), cu linia și bordura de 1 px (tests/nav-height-browser.mjs).
+  assert.match(CSS, /:root \{\s*--nav-h: 114px;\s*\}\s*@media \(min-width: 640px\) \{\s*:root \{\s*--nav-h: 86px;/);
   const form = readFileSync(new URL('../src/components/CaptureForm.astro', import.meta.url), 'utf8');
   assert.match(form, /id="form-error"[^>]*scroll-margin-top: calc\(var\(--nav-h\) \+ 12px\);/);
   assert.doesNotMatch(form, /scroll-margin-top: \d+px/, 'fără valori fixe calibrate pe un antet vechi');

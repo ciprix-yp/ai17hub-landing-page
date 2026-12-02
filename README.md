@@ -33,6 +33,10 @@ node --test tests/*.test.mjs
 #     node tests/events-build.mjs                   # pagina Evenimente: H1, hreflang, breadcrumb, sitemap, antet, CTA (structural)
 #     node --test tests/awards-presence-build.mjs   # prezența ȘI absența premiilor: copie temporară a proiectului cu arhivă controlată,
 #                                                   # fără să atingă src/content/ sau node_modules/.astro (~13 s)
+#     pnpm build && node --test tests/nav-height-browser.mjs
+#                                                   # în browser real (Chrome/Chromium, CDP, fără dependențe noi; CHROME_PATH dacă nu e găsit):
+#                                                   # antetul real nu depășește --nav-h la 320–1440 px, pe /, /en/, /evenimente/, /en/events/.
+#                                                   # NU intră în `node --test tests/*.test.mjs` (cere dist/ și browser); NAV_H_REPORT=1 afișează tabelul
 
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
 #    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)

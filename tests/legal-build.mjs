@@ -152,6 +152,24 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
   }
 });
 
+/**
+ * Formele românești interzise în ieșirea EN: „România” și „jud.” (sediul se scrie „Constanța County, Romania”).
+ * Excepție îngustă: „România Construiește” e numele propriu al organizatorului premiilor (se scrie la fel în EN, ca
+ * `organizer` în arhivă); orice alt „România” rămâne interzis. Întoarce primul fragment interzis sau null.
+ */
+function enLeaks(content) {
+  const m = /România|jud\./.exec(content.replaceAll('România Construiește', ''));
+  return m ? m[0] : null;
+}
+
+test('ieșirea EN: „România Construiește” (organizator) e permis, „România” în alt context și „jud.” nu', () => {
+  assert.equal(enLeaks('Organizer: România Construiește'), null);
+  assert.equal(enLeaks('Constanța, jud. Constanța'), 'jud.');
+  assert.equal(enLeaks('Sediul: Constanța, România'), 'România');
+  assert.equal(enLeaks('România Construiește, apoi România'), 'România');
+  assert.equal(enLeaks('România Construcții'), 'România');
+});
+
 test('build cu valorile REALE din firm.js (producție): paginile legale și subsolul afișează denumirea, CUI, RC, sediul, capitalul; fără {{', { timeout: 300_000 }, async () => {
   const { firmFileValues, FIRMA_SEDIU_EN } = await import('../src/lib/firm.js');
   const v = firmFileValues();
@@ -173,7 +191,7 @@ test('build cu valorile REALE din firm.js (producție): paginile legale și subs
     for (const page of EN_PAGES) assert.ok(!squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.FIRMA_SEDIU), `${page}: sediul în forma RO`);
     for (const p of textFiles(join(r.dir, 'en'))) {
       const content = decodeEntities(readFileSync(p, 'utf8'));
-      assert.ok(!content.includes('România') && !/jud\./.test(content), `${p}: „România”/„jud.” în ieșirea EN`);
+      assert.ok(enLeaks(content) === null, `${p}: „România”/„jud.” în ieșirea EN`);
     }
     for (const page of ['legal/confidentialitate/index.html', 'en/legal/privacy/index.html']) {
       assert.ok(squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.ZOHO_ENTITATE), `${page}: lipsește ZOHO_ENTITATE`);
