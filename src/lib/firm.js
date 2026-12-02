@@ -29,6 +29,17 @@ const VALUES = Object.freeze({
   ZOHO_ENTITATE: 'Zoho Corporation B.V. (NL)',
 });
 
+/**
+ * Sediul în forma EN (strada rămâne în română; județul și țara în engleză). Nu e câmp separat în FIRM_FIELDS:
+ * se derivă din FIRMA_SEDIU doar cât timp acesta are valoarea din fișier. Regula la suprascriere din mediu
+ * (AI17_FIRM_TEST=1) e în `firm(name, lang)`: dacă FIRMA_SEDIU e suprascris și FIRM_FIRMA_SEDIU_EN nu, în EN se
+ * afișează valoarea suprascrisă (ca să nu apară în EN o adresă veche lângă una nouă în RO).
+ * La schimbarea sediului în VALUES.FIRMA_SEDIU, actualizează și această constantă: tests/firm.test.mjs verifică doar că
+ * partea cu strada e aceeași în RO și EN (nu poate ști că județul/țara sunt cele potrivite), iar tests/lead-confirm.test.mjs
+ * că `CONFIRM_FIRM.sediuEn` din server/confirm-email.js e identică cu ea.
+ */
+export const FIRMA_SEDIU_EN = 'Str. Theodor Burada nr. 38A, et. 2, Constanța, Constanța County, Romania';
+
 /** @type {ReadonlyArray<FirmField>} */
 export const FIRM_FIELDS = Object.freeze(/** @type {FirmField[]} */ (Object.keys(VALUES)));
 
@@ -58,6 +69,13 @@ export const DATA_PUBLICARII_RO = '2 decembrie 2026';
 /** Forma afișată în paginile EN (folosită în faza EN). */
 export const DATA_PUBLICARII_EN = '2 December 2026';
 
+/** @param {string} key numele variabilei FIRM_* fără prefix */
+function envOverride(key) {
+  if (process.env.AI17_FIRM_TEST !== '1') return undefined;
+  const v = process.env[`FIRM_${key}`];
+  return v === undefined ? undefined : v.trim();
+}
+
 /** @param {FirmField} name */
 function resolve(name) {
   if (process.env.AI17_FIRM_TEST === '1') {
@@ -74,10 +92,14 @@ function isProduction() {
 /**
  * Valoarea unui câmp al firmei. În producție, dacă ORICE câmp e gol, aruncă o eroare cu numele câmpurilor
  * lipsă (fără alte valori). În rest, un câmp gol se întoarce ca literalul `{{NUME_CÂMP}}`.
+ * Cu `lang = 'en'`, FIRMA_SEDIU se întoarce în forma EN (FIRMA_SEDIU_EN); celelalte câmpuri nu depind de limbă.
+ * Override din mediu (doar cu AI17_FIRM_TEST=1): FIRM_FIRMA_SEDIU_EN are prioritate în EN; altfel, dacă
+ * FIRM_FIRMA_SEDIU e setat, EN îl folosește ca atare (nu avem traducere pentru o adresă necunoscută).
  * @param {FirmField} name
+ * @param {'ro'|'en'} [lang] orice altceva decât 'en' => RO
  * @returns {string}
  */
-export function firm(name) {
+export function firm(name, lang = 'ro') {
   if (!FIRM_FIELDS.includes(name)) throw new Error(`firm: câmp necunoscut „${String(name)}”`);
   if (isProduction()) {
     const missing = FIRM_FIELDS.filter((f) => resolve(f) === '');
@@ -85,6 +107,11 @@ export function firm(name) {
       throw new Error(`firm: build de producție oprit, câmpuri goale în src/lib/firm.js: ${missing.join(', ')}`);
     }
   }
-  const value = resolve(name);
+  let value = resolve(name);
+  if (name === 'FIRMA_SEDIU' && lang === 'en' && value !== '') {
+    const enOverride = envOverride('FIRMA_SEDIU_EN');
+    if (enOverride !== undefined && enOverride !== '') value = enOverride;
+    else if (envOverride('FIRMA_SEDIU') === undefined) value = FIRMA_SEDIU_EN;
+  }
   return value === '' ? `{{${name}}}` : value;
 }

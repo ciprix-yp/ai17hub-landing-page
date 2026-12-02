@@ -176,7 +176,7 @@ test('stare de așteptare: regiune role="status" aria-live="polite" în markup; 
   assert.match(SCRIPT, /const TEXT = JSON\.parse\(textsEl\.textContent \?\? '\{\}'\) as FormTexts/);
   assert.match(SCRIPT, /antiSpamChecking: t\(lang, 'form\.antiSpamChecking'\)/);
   assert.equal(RO['form.antiSpamChecking'], 'Verificare anti-spam…');
-  assert.match(RO['form.errorCaptcha'], /^Verificarea anti-spam nu s-a putut încărca\. Scrie-ne la /);
+  assert.match(RO['form.errorCaptcha'], /^Verificarea anti-spam nu a reușit\. Încearcă din nou sau scrie-ne la /);
   assert.match(SCRIPT, /case 'captcha_unavailable':[\s\S]{0,160}showError\(CAPTCHA_UNAVAILABLE\)/);
   assert.match(SCRIPT, /const CAPTCHA_UNAVAILABLE: Message = messageFrom\(TEXT\.errorCaptcha\)/);
   for (const marker of ['{mail}', '{tel}', '{wa}']) assert.ok(RO['form.errorCaptcha'].includes(marker), marker);
@@ -241,4 +241,44 @@ test('focus de tastatura vizibil pe .form-input (contur 2px accent, nu doar lini
   assert.match(rule[1], /outline-offset:\s*2px/);
   const base = MARKUP.match(/\n  \.form-input\s*\{([^}]*)\}/)[1];
   assert.match(base, /outline:\s*none/, 'aspectul in repaus ramane neschimbat');
+});
+
+test('Turnstile error-callback: respinge cu turnstileFailure(code), logheaza doar codul, intoarce true', () => {
+  const cb = SCRIPT.match(/'error-callback': \(code\) => \{([\s\S]*?)\n          \},/);
+  assert.ok(cb, 'error-callback lipseste');
+  assert.match(cb[1], /const failure = turnstileFailure\(code\)/);
+  assert.match(cb[1], /console\.error\('Turnstile error code:', failure\.code\)/);
+  assert.match(cb[1], /pending\?\.reject\(failure\)/);
+  assert.match(cb[1], /return true;/);
+  assert.ok(!/new Error\(/.test(cb[1]), 'fara Error simplu (ar ajunge in ramura technical)');
+});
+
+test('Turnstile before-interactive-callback: scrollIntoView centrat, auto cu prefers-reduced-motion; statusul e deasupra butonului', () => {
+  const cb = SCRIPT.match(/'before-interactive-callback': \(\) => \{([\s\S]*?)\n          \},/);
+  assert.ok(cb, 'before-interactive-callback lipseste');
+  assert.match(cb[1], /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(cb[1], /box\.scrollIntoView\(\{ block: 'center', behavior: reduce \? 'auto' : 'smooth' \}\)/);
+  assert.ok(MARKUP.indexOf('id="form-status"') < MARKUP.indexOf('id="submit-btn"'), 'statusul trebuie sa fie deasupra butonului');
+  assert.ok(MARKUP.indexOf('id="form-status"') > MARKUP.indexOf('id="turnstile-box"'));
+  assert.match(MARKUP, /<p id="form-status"[^>]*role="status"[^>]*aria-live="polite"/);
+});
+
+test('Turnstile timeout-callback si unsupported-callback: aceeasi cale ca error-callback (captcha_unavailable)', () => {
+  for (const [name, reason, returnsTrue] of [['timeout-callback', 'timeout', false], ['unsupported-callback', 'unsupported', true]]) {
+    const cb = SCRIPT.match(new RegExp(`'${name}': \\(\\) => \\{([\\s\\S]*?)\\n          \\},`));
+    assert.ok(cb, `${name} lipseste`);
+    assert.match(cb[1], new RegExp(`pending\\?\\.reject\\(turnstileFailure\\('${reason}'\\)\\)`));
+    assert.equal(/return true;/.test(cb[1]), returnsTrue, name);
+    assert.ok(!/new Error\(/.test(cb[1]), name);
+  }
+  assert.match(SCRIPT, /'timeout-callback': \(\) => void;/);
+  assert.match(SCRIPT, /'unsupported-callback': \(\) => boolean;/);
+});
+
+test('form.errorCaptcha: textele exacte RO si EN (apostrof tipografic), cu {mail} {tel} {wa} in ambele limbi', () => {
+  assert.equal(RO['form.errorCaptcha'], 'Verificarea anti-spam nu a reușit. Încearcă din nou sau scrie-ne la {mail} ori sună-ne la {tel} / {wa}.');
+  assert.equal(EN_DICT['form.errorCaptcha'], 'The anti-spam check didn’t go through. Please try again, or email us at {mail}, call us at {tel}, or message us on {wa}.');
+  for (const dict of [RO, EN_DICT]) {
+    for (const marker of ['{mail}', '{tel}', '{wa}']) assert.equal(dict['form.errorCaptcha'].split(marker).length - 1, 1, marker);
+  }
 });

@@ -153,7 +153,7 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
 });
 
 test('build cu valorile REALE din firm.js (producție): paginile legale și subsolul afișează denumirea, CUI, RC, sediul, capitalul; fără {{', { timeout: 300_000 }, async () => {
-  const { firmFileValues } = await import('../src/lib/firm.js');
+  const { firmFileValues, FIRMA_SEDIU_EN } = await import('../src/lib/firm.js');
   const v = firmFileValues();
   const r = build({ production: true, real: true });
   try {
@@ -163,8 +163,17 @@ test('build cu valorile REALE din firm.js (producție): paginile legale și subs
     for (const page of pages) {
       const text = squash(decodeEntities(visibleText(read(r.dir, page))));
       for (const f of ['FIRMA_DENUMIRE', 'FIRMA_CUI', 'FIRMA_RC', 'FIRMA_SEDIU', 'FIRMA_CAPITAL']) {
-        assert.ok(text.includes(v[f]), `${page}: lipsește ${f}`);
+        const expected = f === 'FIRMA_SEDIU' && page.startsWith('en/') ? FIRMA_SEDIU_EN : v[f];
+        assert.ok(text.includes(expected), `${page}: lipsește ${f}`);
       }
+    }
+    // Sediul: RO exact ca înainte, EN cu „Constanța County, Romania”; nicio urmă de „România”/„jud.” în dist/en/**.
+    assert.equal(v.FIRMA_SEDIU, 'Str. Theodor Burada nr. 38A, et. 2, Constanța, jud. Constanța, România');
+    assert.equal(FIRMA_SEDIU_EN, 'Str. Theodor Burada nr. 38A, et. 2, Constanța, Constanța County, Romania');
+    for (const page of EN_PAGES) assert.ok(!squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.FIRMA_SEDIU), `${page}: sediul în forma RO`);
+    for (const p of textFiles(join(r.dir, 'en'))) {
+      const content = decodeEntities(readFileSync(p, 'utf8'));
+      assert.ok(!content.includes('România') && !/jud\./.test(content), `${p}: „România”/„jud.” în ieșirea EN`);
     }
     for (const page of ['legal/confidentialitate/index.html', 'en/legal/privacy/index.html']) {
       assert.ok(squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.ZOHO_ENTITATE), `${page}: lipsește ZOHO_ENTITATE`);

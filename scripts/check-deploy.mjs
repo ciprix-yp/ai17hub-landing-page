@@ -12,7 +12,7 @@
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { emptyFirmFields, firmFileValues } from '../src/lib/firm.js';
+import { emptyFirmFields, firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
 
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
 
@@ -109,7 +109,9 @@ for (const { page, fields } of PAGES_CHECKED) {
     continue;
   }
   const html = readFileSync(pagePath, 'utf8');
-  const absent = fields.filter((name) => !html.includes(fileValues[name]) && !html.includes(escapeHtml(fileValues[name])));
+  // Paginile EN afisează sediul în forma EN (FIRMA_SEDIU_EN), nu pe cea RO.
+  const expected = (name) => (name === 'FIRMA_SEDIU' && page.startsWith('en/') ? FIRMA_SEDIU_EN : fileValues[name]);
+  const absent = fields.filter((name) => !html.includes(expected(name)) && !html.includes(escapeHtml(expected(name))));
   if (absent.length > 0) missingValues.push(`${page}: ${absent.join(' ')}`);
 }
 if (missingValues.length > 0) {

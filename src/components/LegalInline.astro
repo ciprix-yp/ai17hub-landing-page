@@ -14,6 +14,6 @@ const linkClass = 'text-accent underline underline-offset-2 hover:no-underline';
 ---
 {segs.map((seg) =>
   seg.type === 'text' ? seg.text
-  : seg.type === 'firm' ? firm(seg.name as Parameters<typeof firm>[0])
+  : seg.type === 'firm' ? firm(seg.name as Parameters<typeof firm>[0], 'en')
   : <a href={seg.href} class={linkClass} target={seg.external ? '_blank' : undefined} rel={seg.external ? 'noopener noreferrer' : undefined}>{seg.text}</a>,
 )}

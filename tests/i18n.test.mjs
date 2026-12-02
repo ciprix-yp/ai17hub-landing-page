@@ -68,7 +68,7 @@ const SENTINELS = {
     'Sunt de acord', 'Cum folosim', 'Politica de confidențialitate', 'Trimite —', 'Mulțumim', 'Am primit datele', 'Între timp',
   ],
   'src/components/CaptureFormScript.astro': [
-    "'Trimite —", "'Trimitere…'", "'Verificare anti-spam", 'nu s-a putut încărca', 'A apărut o eroare', 'Am primit deja', 'TEST: nimic', 'Te rugăm să', "'Este necesar acordul",
+    "'Trimite —", "'Trimitere…'", "'Verificare anti-spam", 'nu s-a putut încărca', 'Verificarea anti-spam nu a reușit', 'A apărut o eroare', 'Am primit deja', 'TEST: nimic', 'Te rugăm să', "'Este necesar acordul",
   ],
   'src/pages/404.astro': ['Pagina nu există', 'Adresa e greșită', 'Înapoi la pagina'],
   'src/pages/index.astro': ['Avram Iancu 17', 'Prima infrastructură'],
