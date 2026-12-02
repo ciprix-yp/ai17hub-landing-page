@@ -4,21 +4,29 @@ Decizia și rezultatele spike-ului: [ADR 0002](adr/0002-cms.md).
 
 ## Ce este
 
-Editorul Decap CMS, într-un **sandbox**: există doar în build-urile cu `PUBLIC_SITE_STAGE=preview`, pe proiectul Pages `ai17hub-landing-page`. Nimic din el nu ajunge pe `ai17hub.ro`.
+Editorul Decap CMS, într-un **sandbox**: există doar în build-urile branch-ului `cms-sandbox` (etapa `preview`), pe proiectul Pages `ai17hub-landing-page`. Nimic din el nu ajunge pe `ai17hub.ro`.
 
-## Variabile
+## Variabile și etapă
 
-Doar în mediul **Preview** al proiectului Pages `ai17hub-landing-page`, setate prin dashboard sau API:
+Cu `pages_build_output_dir` în `wrangler.toml`, fișierul e sursa de adevăr: variabilele plain din dashboard (`PUBLIC_SITE_STAGE`, `GITHUB_OAUTH_CLIENT_ID`) nu ajung la build și nu se mai iau în seamă. De aceea etapa nu depinde de ele.
 
-| Variabilă | Tip | Rol |
+**Etapa de build** (`resolveStage` din `src/lib/site-stage.js`):
+
+1. `PUBLIC_SITE_STAGE` explicit și nevid are prioritate: `production` sau `preview`; orice altă valoare oprește build-ul (fără a afișa valoarea).
+2. Altfel, `CF_PAGES_BRANCH === 'cms-sandbox'` (comparație exactă) => `preview`.
+3. Altfel => `production`.
+
+Pe `main` (Pages, `CF_PAGES=1`), `scripts/guard-build.mjs` oprește build-ul dacă etapa rezolvată nu e `production`.
+
+**Runtime** (funcțiile `/api/cms/*`): nu citesc nicio variabilă de etapă. Răspund doar dacă originea cererii (din `request.url`) e exact `https://cms-sandbox.ai17hub-landing-page.pages.dev` (sau localhost / 127.0.0.1, pentru dezvoltare) ȘI există `GITHUB_OAUTH_CLIENT_ID` și `GITHUB_OAUTH_CLIENT_SECRET` nevide. Altfel 404, identic indiferent de cauză. Asta vale pentru `auth`, `callback` și `rewrite`.
+
+| Variabilă | Unde | Rol |
 |---|---|---|
-| `PUBLIC_SITE_STAGE=preview` | `plain_text` (build și runtime) | activează editorul și funcțiile `/api/cms/*` |
-| `GITHUB_OAUTH_CLIENT_ID` | `plain_text` | client id al GitHub App |
-| `GITHUB_OAUTH_CLIENT_SECRET` | `secret_text` | client secret al GitHub App |
+| `GITHUB_OAUTH_CLIENT_ID` | public, în `wrangler.toml`, `[env.preview.vars]` | client id al GitHub App `ai17-cms-test` |
+| `GITHUB_OAUTH_CLIENT_SECRET` | secret pe Pages (Preview), nu în repo | client secret al GitHub App |
+| `PUBLIC_SITE_STAGE` | opțional | suprascriere explicită a etapei, de ex. la build local |
 
-`PUBLIC_SITE_STAGE` lipsește (sau `production`) pe Production. Secretele nu se comit; `.env.example` listează doar numele. O valoare necunoscută oprește build-ul.
-
-Atenție: un `wrangler.toml` cu `pages_build_output_dir` poate bloca setarea din dashboard a variabilelor care nu sunt secrete. Verificarea reală este post-deploy (vezi „Verificare după deploy”). Dacă variabila de build nu ajunge, editorul lipsește din `dist/` și `/admin/` dă 404; fallback de verificat: setarea ei pe altă cale (API/CLI) sau un proiect Pages separat pentru sandbox.
+Local, ambele variabile OAuth se pun în `.dev.vars`. Secretele nu se comit; `.env.example` listează doar numele.
 
 ## Build local
 
@@ -45,7 +53,14 @@ Nu comite `local_backend: true`: un test din `tests/cms-config.test.mjs` pică d
 3. CI rulează porțile (secrete, semgrep, dependențe, teste, build, validare zod).
 4. „Publish” = merge, doar cu check-urile verzi.
 
-Protecții. **Acum:** pe `main` există doar rulesetul `main-shift-left` (0 aprobări obligatorii), fără CODEOWNERS. **Se adaugă:** ruleset pe `cms-sandbox` (se creează după primul merge): PR obligatoriu, check-ul `test`, fără force-push. **Lipsește și se propune:** CODEOWNERS + review obligatoriu pentru cod pe `main`; probele de editor cu un cont GitHub separat, colaborator cu drept de scriere (nu contul proprietarului).
+### Protecții
+
+- **Rulesete:** `main-shift-left` (pe `main`) și `cms-sandbox-shift-left` (pe `cms-sandbox`): PR obligatoriu, fără force-push, check-uri obligatorii. Lista țintă a check-urilor include `content-guard` (adăugat după ce workflow-ul există pe branch-ul de bază); până atunci nu e obligatoriu.
+- **`content-guard`** (`.github/workflows/content-guard.yml`, `scripts/content-guard.mjs`): dacă autorul PR-ului nu e mentenant SAU branch-ul începe cu `cms/`, PR-ul poate atinge doar `src/content/**/*.md` și imagini `png`, `jpg`, `jpeg`, `webp`, `avif`, `gif` în `src/assets/uploads/**` (SVG exclus: poate conține script). Redenumirile se verifică pe ambele căi (veche și nouă). Se resping symlink-urile, submodulele, fișierele executabile, căile cu `../` și orice în `.github/**` sau în afara conținutului. Mentenanții `ciprix-yp` și `dependabot[bot]` pe branch-uri obișnuite trec fără restricție.
+- **De ce `pull_request_target`:** workflow-ul și scriptul vin din branch-ul de bază, deci nu pot fi modificate în același PR (cu `pull_request` ar rula varianta din PR). Siguranță: doar `contents: read`, fără secrete, checkout-ul e al bazei, codul PR-ului nu se execută niciodată (se citește doar cu `git diff`), iar valorile controlate de atacator trec doar prin `env:`.
+- **De ce nu CODEOWNERS:** autorul unic nu își poate aproba propriile PR-uri, deci un review obligatoriu ar bloca însuși PR-urile mentenantului.
+- **Limite cunoscute:** garda nu validează conținutul (un markdown poate conține HTML brut; zod validează doar frontmatter-ul); un cont de mentenant compromis trece; repo-ul public face ciornele vizibile.
+- Probele de editor se fac cu un cont GitHub separat, colaborator cu drept de scriere (nu contul proprietarului).
 
 ## GitHub App
 
@@ -56,18 +71,18 @@ Protecții. **Acum:** pe `main` există doar rulesetul `main-shift-left` (0 apro
 
 ## Sandbox vs. producție
 
-- Funcțiile `functions/api/cms/*` se publică și pe producție, dar răspund 404 fără `PUBLIC_SITE_STAGE=preview` (și fără credențiale sau pe o origine nepermisă).
-- `scripts/guard-build.mjs` oprește build-ul de producție pe Pages dacă etapa nu e `production`; integrarea `cms-admin` pică dacă `dist/admin` apare într-un build de producție.
-- `pnpm check:deploy` oprește artefactul cu `dist/admin`, marcaje `decap-cms`, `/api/cms`, `ai-text`, `cms/admin`, un fișier `config.yml` sau cu `PUBLIC_SITE_STAGE` setat altfel decât `production`.
+- Funcțiile `functions/api/cms/*` se publică și pe producție, dar răspund 404 (identic) pe orice origine în afară de sandbox/localhost și fără ambele credențiale OAuth. Nu depind de `PUBLIC_SITE_STAGE`.
+- `scripts/guard-build.mjs` oprește build-ul de producție pe Pages (branch `main`) dacă etapa rezolvată nu e `production`; integrarea `cms-admin` pică dacă `dist/admin` apare într-un build de producție.
+- `pnpm check:deploy` oprește artefactul cu `dist/admin`, marcaje `decap-cms`, `/api/cms`, `ai-text`, `cms/admin`, un fișier `config.yml`, sau dacă etapa rezolvată din mediu nu e `production` (`PUBLIC_SITE_STAGE=preview`, valoare necunoscută sau `CF_PAGES_BRANCH=cms-sandbox`).
 
 ## Riscuri cunoscute
 
 - Repo-ul e public: ciornele (branch-urile `cms/*`, PR-urile) sunt vizibile.
-- `/admin/` este accesibil pe orice host preview `*.ai17hub-landing-page.pages.dev`, până apare Cloudflare Access.
+- `/admin/` există doar în build-urile branch-ului `cms-sandbox`, dar acolo e accesibil oricui cunoaște adresa, până apare Cloudflare Access (autentificarea GitHub e necesară doar pentru a salva).
 - Tokenul GitHub al sesiunii stă în `localStorage` al editorului.
 - Tokenul GitHub App are `contents: write` pe repo-ul care este și sursa producției: risc ridicat, de închis înainte de producție.
 - Proiectul Pages construiește preview pentru TOATE branch-urile (`preview_deployment_setting=all`, inclusiv `dependabot/*`): variabilele Preview, inclusiv secretul OAuth, ajung la build-ul și Functions ale oricărui branch. Recomandare: „Branch deployment controls” (doar `cms-sandbox`, `cms/*`) sau un proiect Pages separat pentru sandbox. **Decizie deschisă pentru proprietar, obligatorie înainte de producție.**
-- `img-src` din CSP-ul `/admin/*` nu include `https://avatars.githubusercontent.com`: avatarul GitHub poate lipsi (doar cosmetic); se decide după probe.
+- `img-src` din CSP-ul `/admin/*` include `https://avatars.githubusercontent.com` (avatarul GitHub); paginile publice nu.
 - Decap listează orice `*.md` din folderul colecției ca intrare; de aceea README-ul colecției `pages` stă în `src/content/README.md` (vezi ADR 0002).
 - Endpoint-ul `/api/cms/rewrite` este un stub (întoarce textul prefixat cu `[stub]`, fără cereri externe).
 
@@ -88,6 +103,10 @@ Protecții. **Acum:** pe `main` există doar rulesetul `main-shift-left` (0 apro
 curl -sI 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github'
 # pe producție aceeași cale dă 404
 curl -sI 'https://ai17hub.ro/api/cms/auth?provider=github'
+# un preview al altui branch (host cu hash sau alt branch) dă 404 pe /api/cms/auth
+curl -sI 'https://<alt-branch>.ai17hub-landing-page.pages.dev/api/cms/auth'
+# pe sandbox, 302 cu Location spre https://github.com/login/oauth/authorize
+curl -sI 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github' | grep -i '^location'
 # editorul pe sandbox: 200
 curl -s -o /dev/null -w '%{http_code}\n' https://cms-sandbox.ai17hub-landing-page.pages.dev/admin/
 # CSP-ul nou și o singură valoare COOP (same-origin-allow-popups)

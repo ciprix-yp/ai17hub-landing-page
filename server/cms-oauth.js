@@ -323,7 +323,7 @@ export async function handleCallback(request, env, overrides = {}) {
 
 /**
  * STUB: nu face nicio cerere externa, intoarce textul prefixat. Varianta reala cere Cloudflare Access + validarea
- * JWT-ului + un plafon de utilizare (ADR 0008); pana atunci endpoint-ul exista doar pe preview.
+ * JWT-ului + un plafon de utilizare (ADR 0008); pana atunci endpoint-ul raspunde doar pe originea sandbox, cu credentiale OAuth.
  * @param {Request} request
  * @param {Record<string, unknown>} env
  */
