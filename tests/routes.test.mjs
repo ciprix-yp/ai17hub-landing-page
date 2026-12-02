@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ROUTES, ROUTE_KEYS, pathFor, alternatesFor, keyForPath, liveRoutes, isLive } from '../src/i18n/routes.ts';
+
+const SAMPLE_SLUG = 'conferinta-2026';
+const params = (key) => (ROUTES[key].ro.path.includes('{slug}') ? { slug: SAMPLE_SLUG } : undefined);
+
+// Snapshot: cheie, RO, EN, stare RO, stare EN.
+const SNAPSHOT = [
+  ['home', '/', '/en/', 'live', 'live'],
+  ['incubation', '/incubare/', '/en/incubation/', 'planned', 'planned'],
+  ['spaces', '/spatii/', '/en/spaces/', 'planned', 'planned'],
+  ['venue', '/inchiriere-sali/', '/en/venue-rental/', 'planned', 'planned'],
+  ['lab', '/digital-lab/', '/en/digital-lab/', 'planned', 'planned'],
+  ['partners', '/parteneri/', '/en/partners/', 'planned', 'planned'],
+  ['events', '/evenimente/', '/en/events/', 'planned', 'planned'],
+  ['event', '/evenimente/{slug}/', '/en/events/{slug}/', 'planned', 'planned'],
+  ['about', '/despre/', '/en/about/', 'planned', 'planned'],
+  ['contact', '/contact/', '/en/contact/', 'planned', 'planned'],
+  ['privacy', '/legal/confidentialitate/', '/en/legal/privacy/', 'live', 'live'],
+  ['cookies', '/legal/cookies/', '/en/legal/cookies/', 'live', 'live'],
+  ['terms', '/legal/termeni/', '/en/legal/terms/', 'live', 'planned'],
+  ['confirm', '/confirmare/', '/en/confirmation/', 'planned', 'planned'],
+  ['404', '/404', '/en/404', 'live', 'live'],
+  ['journal', '/jurnal/', '/en/journal/', 'planned', 'planned'],
+  ['article', '/jurnal/{slug}/', '/en/journal/{slug}/', 'planned', 'planned'],
+  ['lab-bim', '/digital-lab/modelare-bim/', '/en/digital-lab/bim-modeling/', 'planned', 'planned'],
+  ['lab-lidar', '/digital-lab/scanare-lidar/', '/en/digital-lab/lidar-scanning/', 'planned', 'planned'],
+  ['lab-urban', '/digital-lab/urban-intelligence/', '/en/digital-lab/urban-intelligence/', 'planned', 'planned'],
+  ['lab-energy', '/digital-lab/eficienta-energetica/', '/en/digital-lab/energy-efficiency/', 'planned', 'planned'],
+  ['community', '/comunitate/', '/en/community/', 'planned', 'planned'],
+];
+
+test('adresele sunt înghețate (snapshot al întregului tabel)', () => {
+  // Ordinea din snapshot, nu a obiectului (cheile numerice, ca „404”, sunt ordonate primele de JS).
+  assert.deepEqual([...ROUTE_KEYS].sort(), SNAPSHOT.map(([k]) => k).sort(), 'Setul de chei s-a schimbat: actualizează snapshot-ul doar cu aprobare.');
+  const actual = SNAPSHOT.map(([k]) => [k, ROUTES[k].ro.path, ROUTES[k].en.path, ROUTES[k].ro.status, ROUTES[k].en.status]);
+  assert.deepEqual(
+    actual,
+    SNAPSHOT,
+    'Adresele site-ului sunt ÎNGHEȚATE: au fost aprobate, iar linkurile externe și motoarele de căutare se bazează pe ele. ' +
+      'Orice schimbare de slug cere redirect 301 de la adresa veche și aprobare explicită. ' +
+      'Abia după aceea actualizează SNAPSHOT-ul din acest test (o schimbare de stare live/planned e permisă când pagina chiar apare).',
+  );
+});
+
+test('22 de chei', () => {
+  assert.equal(ROUTE_KEYS.length, 22);
+});
+
+test('slug-uri unice: RO, EN și global', () => {
+  const ro = ROUTE_KEYS.map((k) => ROUTES[k].ro.path);
+  const en = ROUTE_KEYS.map((k) => ROUTES[k].en.path);
+  assert.equal(new Set(ro).size, ro.length, 'duplicate în RO');
+  assert.equal(new Set(en).size, en.length, 'duplicate în EN');
+  assert.equal(new Set([...ro, ...en]).size, ro.length + en.length, 'duplicate între RO și EN');
+});
+
+test('format: litere mici, cifre, cratimă, slash final (excepție /404)', () => {
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ['ro', 'en']) {
+      const { path } = ROUTES[key][lang];
+      assert.match(path, /^\/[a-z0-9{}/-]*$/, `${key}/${lang}: caractere nepermise în ${path}`);
+      assert.ok(!path.includes('//'), `${key}/${lang}: // în ${path}`);
+      if (key === '404') assert.ok(!path.endsWith('/') || path === '/', `${key}/${lang}: /404 nu are slash final`);
+      else assert.ok(path.endsWith('/'), `${key}/${lang}: lipsește slash-ul final în ${path}`);
+      for (const seg of path.split('/').filter(Boolean)) {
+        assert.match(seg, /^(?:\{slug\}|[a-z0-9]+(?:-[a-z0-9]+)*)$/, `${key}/${lang}: segment invalid "${seg}"`);
+      }
+    }
+  }
+});
+
+test('perechi RO/EN: EN începe cu /en/, RO nu; același număr de segmente dinamice', () => {
+  for (const key of ROUTE_KEYS) {
+    const { ro, en } = ROUTES[key];
+    assert.ok(en.path === '/en' || en.path.startsWith('/en/'), `${key}: EN trebuie să înceapă cu /en/`);
+    assert.ok(!(ro.path === '/en' || ro.path.startsWith('/en/')), `${key}: RO nu are voie să înceapă cu /en/`);
+    assert.equal(ro.path.includes('{slug}'), en.path.includes('{slug}'), `${key}: {slug} trebuie în ambele limbi`);
+  }
+});
+
+test('stări: live pentru ce există azi, planned restul', () => {
+  const live = liveRoutes().map((r) => `${r.key}:${r.lang}`).sort();
+  assert.deepEqual(live, ['404:en', '404:ro', 'cookies:en', 'cookies:ro', 'home:en', 'home:ro', 'privacy:en', 'privacy:ro', 'terms:ro']);
+  assert.equal(isLive('terms', 'ro'), true);
+  assert.equal(isLive('terms', 'en'), false);
+});
+
+test('pathFor: rute statice și dinamice', () => {
+  assert.equal(pathFor('home', 'en'), '/en/');
+  assert.equal(pathFor('event', 'ro', { slug: 'x' }), '/evenimente/x/');
+  assert.equal(pathFor('event', 'en', { slug: 'x' }), '/en/events/x/');
+  assert.equal(pathFor('article', 'ro', { slug: 'a-1' }), '/jurnal/a-1/');
+  assert.throws(() => pathFor('event', 'ro'));
+  assert.throws(() => pathFor('event', 'ro', { slug: 'Ab/c' }));
+});
+
+test('keyForPath e inversa lui pathFor, pe toate cheile și limbile', () => {
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ['ro', 'en']) {
+      const p = params(key);
+      const path = pathFor(key, lang, p);
+      const got = keyForPath(path);
+      assert.deepEqual(got, { key, lang, ...(p ? { slug: p.slug } : {}) }, `${key}/${lang}: ${path}`);
+    }
+  }
+});
+
+test('keyForPath: tolerant la slash final, respinge necunoscutele', () => {
+  assert.deepEqual(keyForPath('/incubare'), { key: 'incubation', lang: 'ro' });
+  assert.deepEqual(keyForPath('/en/legal/privacy'), { key: 'privacy', lang: 'en' });
+  assert.deepEqual(keyForPath('/404/'), { key: '404', lang: 'ro' });
+  assert.deepEqual(keyForPath('/en'), { key: 'home', lang: 'en' });
+  assert.deepEqual(keyForPath('/evenimente/x'), { key: 'event', lang: 'ro', slug: 'x' });
+  assert.equal(keyForPath('/nu-exista/'), null);
+  assert.equal(keyForPath('/evenimente/a/b/'), null);
+  assert.equal(keyForPath('/evenimente/Ab/'), null);
+});
+
+test('alternatesFor: perechi RO/EN cu x-default spre RO', () => {
+  assert.deepEqual(alternatesFor('home'), { ro: '/', en: '/en/', 'x-default': '/' });
+  assert.deepEqual(alternatesFor('privacy'), { ro: '/legal/confidentialitate/', en: '/en/legal/privacy/', 'x-default': '/legal/confidentialitate/' });
+});
+
+test('alternatesFor: terms nu are alternată EN (planned)', () => {
+  const alt = alternatesFor('terms');
+  assert.equal(alt.en, undefined);
+  assert.deepEqual(alt, { ro: '/legal/termeni/', 'x-default': '/legal/termeni/' });
+});
+
+test('alternatesFor: pagină planned în ambele limbi nu are alternate', () => {
+  assert.deepEqual(alternatesFor('incubation'), {});
+});
