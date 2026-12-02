@@ -45,6 +45,58 @@ test('build cu PUBLIC_SITE_STAGE necunoscut pica, fara dist', { timeout: 300_000
   }
 });
 
+/** Continutul dist/admin/ e complet (fisierele din cms/admin/ oglindite intocmai + bundle-ul Decap). */
+function assertAdminComplete(dir) {
+  const admin = join(dir, 'admin');
+  const source = join(ROOT, 'cms', 'admin');
+  for (const name of ['config.yml', 'index.html', 'widgets.js']) {
+    assert.equal(readFileSync(join(admin, name), 'utf8'), readFileSync(join(source, name), 'utf8'), name);
+  }
+  assert.ok(existsSync(join(admin, 'decap', 'decap-cms.js')), 'decap-cms.js');
+}
+
+/** Fara dist/admin si fara marcaje CMS in fisierele text. */
+function assertNoCms(dir, label) {
+  assert.ok(!existsSync(join(dir, 'admin')), `dist/admin nu trebuie sa existe (${label})`);
+  for (const p of textFiles(dir)) {
+    assert.ok(!/decap-cms|\/api\/cms|cms\/admin/.test(readFileSync(p, 'utf8')), `${p}: marcaj CMS (${label})`);
+  }
+}
+
+// Etapa dedusa din CF_PAGES_BRANCH (fara PUBLIC_SITE_STAGE), ca pe Cloudflare Pages: build() nu mosteneste
+// PUBLIC_SITE_STAGE / CF_PAGES_BRANCH din procesul parinte, ele vin doar din extraEnv.
+test('build cu CF_PAGES_BRANCH=cms-sandbox (fara PUBLIC_SITE_STAGE): dist/admin prezent si complet', { timeout: 300_000 }, () => {
+  const r = build({ filled: true, extraEnv: { CF_PAGES_BRANCH: 'cms-sandbox' } });
+  try {
+    assert.equal(r.status, 0, r.output);
+    assertAdminComplete(r.dir);
+  } finally {
+    rmSync(r.dir, { recursive: true, force: true });
+  }
+});
+
+test('build cu CF_PAGES_BRANCH=main, alt branch sau cms-sandbox-2 (fara PUBLIC_SITE_STAGE): fara admin si fara marcaje CMS', { timeout: 300_000 }, () => {
+  for (const branch of ['main', 'feat/x', 'cms-sandbox-2']) {
+    const r = build({ filled: true, extraEnv: { CF_PAGES_BRANCH: branch } });
+    try {
+      assert.equal(r.status, 0, r.output);
+      assertNoCms(r.dir, branch);
+    } finally {
+      rmSync(r.dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('build cu PUBLIC_SITE_STAGE=production explicit pe CF_PAGES_BRANCH=cms-sandbox: fara admin', { timeout: 300_000 }, () => {
+  const r = build({ filled: true, extraEnv: { CF_PAGES_BRANCH: 'cms-sandbox', PUBLIC_SITE_STAGE: 'production' } });
+  try {
+    assert.equal(r.status, 0, r.output);
+    assertNoCms(r.dir, 'production explicit pe cms-sandbox');
+  } finally {
+    rmSync(r.dir, { recursive: true, force: true });
+  }
+});
+
 // Build-uri cu valorile reale din src/lib/firm.js si o cheie Turnstile "reala" (nu cea de test), ca sa poata fi
 // verificate cu `pnpm check:deploy` (DIST_DIR = dist-ul de test).
 const REAL_KEY = '0x4AAAAAAAfake-site-key-for-tests';
@@ -52,7 +104,7 @@ const realBuild = (stage) => build({ real: true, extraEnv: { PUBLIC_SITE_STAGE: 
 /** Ruleaza check:deploy (din radacina repo-ului) pe un dist dat, fara PUBLIC_SITE_STAGE in mediu. */
 function checkDeploy(distDir) {
   const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, DIST_DIR: distDir };
-  for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_SITE_STAGE') delete env[k];
+  for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_SITE_STAGE' || k === 'CF_PAGES_BRANCH') delete env[k];
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-deploy.mjs')], { cwd: ROOT, env, encoding: 'utf8' });
   return { status: r.status, output: `${r.stdout}${r.stderr}` };
 }

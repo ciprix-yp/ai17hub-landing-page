@@ -93,10 +93,10 @@ Endpointul răspunde doar pe calea exactă `/api/lead`; orice altă cale (`/api/
 Variabile (nume în `.env.example`):
 
 - build: `PUBLIC_TURNSTILE_SITE_KEY`
-- build + runtime, etapa: `PUBLIC_SITE_STAGE` (implicit `production`; `preview` doar în mediul Preview al proiectului Pages, activează editorul CMS; vezi `docs/cms.md`)
-- runtime, doar Preview, pentru CMS: `GITHUB_OAUTH_CLIENT_ID` (variabilă), `GITHUB_OAUTH_CLIENT_SECRET` (secret); vezi `docs/cms.md`
+- build, etapa: dedusă din `CF_PAGES_BRANCH` (branch-ul `cms-sandbox` => `preview`, editorul CMS; altfel `production`); `PUBLIC_SITE_STAGE` e doar o suprascriere explicită opțională; vezi `docs/cms.md`
+- runtime, pentru CMS: `GITHUB_OAUTH_CLIENT_ID` (public, în `wrangler.toml`, `[env.preview.vars]`), `GITHUB_OAUTH_CLIENT_SECRET` (secret pe Pages, Preview); funcțiile `/api/cms/*` răspund doar pe originea sandbox și cu ambele; vezi `docs/cms.md`
 - runtime, secrete (dashboard sau `wrangler pages secret put`): `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`
-- runtime, publice (în `wrangler.toml`, secțiunea `[vars]`): `LEAD_NOTIFY_TO`, `LEAD_FROM`
+- runtime, publice (în `wrangler.toml`, secțiunea `[vars]`, repetate în `[env.preview.vars]` fiindcă Pages nu moștenește): `LEAD_NOTIFY_TO`, `LEAD_FROM`
 - runtime, opțional (comutator de oprire, vezi „Oprirea de urgență”): `LEAD_CONFIRM`
 
 Site-ul public ai17hub.ro se publică în proiectul Pages `ai17hub`; `name` din `wrangler.toml` (`ai17hub-landing-page`) e alt proiect (vezi „Deploy”). Cu un `wrangler.toml` care are

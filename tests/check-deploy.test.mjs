@@ -50,6 +50,7 @@ function goodPages(escaped = ESCAPED) {
   };
 }
 const SCRIPT_SRC = readFileSync(SCRIPT, 'utf8');
+const STAGE_SRC = readFileSync(fileURLToPath(new URL('../src/lib/site-stage.js', import.meta.url)), 'utf8');
 
 function sandbox(root, script, firmSource) {
   mkdirSync(join(root, 'scripts'), { recursive: true });
@@ -57,6 +58,8 @@ function sandbox(root, script, firmSource) {
   writeFileSync(join(root, 'scripts', 'check-deploy.mjs'), script);
   writeFileSync(join(root, 'src', 'lib', 'firm.js'), FIRM_MODULE);
   writeFileSync(join(root, 'src', 'lib', 'firm-fixture.json'), JSON.stringify(firmSource));
+  // site-stage.js e modulul real (fara dependente): check:deploy trebuie sa foloseasca aceeasi logica de etapa.
+  writeFileSync(join(root, 'src', 'lib', 'site-stage.js'), STAGE_SRC);
   return join(root, 'scripts', 'check-deploy.mjs');
 }
 
@@ -323,6 +326,30 @@ test('PUBLIC_SITE_STAGE=preview (sau valoare necunoscuta) in mediu => esec; prod
   for (const stage of ['production', '']) {
     assert.equal(run({ 'a.js': REAL_KEY }, { ...PAGES_OK, PUBLIC_SITE_STAGE: stage }).code, 0, `stage=${JSON.stringify(stage)}`);
   }
+});
+
+test('matrice etapa: PUBLIC_SITE_STAGE x CF_PAGES_BRANCH; trece doar daca etapa rezolvata e production', () => {
+  const stages = ['production', 'preview', '', undefined, 'weird'];
+  const branches = ['cms-sandbox', 'main', 'feat/x', undefined, 'cms-sandbox-2', 'CMS-SANDBOX'];
+  for (const stage of stages) {
+    for (const branch of branches) {
+      const env = { ...PAGES_OK };
+      if (stage !== undefined) env.PUBLIC_SITE_STAGE = stage;
+      if (branch !== undefined) env.CF_PAGES_BRANCH = branch;
+      const production = stage === 'production' || ((stage === '' || stage === undefined) && branch !== 'cms-sandbox');
+      const r = run({ 'a.js': REAL_KEY }, env);
+      const label = `${JSON.stringify(stage)} x ${JSON.stringify(branch)}`;
+      assert.equal(r.code, production ? 0 : 1, label);
+      if (!production) assert.match(r.out, /etapa|PUBLIC_SITE_STAGE/, label);
+      assert.ok(!r.out.includes('weird') && !r.out.includes(REAL_KEY), label);
+    }
+  }
+});
+
+test('CF_PAGES_BRANCH=cms-sandbox in mediu (fara PUBLIC_SITE_STAGE) => esec cu mesaj clar', () => {
+  const r = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, CF_PAGES_BRANCH: 'cms-sandbox' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /etapa rezolvata/);
 });
 
 test('dist/admin prezent (orice fisier) => esec, numeste calea', () => {

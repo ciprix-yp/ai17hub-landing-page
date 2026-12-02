@@ -11,13 +11,15 @@
 // functions/api/lead.js in directorul curent (ruleaza din radacina repo-ului).
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
 // Opreste si artefactul cu urme ale editorului CMS (dist/admin, marcaje decap-cms, /api/cms, ai-text, cms/admin,
-// fisier config.yml) si mediul cu PUBLIC_SITE_STAGE setat la altceva decat production/gol: CMS-ul traieste doar pe
-// stage `preview`. Functiile functions/api/cms/ NU se verifica aici (se gardeaza la runtime, cu isPreviewRuntime).
+// fisier config.yml) si mediul in care etapa rezolvata (resolveStage: PUBLIC_SITE_STAGE sau CF_PAGES_BRANCH=cms-sandbox)
+// nu e production: CMS-ul traieste doar pe stage `preview`. Functiile functions/api/cms/ NU se verifica aici (se
+// gardeaza la runtime, pe originea cererii si pe credentialele OAuth).
 // Fisierul `_headers` nu e scanat (nu are extensie din lista), deci regulile `/admin/*` si `/api/cms/*` din el nu
 // dau fals pozitiv; `/admin` in `_headers` este acceptat doar acolo.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { emptyFirmFields, firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
+import { resolveStage } from '../src/lib/site-stage.js';
 
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
 
@@ -35,11 +37,16 @@ const testOverrides = Object.keys(process.env).filter((name) => name === 'AI17_F
 if (testOverrides.length > 0) {
   fail(`in mediu sunt setate override-uri de test pentru datele firmei (${testOverrides.join(', ')}); scoate-le si reconstruieste.`);
 }
-// Etapa: doar production (sau gol) merge in productie. `preview` e zona de test cu editorul CMS; o valoare
-// necunoscuta e tratata la fel (fail-closed). Nu afiseaza valoarea.
-const stageValue = process.env.PUBLIC_SITE_STAGE ?? '';
-if (stageValue !== '' && stageValue !== 'production') {
-  fail('PUBLIC_SITE_STAGE este setat la altceva decat production (preview sau valoare necunoscuta); un artefact de productie se construieste fara el.');
+// Etapa: doar production merge in productie. `preview` (PUBLIC_SITE_STAGE=preview sau CF_PAGES_BRANCH=cms-sandbox in
+// mediu) e zona de test cu editorul CMS; o valoare necunoscuta e tratata la fel (fail-closed). Nu afiseaza valori.
+let stage;
+try {
+  stage = resolveStage(process.env);
+} catch {
+  fail('PUBLIC_SITE_STAGE are o valoare necunoscuta; un artefact de productie se construieste fara variabila sau cu production.');
+}
+if (stage !== 'production') {
+  fail('etapa rezolvata din mediu nu e production (PUBLIC_SITE_STAGE=preview sau CF_PAGES_BRANCH pe branch-ul de sandbox CMS); un artefact de productie se construieste fara ele.');
 }
 if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
 if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
@@ -47,7 +54,7 @@ if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm bui
 
 // Editorul CMS nu are voie in productie: nici dist/admin, nici marcajele lui in fisierele publicate.
 if (existsSync(join(distDir, 'admin'))) {
-  fail(`exista ${join(distDir, 'admin')}: editorul CMS e doar pentru stage preview; reconstruieste fara PUBLIC_SITE_STAGE.`);
+  fail(`exista ${join(distDir, 'admin')}: editorul CMS e doar pentru stage preview (etapa vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.`);
 }
 // `ai-text` (widgetul) cu margini, ca sa nu prinda cuvinte care il contin (ex. "mai-text").
 const CMS_MARKERS = [
@@ -72,7 +79,7 @@ for (const file of allFiles(distDir)) {
   if (hit.length > 0) cmsTraces.push(`${file}: ${hit.join(' ')}`);
 }
 if (cmsTraces.length > 0) {
-  fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview); reconstruieste fara PUBLIC_SITE_STAGE:\n  ${cmsTraces.join('\n  ')}`);
+  fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview, care vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox:\n  ${cmsTraces.join('\n  ')}`);
 }
 
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);

@@ -8,7 +8,8 @@ import { CMS_SANDBOX_ORIGIN, handleAuth, handleCallback, handleRewrite, scriptSa
 const ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
 const SECRET = 'test-client-secret-9f8e7d6c5b4a';
 const CLIENT_ID = 'Iv1.testclientid0001';
-const ENV = { PUBLIC_SITE_STAGE: 'preview', GITHUB_OAUTH_CLIENT_ID: CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET: SECRET };
+// Fara nicio variabila de etapa: garda se bazeaza doar pe originea cererii si pe credentiale.
+const ENV = { GITHUB_OAUTH_CLIENT_ID: CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET: SECRET };
 const NOW = 1_800_000_000_000;
 // Fixture fara forma unui token GitHub real (altfel scannerele de secrete il semnaleaza); trece oricum de TOKEN_RE.
 const TOKEN = 'faketoken_abcdefghijklmnopqrstuvwxyz0123456789';
@@ -45,35 +46,54 @@ async function bodyOf(response) {
 
 // ---------- garda ----------
 
-test('garda: toate cauzele dau acelasi 404 generic (productie, stage gresit, fara client id, fara secret)', async () => {
+const REWRITE_BODY = { 'Content-Type': 'application/json' };
+const rewriteReq = (origin, headers = {}) => req('/api/cms/rewrite', { origin, method: 'POST', headers: { Origin: origin, ...REWRITE_BODY, ...headers }, body: '{"text":"a"}' });
+const NO_CREDS = [
+  {},
+  null,
+  { ...ENV, GITHUB_OAUTH_CLIENT_ID: undefined },
+  { ...ENV, GITHUB_OAUTH_CLIENT_ID: '' },
+  { ...ENV, GITHUB_OAUTH_CLIENT_ID: 123 },
+  { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: undefined },
+  { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: '' },
+  { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: ['x'] },
+];
+
+test('garda: toate cauzele (credentiale lipsa, host nepermis) dau acelasi 404 generic, la auth, callback SI rewrite', async () => {
   const bodies = new Set();
-  const cases = [
-    { ...ENV, PUBLIC_SITE_STAGE: undefined },
-    { ...ENV, PUBLIC_SITE_STAGE: 'production' },
-    { ...ENV, PUBLIC_SITE_STAGE: 'Preview' },
-    { ...ENV, PUBLIC_SITE_STAGE: 'weird' },
-    { ...ENV, PUBLIC_SITE_STAGE: ['preview'] },
-    { ...ENV, GITHUB_OAUTH_CLIENT_ID: undefined },
-    { ...ENV, GITHUB_OAUTH_CLIENT_ID: '' },
-    { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: undefined },
-    { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: '' },
-    {},
-  ];
-  for (const env of cases) {
-    for (const handler of [handleAuth, handleCallback]) {
-      const r = await handler(req('/api/cms/auth?provider=github'), env, baseDeps());
-      assert.equal(r.status, 404, JSON.stringify(env));
-      bodies.add(await bodyOf(r));
-    }
-  }
-  // rewrite cere doar preview, nu credentiale
-  for (const env of [{}, { PUBLIC_SITE_STAGE: 'production' }, { PUBLIC_SITE_STAGE: 'x' }]) {
-    const r = await handleRewrite(req('/api/cms/rewrite', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"text":"a"}' }), env);
+  const headerSets = new Set();
+  const record = async (r) => {
     assert.equal(r.status, 404);
     bodies.add(await bodyOf(r));
+    headerSets.add(JSON.stringify([...r.headers].sort()));
+  };
+  for (const env of NO_CREDS) {
+    for (const handler of [handleAuth, handleCallback]) await record(await handler(req('/api/cms/auth?provider=github'), env, baseDeps()));
+    await record(await handleRewrite(rewriteReq(ORIGIN), env));
+  }
+  for (const origin of ['https://ai17hub.ro', 'https://abc123.cms-sandbox.ai17hub-landing-page.pages.dev', 'http://cms-sandbox.ai17hub-landing-page.pages.dev']) {
+    for (const handler of [handleAuth, handleCallback]) await record(await handler(req('/api/cms/auth?provider=github', { origin }), ENV, baseDeps()));
+    await record(await handleRewrite(rewriteReq(origin), ENV));
   }
   assert.equal(bodies.size, 1, 'corp identic');
+  assert.equal(headerSets.size, 1, 'antete identice');
   assert.ok(![...bodies][0].toLowerCase().includes('preview') && ![...bodies][0].includes('GITHUB'));
+});
+
+test('garda: nu depinde de PUBLIC_SITE_STAGE (preview nu deschide nimic fara host/credentiale; lipsa lui nu blocheaza)', async () => {
+  for (const stage of ['preview', 'production', 'weird', undefined]) {
+    const withStage = (env) => (stage === undefined ? env : { ...env, PUBLIC_SITE_STAGE: stage });
+    // host nepermis sau fara credentiale => 404, oricare ar fi stage-ul
+    for (const handler of [handleAuth, handleCallback]) {
+      assert.equal((await handler(req('/api/cms/auth?provider=github', { origin: 'https://ai17hub.ro' }), withStage(ENV), baseDeps())).status, 404, `host, ${stage}`);
+      assert.equal((await handler(req('/api/cms/auth?provider=github'), withStage({}), baseDeps())).status, 404, `creds, ${stage}`);
+    }
+    assert.equal((await handleRewrite(rewriteReq('https://ai17hub.ro'), withStage(ENV))).status, 404, `rewrite host, ${stage}`);
+    assert.equal((await handleRewrite(rewriteReq(ORIGIN), withStage({}))).status, 404, `rewrite creds, ${stage}`);
+    // host + credentiale ok => functioneaza, oricare ar fi stage-ul
+    assert.equal((await handleAuth(req('/api/cms/auth?provider=github'), withStage(ENV), baseDeps())).status, 302, `auth, ${stage}`);
+    assert.equal((await handleRewrite(rewriteReq(ORIGIN), withStage(ENV))).status, 200, `rewrite, ${stage}`);
+  }
 });
 
 test('garda: 404 are antetele de securitate si no-store', async () => {
@@ -82,24 +102,28 @@ test('garda: 404 are antetele de securitate si no-store', async () => {
   assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
 });
 
-test('rewrite functioneaza pe preview fara credentiale OAuth', async () => {
-  const r = await handleRewrite(req('/api/cms/rewrite', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"text":"ab"}' }), { PUBLIC_SITE_STAGE: 'preview' });
-  assert.equal(r.status, 200);
+test('rewrite cere acum aceleasi credentiale OAuth ca auth/callback (ambele, nevide)', async () => {
+  assert.equal((await handleRewrite(rewriteReq(ORIGIN), ENV)).status, 200);
+  for (const env of NO_CREDS) assert.equal((await handleRewrite(rewriteReq(ORIGIN), env)).status, 404, JSON.stringify(env));
 });
 
-test('garda inaintea metodei: pe productie POST/PUT/DELETE la auth/callback si GET la rewrite dau 404 identic (nu 405)', async () => {
+test('garda inaintea metodei: fara host/credentiale, POST/PUT/DELETE la auth/callback si GET la rewrite dau 404 identic (nu 405)', async () => {
   const bodies = new Set();
-  const productionEnvs = [{}, { ...ENV, PUBLIC_SITE_STAGE: 'production' }, { ...ENV, PUBLIC_SITE_STAGE: undefined }];
-  for (const env of productionEnvs) {
+  const closed = [
+    { env: {}, origin: ORIGIN },
+    { env: { ...ENV, GITHUB_OAUTH_CLIENT_SECRET: '' }, origin: ORIGIN },
+    { env: ENV, origin: 'https://ai17hub.ro' },
+  ];
+  for (const { env, origin } of closed) {
     for (const handler of [handleAuth, handleCallback]) {
       for (const method of ['POST', 'PUT', 'DELETE']) {
-        const r = await handler(req('/api/cms/auth?provider=github', { method, body: method === 'DELETE' ? undefined : 'x' }), env, baseDeps());
+        const r = await handler(req('/api/cms/auth?provider=github', { origin, method, body: method === 'DELETE' ? undefined : 'x' }), env, baseDeps());
         assert.equal(r.status, 404, `${method}`);
         assert.equal(r.headers.get('Allow'), null);
         bodies.add(await r.text());
       }
     }
-    const r = await handleRewrite(req('/api/cms/rewrite', { method: 'GET' }), env);
+    const r = await handleRewrite(req('/api/cms/rewrite', { origin, method: 'GET' }), env);
     assert.equal(r.status, 404);
     assert.equal(r.headers.get('Allow'), null);
     bodies.add(await r.text());
@@ -151,6 +175,13 @@ test('origine: respinse (alte subdomenii si hash-uri de deployment, sufix strain
     'https://ai17hub.ro',
     'https://localhost.evil.com',
     'http://[::1]:8788',
+    'https://abc123.cms-sandbox.ai17hub-landing-page.pages.dev',
+    'https://cms-sandbox.ai17hub-landing-page.pages.dev.evil.com',
+    'https://evil-cms-sandbox.ai17hub-landing-page.pages.dev',
+    'https://feat-x.ai17hub-landing-page.pages.dev',
+    'https://cms-sandbox.ai17hub-landing-page.pages.dev.',
+    'https://localhost.',
+    'ftp://localhost',
   ];
   for (const origin of bad) {
     assert.equal(allowedOrigin(new Request(`${origin}/x`)), null, origin);
@@ -161,15 +192,37 @@ test('origine: respinse (alte subdomenii si hash-uri de deployment, sufix strain
   }
 });
 
-test('origine: Host/Origin/Referer spoofate nu influenteaza redirect-ul', async () => {
-  const r = await handleAuth(
-    req('/api/cms/auth?provider=github', { headers: { Host: 'evil.com', Origin: 'https://evil.com', Referer: 'https://evil.com/x', 'X-Forwarded-Host': 'evil.com' } }),
-    ENV,
-    baseDeps(),
-  );
+test('origine: userinfo in URL => respins (obiect cu url, Request nu accepta credentiale)', async () => {
+  for (const url of ['https://x@cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github', 'https://x:y@cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github', 'http://u@localhost/x']) {
+    const fake = { url, method: 'GET', headers: new Headers() };
+    assert.equal(allowedOrigin(fake), null, url);
+  }
+  const r = await handleAuth({ url: 'https://x@cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github', method: 'GET', headers: new Headers() }, ENV, baseDeps());
+  assert.equal(r.status, 404);
+});
+
+test('origine: host in majuscule e normalizat de URL si trece; localhost trece pe http si https, cu port', async () => {
+  assert.equal(allowedOrigin(new Request('https://CMS-SANDBOX.AI17HUB-LANDING-PAGE.PAGES.DEV/x'))?.origin, ORIGIN);
+  const r = await handleAuth(req('/api/cms/auth?provider=github', { origin: 'https://CMS-Sandbox.ai17hub-landing-page.pages.DEV' }), ENV, baseDeps());
+  assert.equal(r.status, 302);
+  for (const origin of ['http://localhost', 'http://localhost:8788', 'https://localhost:8788', 'http://127.0.0.1', 'http://127.0.0.1:8788', 'http://LOCALHOST:3000']) {
+    assert.equal(allowedOrigin(new Request(`${origin}/x`))?.local, true, origin);
+    assert.equal((await handleAuth(req('/api/cms/auth?provider=github', { origin }), ENV, baseDeps())).status, 302, origin);
+  }
+});
+
+test('origine: Host/Origin/X-Forwarded-Host/Referer spoofate nu influenteaza redirect-ul (host bun) si nu deschid nimic (host rau)', async () => {
+  const spoof = { Host: 'evil.com', Origin: 'https://evil.com', Referer: 'https://evil.com/x', 'X-Forwarded-Host': 'evil.com' };
+  const r = await handleAuth(req('/api/cms/auth?provider=github', { headers: spoof }), ENV, baseDeps());
   assert.equal(r.status, 302);
   assert.equal(new URL(r.headers.get('Location')).searchParams.get('redirect_uri'), `${ORIGIN}/api/cms/callback`);
   assert.ok(!r.headers.get('Location').includes('evil'));
+  // Host rau in URL, dar headere care pretind sandbox-ul: tot 404.
+  const faked = { Host: 'cms-sandbox.ai17hub-landing-page.pages.dev', Origin: ORIGIN, Referer: `${ORIGIN}/admin/`, 'X-Forwarded-Host': 'cms-sandbox.ai17hub-landing-page.pages.dev' };
+  for (const handler of [handleAuth, handleCallback]) {
+    assert.equal((await handler(req('/api/cms/auth?provider=github', { origin: 'https://ai17hub.ro', headers: faked }), ENV, baseDeps())).status, 404);
+  }
+  assert.equal((await handleRewrite(rewriteReq('https://ai17hub.ro', faked), ENV)).status, 404);
 });
 
 // ---------- auth ----------
@@ -563,7 +616,7 @@ test('timingSafeEqual: egale, diferite, lungimi diferite, tipuri gresite', () =>
 
 // ---------- contract ----------
 
-test('contract: functions/api/cms/*.js — doar .js, exporta handlere, importa doar din server/ si src/lib/site-stage.js', () => {
+test('contract: functions/api/cms/*.js — doar .js, exporta handlere, importa doar din server/; server/cms-oauth.js nu importa nimic', () => {
   const dir = new URL('../functions/api/cms/', import.meta.url);
   const files = readdirSync(dir).sort();
   assert.deepEqual(files, ['auth.js', 'callback.js', 'rewrite.js']);
@@ -572,11 +625,47 @@ test('contract: functions/api/cms/*.js — doar .js, exporta handlere, importa d
     assert.match(text, /export const onRequest = /, name);
     const imports = [...text.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
     assert.ok(imports.length > 0, name);
-    for (const spec of imports) assert.match(spec, /^\.\.\/\.\.\/\.\.\/(server\/[\w-]+\.js|src\/lib\/site-stage\.js)$/, `${name}: import nepermis ${spec}`);
+    for (const spec of imports) assert.match(spec, /^\.\.\/\.\.\/\.\.\/server\/[\w-]+\.js$/,`${name}: import nepermis ${spec}`);
     assert.ok(!/\b(process|require)\b/.test(text), name);
   }
   const server = readFileSync(new URL('../server/cms-oauth.js', import.meta.url), 'utf8');
   const serverImports = [...server.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(serverImports, ['../src/lib/site-stage.js']);
+  assert.deepEqual(serverImports, []);
   assert.ok(!/localStorage|eval\(|new Function|innerHTML/.test(server));
+  assert.ok(!/PUBLIC_SITE_STAGE|isPreviewRuntime|site-stage/.test(server), 'runtime-ul nu citeste nicio variabila de etapa');
+});
+
+test('contract wrangler.toml: cheile din [vars] sunt in [env.preview.vars], cu aceleasi valori (Pages nu mosteneste)', () => {
+  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const code = toml.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');
+  // Parsare simpla, fara RegExp dinamic: cheile `nume = "valoare"` de sub antetul sectiunii, pana la urmatorul antet.
+  const parse = (header) => {
+    const lines = code.split('\n');
+    const start = lines.findIndex((line) => line.trim() === header);
+    assert.ok(start >= 0, `${header} lipseste`);
+    const values = {};
+    for (const line of lines.slice(start + 1)) {
+      if (line.trimStart().startsWith('[')) break;
+      const m = /^(\w+)\s*=\s*"([^"]*)"/.exec(line);
+      if (m) values[m[1]] = m[2];
+    }
+    return values;
+  };
+  const base = parse('[vars]');
+  const preview = parse('[env.preview.vars]');
+  assert.ok(Object.keys(base).length > 0);
+  for (const [key, value] of Object.entries(base)) assert.equal(preview[key], value, key);
+});
+
+test('contract wrangler.toml: [env.preview.vars] cu GITHUB_OAUTH_CLIENT_ID de 20 caractere; fara secretul OAuth', () => {
+  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const code = toml.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');
+  const section = /^\[env\.preview\.vars\]\s*\n((?:(?!\[).*\n?)*)/m.exec(code);
+  assert.ok(section, '[env.preview.vars] lipseste');
+  const id = /^GITHUB_OAUTH_CLIENT_ID\s*=\s*"([^"]*)"\s*(#.*)?$/m.exec(section[1]);
+  assert.ok(id, 'GITHUB_OAUTH_CLIENT_ID lipseste din [env.preview.vars]');
+  assert.equal(id[1].length, 20);
+  assert.match(id[1], /^[A-Za-z0-9.]+$/);
+  // Secretul nu apare nicaieri ca setare (nici ca asignare, nici in alta sectiune).
+  assert.ok(!/GITHUB_OAUTH_CLIENT_SECRET\s*=/.test(code), 'secretul OAuth nu are ce cauta in wrangler.toml');
 });

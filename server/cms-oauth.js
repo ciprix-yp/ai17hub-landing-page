@@ -1,16 +1,16 @@
-// Proxy OAuth pentru Decap CMS (GitHub App `ai17-cms-test`), doar pe stage `preview`. JS pur ESM, fara dependente.
+// Proxy OAuth pentru Decap CMS (GitHub App `ai17-cms-test`), doar pe originea sandbox-ului. JS pur ESM, fara dependente.
 // Wrapperele subtiri stau in functions/api/cms/{auth,callback,rewrite}.js; runtime-ul (fetch, ceas, random) vine
 // in parametri, ca logica sa se poata testa cu node --test, fara retea.
 //
-// - Garda: 404 generic (acelasi corp pentru toate cauzele) daca stage-ul nu e `preview`, lipsesc credentialele
-//   OAuth (auth/callback) sau originea cererii nu e una permisa.
+// - Garda (auth, callback si rewrite): nu citeste nicio variabila de etapa. 404 generic (acelasi corp pentru toate
+//   cauzele, inainte de verificarea metodei) daca originea cererii nu e una permisa SAU lipsesc
+//   GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET (siruri nevide). Pe productie (ai17hub.ro) originea nu
+//   se potriveste, deci functiile raspund mereu 404, oricare ar fi variabilele.
 // - Originea de incredere = DOAR `new URL(request.url).origin`, dupa validare; headerele Host/Origin/Referer venite
 //   de la client nu se folosesc la redirect sau la targetOrigin.
 // - Scope-ul nu se trimite la GitHub (permisiunile vin din aplicatie). Tokenul de utilizator expira la 8 h: nu se
 //   stocheaza, iar refresh_token / expires_in din raspunsul GitHub se ignora (nu ajung la client).
 // - Nu se logheaza niciodata token, cod, secret sau corpul raspunsului GitHub: doar motive scurte, fixe.
-import { isPreviewRuntime } from '../src/lib/site-stage.js';
-
 /** Singura origine publica permisa (sandbox); aceeasi valoare ca `backend.base_url` din cms/admin/config.yml (test de coerenta). */
 export const CMS_SANDBOX_ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
@@ -84,6 +84,8 @@ export function allowedOrigin(request) {
   } catch {
     return null;
   }
+  // Nicio cerere reala nu are userinfo in URL; o respingem (origin exact, fara surprize de parsare).
+  if (url.username !== '' || url.password !== '') return null;
   if (LOCAL_HOSTS.includes(url.hostname)) {
     return url.protocol === 'http:' || url.protocol === 'https:' ? { origin: url.origin, local: true } : null;
   }
@@ -98,10 +100,11 @@ const hasOAuthCredentials = (env) =>
 /**
  * @returns {{ response: Response } | { origin: string, local: boolean }} raspunsul de oprire, sau originea validata
  */
-function guard(request, env, { method, needsOAuth }) {
-  if (!isPreviewRuntime(env) || (needsOAuth && !hasOAuthCredentials(env))) return { response: notFound() };
+function guard(request, env, { method }) {
+  // Nicio variabila de etapa: functiile raspund doar pe originea sandbox-ului (sau local) si cu credentiale OAuth.
+  // Orice alta situatie => acelasi 404, inainte de verificarea metodei.
   const allowed = allowedOrigin(request);
-  if (allowed === null) return { response: notFound() };
+  if (allowed === null || !hasOAuthCredentials(env)) return { response: notFound() };
   if (request.method !== method) return { response: methodNotAllowed(method) };
   return allowed;
 }
@@ -182,7 +185,7 @@ async function verifyStateCookie(value, queryState, secret, now) {
  */
 export async function handleAuth(request, env, overrides = {}) {
   const deps = { ...defaultDeps(), ...overrides };
-  const g = guard(request, env, { method: 'GET', needsOAuth: true });
+  const g = guard(request, env, { method: 'GET' });
   if ('response' in g) return g.response;
   // Doar provider=github; `scope` si `site_id` din query se ignora complet.
   if (new URL(request.url).searchParams.get('provider') !== 'github') return json({ ok: false }, 400);
@@ -294,7 +297,7 @@ async function exchangeCode(code, env, origin, deps) {
  */
 export async function handleCallback(request, env, overrides = {}) {
   const deps = { ...defaultDeps(), ...overrides };
-  const g = guard(request, env, { method: 'GET', needsOAuth: true });
+  const g = guard(request, env, { method: 'GET' });
   if ('response' in g) return g.response;
 
   const clear = { 'Set-Cookie': cookieHeader(cookieName(g.local, g.origin), '', { maxAge: 0, secure: !g.origin.startsWith('http:') }) };
@@ -320,12 +323,12 @@ export async function handleCallback(request, env, overrides = {}) {
 
 /**
  * STUB: nu face nicio cerere externa, intoarce textul prefixat. Varianta reala cere Cloudflare Access + validarea
- * JWT-ului + un plafon de utilizare (ADR 0008); pana atunci endpoint-ul exista doar pe preview.
+ * JWT-ului + un plafon de utilizare (ADR 0008); pana atunci endpoint-ul raspunde doar pe originea sandbox, cu credentiale OAuth.
  * @param {Request} request
  * @param {Record<string, unknown>} env
  */
 export async function handleRewrite(request, env) {
-  const g = guard(request, env, { method: 'POST', needsOAuth: false });
+  const g = guard(request, env, { method: 'POST' });
   if ('response' in g) return g.response;
   // Same-origin: un POST din browser are Origin; lipsa lui sau o alta origine => 403.
   if (request.headers.get('Origin') !== g.origin) return json({ ok: false }, 403);
