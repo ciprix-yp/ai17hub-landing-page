@@ -87,6 +87,26 @@ test('rewrite functioneaza pe preview fara credentiale OAuth', async () => {
   assert.equal(r.status, 200);
 });
 
+test('garda inaintea metodei: pe productie POST/PUT/DELETE la auth/callback si GET la rewrite dau 404 identic (nu 405)', async () => {
+  const bodies = new Set();
+  const productionEnvs = [{}, { ...ENV, PUBLIC_SITE_STAGE: 'production' }, { ...ENV, PUBLIC_SITE_STAGE: undefined }];
+  for (const env of productionEnvs) {
+    for (const handler of [handleAuth, handleCallback]) {
+      for (const method of ['POST', 'PUT', 'DELETE']) {
+        const r = await handler(req('/api/cms/auth?provider=github', { method, body: method === 'DELETE' ? undefined : 'x' }), env, baseDeps());
+        assert.equal(r.status, 404, `${method}`);
+        assert.equal(r.headers.get('Allow'), null);
+        bodies.add(await r.text());
+      }
+    }
+    const r = await handleRewrite(req('/api/cms/rewrite', { method: 'GET' }), env);
+    assert.equal(r.status, 404);
+    assert.equal(r.headers.get('Allow'), null);
+    bodies.add(await r.text());
+  }
+  assert.equal(bodies.size, 1);
+});
+
 test('metode: auth/callback doar GET (405 cu Allow), rewrite doar POST', async () => {
   for (const handler of [handleAuth, handleCallback]) {
     for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
@@ -484,6 +504,24 @@ test('rewrite: corp peste 8 KiB (cu sau fara Content-Length) => 400', async () =
   assert.equal((await rewrite(huge)).status, 400);
   assert.equal((await rewrite(JSON.stringify({ text: 'ă'.repeat(4000), pad: 'é'.repeat(100) }))).status, 400, 'octeti, nu caractere');
   assert.equal((await rewrite(huge, { headers: { 'Content-Length': '10' } })).status, 400);
+});
+
+test('rewrite: Content-Length declarat mare => 400 fara a citi corpul', async () => {
+  const request = {
+    method: 'POST',
+    url: `${ORIGIN}/api/cms/rewrite`,
+    headers: new Headers({ Origin: ORIGIN, 'Content-Type': 'application/json', 'Content-Length': String(8193) }),
+    reads: 0,
+    text: async () => { request.reads += 1; throw new Error('corpul nu poate fi citit'); },
+  };
+  const r = await handleRewrite(request, ENV);
+  assert.equal(r.status, 400);
+  assert.deepEqual(await r.json(), { ok: false });
+  assert.equal(request.reads, 0, 'corpul nu a fost citit');
+  // exact la limita: corpul se citeste (aici esueaza la citire => tot 400, dar cu o citire)
+  request.headers.set('Content-Length', '8192');
+  assert.equal((await handleRewrite(request, ENV)).status, 400);
+  assert.equal(request.reads, 1);
 });
 
 test('rewrite: Content-Type gresit => 400; Origin lipsa sau strain => 403', async () => {

@@ -12,7 +12,12 @@ const AiControl = window.createClass({
     return { proposal: null, busy: false, error: null };
   },
   componentWillUnmount() {
+    // Dupa demontare nu se mai face setState (cererea abortata ajunge in catch).
+    this.unmounted = true;
     if (this.abort) this.abort.abort();
+  },
+  update(state) {
+    if (!this.unmounted) this.setState(state);
   },
   async rewrite() {
     if (this.state.busy) return;
@@ -41,10 +46,10 @@ const AiControl = window.createClass({
         throw new Error('răspuns invalid (nu este JSON)');
       }
       if (data === null || typeof data !== 'object' || typeof data.text !== 'string') throw new Error('răspuns invalid (lipsește textul)');
-      this.setState({ proposal: data.text, busy: false });
+      this.update({ proposal: data.text, busy: false });
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'eroare necunoscută';
-      this.setState({ busy: false, error: abort.signal.aborted ? 'Cererea a depășit 10 secunde.' : `Rescrierea a eșuat (${reason}).` });
+      this.update({ busy: false, error: abort.signal.aborted ? 'Cererea a depășit 10 secunde.' : `Rescrierea a eșuat (${reason}).` });
     } finally {
       clearTimeout(timer);
       if (this.abort === abort) this.abort = null;
@@ -58,7 +63,6 @@ const AiControl = window.createClass({
       { className: classNameWrapper },
       h('textarea', {
         id: forID,
-        className: classNameWrapper,
         rows: 3,
         value: typeof value === 'string' ? value : '',
         onChange: (event) => onChange(event.target.value),
