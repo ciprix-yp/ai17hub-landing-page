@@ -64,3 +64,35 @@ test('productie normala (stage gol sau production) trece', () => {
   assert.equal(run({ ...prod, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, PUBLIC_SITE_STAGE: '' }).code, 0);
   assert.equal(run({ ...prod, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, PUBLIC_SITE_STAGE: 'production' }).code, 0);
 });
+
+// Etapa se deduce si din CF_PAGES_BRANCH (resolveStage): matricea completa pe Pages.
+const BRANCHES = ['cms-sandbox', 'main', 'feat/x', undefined, 'cms-sandbox-2', 'CMS-SANDBOX'];
+const withBranch = (branch, extra) => ({ CF_PAGES: '1', ...(branch === undefined ? {} : { CF_PAGES_BRANCH: branch }), PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, ...extra });
+
+test('matrice: PUBLIC_SITE_STAGE necunoscut pica pe orice branch Pages, fara a afisa valoarea', () => {
+  for (const branch of BRANCHES) {
+    const r = run(withBranch(branch, { PUBLIC_SITE_STAGE: 'weird' }));
+    assert.equal(r.code, 1, String(branch));
+    assert.ok(!r.out.includes('weird'));
+  }
+});
+
+test('matrice: pe main, preview explicit pica; production/gol/lipsa trec (cu cheie reala)', () => {
+  assert.equal(run(withBranch('main', { PUBLIC_SITE_STAGE: 'preview' })).code, 1);
+  for (const stage of ['production', '', undefined]) {
+    assert.equal(run(withBranch('main', stage === undefined ? {} : { PUBLIC_SITE_STAGE: stage })).code, 0, JSON.stringify(stage));
+  }
+});
+
+test('matrice: pe alte branch-uri (inclusiv cms-sandbox) garda nu cere cheie si nu opreste etapa valida', () => {
+  for (const branch of BRANCHES.filter((b) => b !== 'main')) {
+    for (const stage of ['production', 'preview', '', undefined]) {
+      const env = { CF_PAGES: '1', ...(branch === undefined ? {} : { CF_PAGES_BRANCH: branch }), ...(stage === undefined ? {} : { PUBLIC_SITE_STAGE: stage }) };
+      assert.equal(run(env).code, 0, `${branch} / ${JSON.stringify(stage)}`);
+    }
+  }
+});
+
+test('CF_PAGES_BRANCH=cms-sandbox fara PUBLIC_SITE_STAGE: preview, trece si fara cheie', () => {
+  assert.equal(run({ CF_PAGES: '1', CF_PAGES_BRANCH: 'cms-sandbox' }).code, 0);
+});

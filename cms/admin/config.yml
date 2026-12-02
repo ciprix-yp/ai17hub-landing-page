@@ -1,4 +1,4 @@
-# Configuratia Decap CMS (doar sandbox: stage `preview`; build-ul o copiaza in dist/admin/ doar pe preview).
+# Configuratia Decap CMS (doar sandbox: stage `preview`, adica build-ul branch-ului cms-sandbox; se copiaza in dist/admin/ doar acolo).
 # Colectiile oglindesc schemele din src/lib/content-schemas.ts; testele (tests/cms-config.test.mjs) verifica coerenta.
 #
 # Autentificare: GitHub App `ai17-cms-test`, prin proxy-ul OAuth din functions/api/cms/ (T3).

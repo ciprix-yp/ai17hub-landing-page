@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStage, isPreviewRuntime, STAGES } from '../src/lib/site-stage.js';
+import { readFileSync } from 'node:fs';
+import { parseStage, resolveStage, STAGES, PREVIEW_BRANCH } from '../src/lib/site-stage.js';
+import { CMS_SANDBOX_ORIGIN } from '../server/cms-oauth.js';
 
 test('parseStage: lipsa, gol sau production => production', () => {
   assert.equal(parseStage(undefined), 'production');
@@ -24,23 +26,46 @@ test('parseStage: orice altceva arunca (fail-closed), fara a afisa valoarea', ()
   }
 });
 
-test('isPreviewRuntime: true doar pentru "preview" exact', () => {
-  assert.equal(isPreviewRuntime({ PUBLIC_SITE_STAGE: 'preview' }), true);
+test('coerenta: PREVIEW_BRANCH, backend.branch din config.yml si subdomeniul din CMS_SANDBOX_ORIGIN sunt acelasi nume', () => {
+  const config = readFileSync(new URL('../cms/admin/config.yml', import.meta.url), 'utf8');
+  const backendBranch = /^\s+branch:\s*(\S+)\s*$/m.exec(config)?.[1];
+  const subdomain = new URL(CMS_SANDBOX_ORIGIN).hostname.split('.')[0];
+  assert.equal(PREVIEW_BRANCH, 'cms-sandbox');
+  assert.equal(backendBranch, PREVIEW_BRANCH);
+  assert.equal(subdomain, PREVIEW_BRANCH);
 });
 
-test('isPreviewRuntime: orice altceva e false si nu arunca', () => {
-  for (const env of [
-    undefined,
-    null,
-    {},
-    { PUBLIC_SITE_STAGE: '' },
-    { PUBLIC_SITE_STAGE: 'production' },
-    { PUBLIC_SITE_STAGE: 'Preview' },
-    { PUBLIC_SITE_STAGE: ' preview' },
-    { PUBLIC_SITE_STAGE: 'weird' },
-    { PUBLIC_SITE_STAGE: true },
-    { PUBLIC_SITE_STAGE: ['preview'] },
-  ]) {
-    assert.equal(isPreviewRuntime(env), false, JSON.stringify(env));
+// Toate combinatiile: PUBLIC_SITE_STAGE x CF_PAGES_BRANCH.
+const EXPLICIT = ['production', 'preview', '', undefined, 'weird'];
+const BRANCHES = ['cms-sandbox', 'main', 'feat/x', undefined, 'cms-sandbox-2', 'CMS-SANDBOX'];
+
+/** Rezultatul asteptat, scris independent de implementare. */
+function expected(explicit, branch) {
+  if (explicit === 'weird') return 'throws';
+  if (explicit === 'production') return 'production';
+  if (explicit === 'preview') return 'preview';
+  return branch === 'cms-sandbox' ? 'preview' : 'production';
+}
+
+for (const explicit of EXPLICIT) {
+  for (const branch of BRANCHES) {
+    test(`resolveStage: PUBLIC_SITE_STAGE=${JSON.stringify(explicit)} x CF_PAGES_BRANCH=${JSON.stringify(branch)}`, () => {
+      const env = {};
+      if (explicit !== undefined) env.PUBLIC_SITE_STAGE = explicit;
+      if (branch !== undefined) env.CF_PAGES_BRANCH = branch;
+      const want = expected(explicit, branch);
+      if (want === 'throws') {
+        assert.throws(() => resolveStage(env), (error) => /PUBLIC_SITE_STAGE/.test(error.message) && !error.message.includes('weird'));
+      } else {
+        assert.equal(resolveStage(env), want);
+      }
+    });
   }
+}
+
+test('resolveStage: env lipsa sau gol => production; nu citeste alte variabile', () => {
+  assert.equal(resolveStage(undefined), 'production');
+  assert.equal(resolveStage(null), 'production');
+  assert.equal(resolveStage({}), 'production');
+  assert.equal(resolveStage({ CF_PAGES: '1', GITHUB_REF_NAME: 'cms-sandbox' }), 'production');
 });

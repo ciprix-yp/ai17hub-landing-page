@@ -29,9 +29,10 @@ export function build({ production = false, filled = false, real = false, extraE
   const dir = mkdtempSync(join(tmpdir(), 'ai17-legal-'));
   const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: TEST_KEY };
   for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_EN_ENABLED' || k === 'PUBLIC_SITE_STAGE') delete env[k];
-  Object.assign(env, extraEnv);
+  // Nu se mosteneste nimic din procesul parinte; CF_PAGES* vin doar din `production` sau din extraEnv.
   delete env.CF_PAGES;
   delete env.CF_PAGES_BRANCH;
+  Object.assign(env, extraEnv);
   if (production) {
     env.CF_PAGES = '1';
     env.CF_PAGES_BRANCH = 'main';
