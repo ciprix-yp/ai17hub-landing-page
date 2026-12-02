@@ -6,7 +6,7 @@ kind: award
 date: "2026-09-29"
 place: "București, JW Marriott Bucharest Grand Hotel"
 organizer: "România Construiește"
-summary: "Proiectul „Avram Iancu 17 Hub” (aplicant MASStudio SRL) a primit trofeul categoriei Office & Mixed-Use, însoțit de Diploma de Excelență „Office & Mixed-Use”. Gala a avut loc în cadrul DEVO 2026 – Major Construction and Development Projects Forum."
+summary: "Proiectul „Avram Iancu 17 Hub” (aplicant MASStudio SRL) a primit trofeul categoriei Office & Mixed-Use, însoțit de Diploma de Excelență „Office & Mixed-Use”. Gala a avut loc în cadrul DEVO 2026 – Major Construction and Development Forum."
 url: "https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/"
 photos:
   - image: "../../assets/uploads/premii-romanian-awards-2026.jpg"

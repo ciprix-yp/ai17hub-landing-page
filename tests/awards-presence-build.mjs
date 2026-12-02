@@ -207,6 +207,11 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.ok(idx.every((i) => i >= 0), `${lang}: toate intrările apar: ${idx}`);
     assert.deepEqual([...idx].sort((a, b) => a - b), idx, `${lang}: ordinea SHARE, Office, Impact, FOMO`);
     assert.ok(text.includes(t.d1) && text.includes(t.d2), `${lang}: datele afișate`);
+    // SHARE: ceremonia de pe 4 decembrie e la Royal Academy of Arts (nu la Barbican); DEVO, forma din articolul oficial.
+    assert.ok(text.includes('Royal Academy of Arts') && text.includes('SHARE Architecture Festival & Awards'), `${lang}: locul ceremoniei SHARE`);
+    assert.ok(text.includes('DEVO 2026 – Major Construction and Development Forum'), `${lang}: forma oficială DEVO`);
+    assert.ok(!text.includes('Projects Forum'), `${lang}: „Projects Forum” nu e forma oficială`);
+    assert.match(text, lang === 'ro' ? /ceremonia din 4 decembrie 2026, la Royal Academy of Arts/ : /ceremony on December 4, 2026, at the Royal Academy of Arts/, `${lang}: ceremonia e la Royal Academy of Arts`);
     // linkuri oficiale externe
     for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/projects/avram-iancu-17-hub/']) {
       assert.match(events, new RegExp(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);

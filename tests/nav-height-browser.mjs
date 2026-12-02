@@ -28,8 +28,18 @@ const MAX_SLACK = 6;
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain' };
 
+/** Chrome/Chromium: CHROME_PATH, apoi căi uzuale macOS/Linux, apoi cache-ul Playwright (mac arm64); `undefined` dacă nu găsește nimic. */
 function findChrome() {
-  const candidates = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/snap/bin/chromium',
+  ];
   const cache = join(homedir(), 'Library/Caches/ms-playwright');
   if (existsSync(cache)) {
     for (const d of readdirSync(cache).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
@@ -90,15 +100,26 @@ let origin;
 before(async () => {
   assert.ok(existsSync(join(DIST, 'index.html')), `lipsește ${DIST}/index.html: rulează întâi \`pnpm build\``);
   const exe = findChrome();
-  assert.ok(exe, 'nu găsesc Chrome/Chromium: setează CHROME_PATH');
+  assert.ok(exe, 'nu găsesc Chrome/Chromium în locurile uzuale (macOS, Linux, cache Playwright): setează CHROME_PATH la executabil');
   server = await serve(DIST);
   origin = `http://127.0.0.1:${server.address().port}`;
   profile = mkdtempSync(join(tmpdir(), 'ai17-nav-chrome-'));
   chrome = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  // Executabil care nu pornește (permisiuni, arhitectură greșită): eroare clară, nu așteptare de 10 s fără motiv.
+  let spawnError;
+  chrome.on('error', (err) => { spawnError = err; });
+  // DevToolsActivePort se scrie în două rânduri (port, apoi calea); îl citim abia când conține `\n`, ca să nu prindem un fișier pe jumătate scris.
   const portFile = join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile); i++) await new Promise((r) => setTimeout(r, 100));
-  assert.ok(existsSync(portFile), 'Chrome nu a pornit (DevToolsActivePort lipsește)');
-  const port = readFileSync(portFile, 'utf8').split('\n')[0];
+  let port;
+  for (let i = 0; i < 100 && !spawnError && port === undefined; i++) {
+    if (existsSync(portFile)) {
+      const text = readFileSync(portFile, 'utf8');
+      if (text.includes('\n')) port = text.split('\n')[0];
+    }
+    if (port === undefined) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(!spawnError, `Chrome nu a putut fi pornit (${exe}): ${spawnError?.message}`);
+  assert.ok(port, `Chrome a pornit, dar fără DevToolsActivePort (${exe})`);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = targets.find((t) => t.type === 'page');
   cdp = await connect(page.webSocketDebuggerUrl);
@@ -108,14 +129,23 @@ before(async () => {
 
 after(async () => {
   try { cdp?.close(); } catch { /* ignorat */ }
-  if (chrome && chrome.exitCode === null) {
+  // Chrome poate fi deja mort (exitCode sau signalCode setat): atunci nu așteptăm un eveniment „exit” care nu mai vine.
+  if (chrome?.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null) {
     const exited = new Promise((resolve) => chrome.once('exit', resolve));
     chrome.kill();
-    await exited;
+    // Dacă nu iese în 3 s, SIGKILL; și după el, maxim 3 s de așteptare.
+    const timeout = (ms) => new Promise((resolve) => setTimeout(resolve, ms, 'timeout'));
+    if ((await Promise.race([exited, timeout(3000)])) === 'timeout') {
+      chrome.kill('SIGKILL');
+      await Promise.race([exited, timeout(3000)]);
+    }
   }
   server?.close();
   // Chrome mai scrie în profil o clipă după ieșire: reîncercări la ștergere.
-  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // Curățenia profilului e best-effort: un director temporar rămas în urmă nu trebuie să pice testul.
+  if (profile) {
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* ignorat */ }
+  }
 });
 
 const evaluate = async (expression) => {
