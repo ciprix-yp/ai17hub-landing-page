@@ -31,4 +31,4 @@ Anexa arhitecturii nu enumeră alternative respinse pentru acest ADR.
 
 ## Spike necesar
 
-Mutarea domeniului pe proiectul legat de git (probă pe subdomeniu) și costul CPU al upload-ului de 15 MB în Functions (posibil Workers Paid, estimare ~5 USD/lună, de verificat).
+Mutarea domeniului pe proiectul legat de git (probă pe subdomeniu) și costul CPU al upload-ului de 15 MB în Functions (cost de evaluat).

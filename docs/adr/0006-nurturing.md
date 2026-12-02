@@ -10,7 +10,7 @@ Decizia din 02.12.2026: lead-urile intră în nurturing (conversie, reactivare, 
 
 - Brevo pentru marketing (UE); Resend doar tranzacțional, pe cont AI17 separat.
 - Contactele intră doar după double opt-in (vezi ADR 0004).
-- Dezabonarea vine prin webhook → registru → monday.
+- Dezabonarea vine prin webhook → registru → CRM.
 - Secvențe: conversie per traseu, reactivare, reconversie, în RO și EN.
 
 ## Alternative respinse

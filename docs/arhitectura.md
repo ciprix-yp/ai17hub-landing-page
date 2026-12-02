@@ -2,12 +2,12 @@
 
 Arhitectura a fost propusă de expertul de arhitectură pe 02.12.2026. Deciziile detaliate sunt în `docs/adr/`; aici e imaginea de ansamblu.
 
-## Decizii luate (Ciprian, 02.12.2026) — Acceptat
+## Decizii luate (02.12.2026) — Acceptat
 
 - Site premium, ~23 de pagini, **tot în RO și EN**.
-- Conținutul îl scrie echipa; Anca (clienta) îl revizuiește și îl editează ulterior, inclusiv evenimentele.
-- Lead-urile intră în CRM-ul clientului (monday, plan Pro, cont în regiunea UE) și în nurturing (conversie, reactivare, reconversie).
-- Conturile sunt pe numele clientului (MASSTUDIO SRL); Deep Logic este administrator.
+- Conținutul îl scrie echipa; echipa clientului îl revizuiește și îl editează ulterior, inclusiv evenimentele.
+- Lead-urile intră în CRM-ul clientului (prin adaptorul CRM) și în nurturing (conversie, reactivare, reconversie).
+- Conturile sunt pe numele clientului (MASSTUDIO SRL).
 - Se captează lead-urile de pe WhatsApp.
 
 ## Diagrama
@@ -18,7 +18,7 @@ flowchart LR
     CF -->|/api/forms/*, /api/hooks/whatsapp, /api/intake/events| D1[(D1, jurisdicție UE)]
     CF --> R2[(R2 UE, PDF-uri incubare)]
     D1 --> OB[outbox]
-    OB --> M[monday, regiunea UE]
+    OB --> M[CRM-ul clientului, prin adaptor]
     EV[Aplicația de evenimente<br/>evenimente.ai17hub.ro] -->|endpoint public, la build| BLD[Build site]
     EV -->|/api/intake/events| CF
     BLD --> CF
@@ -45,29 +45,27 @@ Toate estimările de mai jos sunt **estimare cu încredere scăzută, în zile-e
 
 | Etapă | Conținut | Estimare |
 |---|---|---|
-| 0 Fundația | spike-uri, CI, mutarea domeniului, harta de rute, colecțiile, D1/R2 UE (cu OK pe resurse) | ~5–9 zile |
-| 1 Lansarea site-ului complet | toate paginile RO+EN, Decap, formularele + PDF, outbox → monday, double opt-in + nurturing de bun venit, analytics, politici, WhatsApp varianta C | ~20–35 zile |
+| 0 Fundația | spike-uri, CI, mutarea domeniului, harta de rute, colecțiile, D1/R2 UE | ~5–9 zile |
+| 1 Lansarea site-ului complet | toate paginile RO+EN, Decap, formularele + PDF, outbox → CRM, double opt-in + nurturing de bun venit, analytics, politici, WhatsApp varianta C | ~20–35 zile |
 | 1b | AI copywriter, secvențe complete, Google Business Profile | neestimat |
 | 2 | reactivare, consimțământul din aplicația de evenimente → nurturing, locuri live, rapoarte, WhatsApp varianta A | neestimat |
 
 ## Spike-uri
 
-- **ADR 0002 (CMS):** i18n `multiple_files` cu slug tradus; publish cu porți roșii; CSP pentru `/admin`; widget custom; 30 de minute cu Anca.
+- **ADR 0002 (CMS):** i18n `multiple_files` cu slug tradus; publish cu porți roșii; CSP pentru `/admin`; widget custom; sesiune scurtă de probă cu editorul.
 - **ADR 0008 (publicare, CI):** mutarea domeniului pe proiectul Pages legat de git (probă pe subdomeniu); costul CPU al upload-ului de 15 MB în Functions.
 
 ## Riscuri
 
-- **Cost:** upload-ul de 15 MB poate depăși CPU-ul Functions pe planul gratuit; ar însemna Workers Paid (estimare ~5 USD/lună, de verificat în spike).
-- **WhatsApp varianta A:** BSP 360dialog, estimare ~€49/lună, de verificat; depinde de eligibilitatea coexistence în România.
-- **Repo public:** ciornele Ancăi sunt vizibile pe branch-uri publice.
+- **Cost:** upload-ul de 15 MB poate depăși CPU-ul Functions pe planul gratuit; cost de evaluat în spike.
+- **WhatsApp varianta A:** prin furnizor BSP, cost de evaluat; depinde de eligibilitatea coexistence în România.
+- **Repo public:** ciornele editoriale sunt vizibile pe branch-uri publice.
 - **Dependența de Etapa 2 a aplicației de evenimente** pentru calendarul live (până atunci: arhiva și newsletter).
 
 ## Întrebări deschise
 
-- monday CRM sau work management (schimbă doar adaptorul).
-- Acces de administrator în monday.
 - Eligibilitatea WhatsApp coexistence în România.
-- Retenția dosarelor de incubare (propunere 6 luni, de confirmat cu avocatul).
+- Retenția dosarelor de incubare: de stabilit cu avocatul.
 - Alternativele open source pentru nurturing și analytics (în cercetare).
 
 ## ADR-uri

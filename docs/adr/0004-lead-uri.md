@@ -1,10 +1,10 @@
 # ADR 0004 — Lead-uri: o singură intrare cu mai multe surse
 
-**Stare:** Propus. Confirmări lipsă: monday CRM sau work management; acces de administrator monday.
+**Stare:** Propus.
 
 ## Context
 
-Lead-urile vin din mai multe surse (formulare, WhatsApp, aplicația de evenimente, introducere manuală) și trebuie să ajungă în CRM-ul clientului (monday, regiunea UE) și în nurturing, cu consimțământ dovedibil.
+Lead-urile vin din mai multe surse (formulare, WhatsApp, aplicația de evenimente, introducere manuală) și trebuie să ajungă în CRM-ul clientului și în nurturing, cu consimțământ dovedibil.
 
 ## Decizie
 
@@ -16,9 +16,9 @@ Lead-urile vin din mai multe surse (formulare, WhatsApp, aplicația de eveniment
   - `consent_events` append-only (channel, lawful_basis, policy_version, hash text, limbă, moment);
   - `outbox`.
 - Dedup pe email ȘI telefon; conflict ⇒ marcaj „posibil duplicat”, fără unire automată.
-- Din outbox direct în monday (GraphQL; dedup pe coloana „ID site”; backoff până la 72 h; alertă). n8n NU stă pe drumul critic.
+- Din outbox direct în CRM, prin adaptorul CRM (API; dedup pe un ID extern; backoff până la 72 h; alertă). n8n NU stă pe drumul critic.
 - Notificarea la `office@` rămâne paralelă. Dacă D1 cade: notificare sincronă, ca azi.
-- PDF-uri pentru incubare: R2 UE privat, doar PDF verificat după semnătură, 10 MB / 5 MB, sincronizat în monday și șters din R2 la 30 de zile, niciodată atașat la email.
+- PDF-uri pentru incubare: R2 UE privat, doar PDF verificat după semnătură, 10 MB / 5 MB, sincronizat în CRM și șters din R2 la 30 de zile, niciodată atașat la email.
 - Double opt-in cu token propriu (HMAC, 7 zile) înainte de orice marketing.
 
 ## Alternative respinse
@@ -28,5 +28,5 @@ Anexa arhitecturii nu enumeră alternative respinse pentru acest ADR (n8n este s
 ## Consecințe
 
 - Abatere asumată: D1 (SQLite), nu Postgres; reversibilă (export mic).
-- Retenția dosarelor de incubare este întrebare deschisă (propunere 6 luni, la avocat).
-- Upload-ul de 15 MB poate depăși CPU-ul Functions pe planul gratuit (Workers Paid, estimare ~5 USD/lună, de verificat în spike).
+- Retenția dosarelor de incubare: de stabilit cu avocatul.
+- Upload-ul de 15 MB poate depăși CPU-ul Functions pe planul gratuit; cost de evaluat în spike.
