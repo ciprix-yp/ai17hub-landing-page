@@ -190,6 +190,57 @@ test('doar un eveniment (fără premii și nominalizări): niciun urmă de secț
   }
 });
 
+test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO, în ordine; JSON-LD cu exact 2 premii; fără „Grand Award” / „40%”', { timeout: 300_000 }, () => {
+  const r = build({ root: ROOT });
+  dirs.push(r.dir);
+  assert.equal(r.status, 0, r.output);
+  const T = {
+    ro: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: '4 decembrie 2026', d2: '29 septembrie 2026' },
+    en: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: 'December 4, 2026', d2: 'September 29, 2026' },
+  };
+  for (const [lang, L] of Object.entries(LANGS)) {
+    const t = T[lang];
+    const events = read(r.dir, L.events);
+    const text = visibleText(events);
+    assert.ok(events.includes('id="events-honors-title"'), `${lang}: secțiunea de premii`);
+    const idx = [t.share, t.office, t.impact, t.fomo].map((s) => text.indexOf(s));
+    assert.ok(idx.every((i) => i >= 0), `${lang}: toate intrările apar: ${idx}`);
+    assert.deepEqual([...idx].sort((a, b) => a - b), idx, `${lang}: ordinea SHARE, Office, Impact, FOMO`);
+    assert.ok(text.includes(t.d1) && text.includes(t.d2), `${lang}: datele afișate`);
+    // linkuri oficiale externe
+    for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/projects/avram-iancu-17-hub/']) {
+      assert.match(events, new RegExp(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);
+    }
+    // poza portret: WebP generat, raport 3:4
+    const main = events.slice(events.indexOf('<main'), events.indexOf('</main>'));
+    const imgs = [...main.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    assert.equal(imgs.length, 1, `${lang}: o singură poză (premiul Office)`);
+    assert.match(imgs[0], /srcset="[^"]*\.webp[^"]*"/);
+    assert.match(imgs[0], /width="480"/);
+    assert.match(imgs[0], /height="640"/);
+    // pagina principală: secțiunea compactă cu „Vezi toate”
+    const section = read(r.dir, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
+    assert.ok(section, `${lang}: secțiunea pe pagina principală`);
+    assert.match(section, new RegExp(`<a href="${L.eventsPath}"[^>]*>\\s*${L.viewAll}\\s*</a>`));
+    assert.equal([...section.matchAll(/<li /g)].length, 3, `${lang}: 3 intrări (SHARE + 2 premii)`);
+    // JSON-LD: exact cele 2 premii câștigate, nu și SHARE
+    for (const file of [L.home, L.events]) {
+      const withAward = ldBlocks(read(r.dir, file)).filter((b) => 'award' in b);
+      assert.equal(withAward.length, 1, `${file}: un nod cu award`);
+      assert.equal(withAward[0].award.length, 2, `${file}: exact 2 premii`);
+      assert.ok(withAward[0].award[0].startsWith(t.office) && withAward[0].award[1].startsWith(t.impact), `${file}: ordinea premiilor`);
+      assert.ok(!JSON.stringify(withAward[0].award).includes('SHARE'), `${file}: SHARE nu e premiu câștigat`);
+    }
+  }
+  // Absențe în conținutul build-ului (nu în CSS, unde „40%” apare în keyframes): „Grand Award” (= Project of the Year, alt proiect) și cifra fără sursă.
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  for (const f of walk(r.dir).filter((p) => /\.(?:html|xml|json|txt)$/.test(p))) {
+    const s = readFileSync(f, 'utf8');
+    assert.ok(!/Grand Award/i.test(s), `${f}: „Grand Award”`);
+    assert.ok(!/40\s*%/.test(s), `${f}: „40%”`);
+  }
+});
+
 test('izolare: build-urile din copie nu scriu în node_modules/.astro al repo-ului real', () => {
   const store = join(ROOT, 'node_modules/.astro/data-store.json');
   if (!existsSync(store)) return;
