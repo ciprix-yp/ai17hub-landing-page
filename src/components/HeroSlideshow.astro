@@ -174,7 +174,7 @@ const rest = await Promise.all(
      textul s-ar muta cu un rând (CLS 0,0075). La 0,04em intervalul de lățimi cu rânduri diferite (342–356 px) nu atinge
      telefoanele uzuale (320, 360, 375, 390, 393, 412, 414, 430). */
   .hero-eyebrow { letter-spacing: 0.04em; }
-  /* Sub 640 px antetul are exact două rânduri (logo + comutator + buton, apoi linkul „Evenimente”): înălțimea vine din `--nav-h` (global.css: 114 px sub 640 px, 86 px de la 640 px, măsurat); +20 px liberi sub antet. */
+  /* Antetul are un singur rând (sub 640 px: logo + comutator + buton; linkul „Evenimente” apare de la 640 px): înălțimea vine din `--nav-h` (global.css: 70 px sub 640 px, 86 px de la 640 px, măsurat); +20 px liberi sub antet. */
   @media (max-width: 639.98px) {
     .hero-content { padding-top: calc(var(--nav-h) + 20px); }
   }
