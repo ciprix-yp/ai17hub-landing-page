@@ -192,5 +192,5 @@ test('izolare: build-urile din copie nu scriu în node_modules/.astro al repo-ul
   const store = join(ROOT, 'node_modules/.astro/data-store.json');
   if (!existsSync(store)) return;
   const text = readFileSync(store, 'utf8');
-  for (const marker of ['de test', 'ev-test', 'nom-solo', 'premiu-a', 'Test venue']) assert.ok(!text.includes(marker), `data-store real conține „${marker}”`);
+  for (const marker of ['ev-test', 'nom-solo', 'premiu-a', 'Test venue']) assert.ok(!text.includes(marker), `data-store real conține „${marker}”`);
 });

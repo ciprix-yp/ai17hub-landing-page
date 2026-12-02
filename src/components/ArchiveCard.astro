@@ -18,6 +18,8 @@ const { lang, data } = Astro.props;
 
 
 // Grilă fără CLS: raport fix 4:3 și dimensiuni declarate; o poză stă singură, două pe două coloane, mai multe pe 2/3.
+// ATENȚIE: `photoSizes(count)` din src/lib/archive.ts calculează `sizes` din această grilă și din padding-ul cardului (p-6 / md:p-8),
+// al containerului (section-container, 1200 px, 24 px pe lateral) și din golurile de 12 px (gap-3). Dacă se schimbă oricare, se actualizează și `photoSizes`.
 const gridCols: Record<number, string> = {
   1: 'grid-cols-1 sm:max-w-md',
   2: 'grid-cols-2',

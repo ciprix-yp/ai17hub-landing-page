@@ -1,33 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { z } from 'astro/zod';
 import { makeSchemas } from '../src/lib/content-schemas.ts';
-import { keyFromFilePath, langFromFilePath, validateContent } from '../src/lib/content-validate.ts';
+import { validateContent } from '../src/lib/content-validate.ts';
 import { awardsForJsonLd, formatArchiveDate, photoSizes, isGenericAlt, isIsoDate, isPlaceholderText, sortArchive, splitArchive } from '../src/lib/archive.ts';
 
 // `image()` din Astro nu rulează în node --test: înlocuitor care acceptă un string (calea).
 const { archive } = makeSchemas(() => z.string());
-
-const ARCHIVE_DIR = new URL('../src/content/archive/', import.meta.url);
-
-/** Frontmatter plat (`cheie: valoare`, valori scalare, opțional între ghilimele duble). */
-function frontmatter(text) {
-  const m = /^---\n([\s\S]*?)\n---/.exec(text);
-  assert.ok(m, 'fără frontmatter');
-  const data = {};
-  const unquote = (raw) => (/^".*"$/.test(raw) ? raw.slice(1, -1) : raw);
-  for (const line of m[1].split('\n')) {
-    const i = line.indexOf(':');
-    const raw = line.slice(i + 1).trim();
-    if (/^photos:\s*$/.test(line)) data.photos = [];
-    else if (/^\s+-\s+image:/.test(line)) data.photos.push({ image: unquote(raw) });
-    else if (/^\s+alt:/.test(line)) data.photos.at(-1).alt = unquote(raw);
-    else data[line.slice(0, i).trim()] = unquote(raw);
-  }
-  return data;
-}
 
 const ok = {
   slug: 'eveniment-test',
@@ -43,23 +24,12 @@ const accepts = (data) => archive.safeParse(data).success;
 
 // --- Schema --------------------------------------------------------------------------------------
 
-test('conținutul real din src/content/archive trece schema, în ambele limbi', () => {
-  const files = readdirSync(ARCHIVE_DIR).filter((f) => /\.(ro|en)\.md$/.test(f));
-  for (const f of files) {
-    const r = archive.safeParse(frontmatter(readFileSync(new URL(f, ARCHIVE_DIR), 'utf8')));
-    assert.ok(r.success, `${f}: ${r.error?.message}`);
-  }
-});
-
-test('conținutul real: aceeași cheie are același kind și aceeași dată în RO și EN', () => {
-  const files = readdirSync(ARCHIVE_DIR).filter((f) => /\.(ro|en)\.md$/.test(f));
-  const keys = new Set(files.map((f) => f.replace(/\.(ro|en)\.md$/, '')));
-  for (const key of keys) {
-    const ro = frontmatter(readFileSync(new URL(`${key}.ro.md`, ARCHIVE_DIR), 'utf8'));
-    const en = frontmatter(readFileSync(new URL(`${key}.en.md`, ARCHIVE_DIR), 'utf8'));
-    assert.equal(ro.kind, en.kind, `${key}: kind`);
-    assert.equal(ro.date, en.date, `${key}: date`);
-  }
+// Verificare pe conținutul real fără parsare YAML în test: scriptul de build (check-content) validează fișierele din
+// src/content (perechi RO/EN, slug-uri, kind/date/foto identice). Suita nu depinde de ce conține arhiva.
+test('src/content trece check-content (cod 0)', () => {
+  const script = fileURLToPath(new URL('../scripts/check-content.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
 });
 
 test('kind: event, award și nomination trec; alt kind pică', () => {
@@ -141,12 +111,6 @@ test('arhiva intră în validarea încrucișată: perechea de limbă lipsă e er
   assert.equal(errs.length, 1);
   assert.match(errs[0], /archive\/fomo-2026\.en\.md/);
   assert.match(errs[0], /lipsește/);
-});
-
-test('fișierele reale din arhivă au nume valide (cheie kebab-case + limbă)', () => {
-  for (const f of readdirSync(ARCHIVE_DIR).filter((n) => /\.(ro|en)\.md$/.test(n))) {
-    assert.ok(keyFromFilePath(f) && langFromFilePath(f), f);
-  }
 });
 
 // --- Funcții pure --------------------------------------------------------------------------------
