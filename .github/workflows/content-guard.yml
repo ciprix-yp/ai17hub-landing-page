@@ -33,8 +33,9 @@ jobs:
           fetch-depth: 0
       - name: Aduce capul PR-ului (doar citire, nu se executa)
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/head"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Doar obiecte git, dupa SHA (fara ref-uri locale si fara checkout); scriptul valideaza SHA-ul ca 40 hex.
+        run: git fetch --no-tags origin "${HEAD_SHA}"
       - name: Verifica ca PR-ul atinge doar continut
         env:
           GUARD_AUTHOR: ${{ github.event.pull_request.user.login }}

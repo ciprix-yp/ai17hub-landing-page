@@ -285,6 +285,13 @@ test('workflow content-guard: pull_request_target, nu pull_request, permisiuni m
   assert.ok(!/^\s*ref:/m.test(text), 'checkout fara ref:');
 });
 
+test('workflow content-guard: capul PR-ului se aduce dupa SHA (din env), fara refs/pull si fara checkout al lui', () => {
+  const text = code('content-guard.yml');
+  assert.match(text, /HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(text, /run: git fetch --no-tags origin "\$\{HEAD_SHA\}"$/m);
+  assert.ok(!/refs\/pull|refs\/remotes/.test(text));
+});
+
 test('workflow content-guard: toate uses: pe SHA de 40 hex', () => {
   const uses = [...code('content-guard.yml').matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map((m) => m[1]);
   assert.ok(uses.length >= 1);

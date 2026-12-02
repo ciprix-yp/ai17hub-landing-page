@@ -83,8 +83,16 @@ test('avatarul GitHub: in img-src din /admin/*, nu in CSP-ul public', () => {
   const img = (csp) => csp.split(';').map((d) => d.trim().split(/\s+/)).find(([name]) => name === 'img-src').slice(1);
   const admin = img(values(block('/admin/*'), 'Content-Security-Policy')[0]);
   assert.deepEqual(admin, ["'self'", 'data:', 'blob:', 'https://avatars.githubusercontent.com']);
+  // Fara substring pe URL: se compara surse intregi (split pe spatii) din toate directivele.
+  const AVATAR_HOST = 'avatars.githubusercontent.com';
   for (const b of blocks.filter((x) => x.path !== '/admin/*')) {
-    for (const csp of values(b, 'Content-Security-Policy')) assert.ok(!csp.includes('avatars.githubusercontent.com'), b.path);
+    for (const csp of values(b, 'Content-Security-Policy')) {
+      const sources = csp.split(/[;\s]+/).filter(Boolean);
+      for (const source of sources) {
+        const host = source.replace(/^https?:\/\//, '');
+        assert.ok(!host.startsWith(AVATAR_HOST) && !host.endsWith(AVATAR_HOST), `${b.path}: ${source}`);
+      }
+    }
   }
 });
 
