@@ -73,6 +73,7 @@ const cards = [
         <article
           class="vertical-card reveal-v flex flex-col"
           data-interest={card.interest}
+          data-has-link={card.href ? '' : undefined}
           role="listitem"
           style="background: #1C1C1C; border: 1px solid rgba(255,255,255,0.08); min-height: 360px;"
         >
@@ -141,17 +142,14 @@ const cards = [
       border-color 0.25s;
   }
 
-  .vertical-card:hover {
+  /* Ridicarea la hover sugerează că cardul e clicabil: doar cardul cu link (data-has-link) o primește. */
+  .vertical-card[data-has-link]:hover {
     transform: translateY(-7px) scale(1.007);
     box-shadow:
       0 20px 48px rgba(0, 0, 0, 0.55),
       0 4px 12px rgba(0, 0, 0, 0.5),
       0 0 0 1px rgba(0, 230, 118, 0.2);
     border-color: rgba(0, 230, 118, 0.22) !important;
-  }
-
-  .vertical-card:hover .cta-arrow {
-    transform: translateX(5px);
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 ---
 // Secțiunea de recunoaștere de pe pagina principală, imediat după hero: cele mai recente (max. 3) premii și nominalizări
-// din arhivă, ca listă densă (rânduri cu separator, grilă pe 3 coloane de la 768 px), cu link spre pagina Evenimente.
+// din arhivă, ca listă densă (rânduri cu separator, grilă pe 3 coloane de la 1024 px), cu link spre pagina Evenimente.
 // Fără intrări award/nomination nu se randează nimic (nici titlu, nici container).
 // Nu e banner: fără animație, fără poziționare fixă, fără „LIVE”.
 import type { ArchiveItem } from '../lib/content';
@@ -32,9 +32,9 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
       </h2>
       <InfiniteLine width="160px" class="mt-3" />
 
-      <ul class="mt-6 md:mt-8 grid md:grid-cols-3 md:gap-x-10" aria-label={t(lang, 'events.honorsListAria')}>
+      <ul class="mt-6 md:mt-8 grid lg:grid-cols-3 lg:gap-x-10" aria-label={t(lang, 'events.honorsListAria')}>
         {shown.map((item) => (
-          <li class="py-5 md:py-6" style="border-top: 1px solid rgba(255,255,255,0.1);">
+          <li class="py-5 md:py-6 border-t border-white/10 first:border-t-0 lg:first:border-t">
             <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
               <span class="font-bold uppercase">{kindLabel(lang, item.kind)}</span>
               <span aria-hidden="true">·</span>
@@ -47,9 +47,9 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
       </ul>
 
       {eventsHref && (
-        <p class="mt-2" style="border-top: 1px solid rgba(255,255,255,0.1);">
+        <p class="mt-2 border-t border-white/10">
           <a href={eventsHref} class="font-sans font-semibold text-accent text-base underline underline-offset-2 inline-flex items-center min-h-[48px] hover:no-underline">
-            {t(lang, 'awards.viewAll')}
+            {t(lang, 'awards.eventsLink')}
           </a>
         </p>
       )}
