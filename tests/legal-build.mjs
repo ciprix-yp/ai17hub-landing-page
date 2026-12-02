@@ -25,7 +25,7 @@ export const FILLED = {
 };
 
 /** Rulează `astro build` într-un director temporar. Întoarce { status, output, dir }; apelantul șterge dir. */
-export function build({ production = false, filled = false, real = false, extraEnv = {} } = {}) {
+export function build({ production = false, filled = false, real = false, extraEnv = {}, root = ROOT } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ai17-legal-'));
   const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: TEST_KEY };
   for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_EN_ENABLED') delete env[k];
@@ -44,7 +44,7 @@ export function build({ production = false, filled = false, real = false, extraE
     const EMPTY = Object.fromEntries(FIELDS.map((k) => [k, '']));
     for (const [k, v] of Object.entries(filled ? FILLED : EMPTY)) env[`FIRM_${k}`] = v;
   }
-  const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: ROOT, env, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: root, env, encoding: 'utf8' });
   return { status: r.status, output: `${r.stdout}${r.stderr}`, dir };
 }
 

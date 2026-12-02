@@ -91,3 +91,5 @@ import './legal-build.mjs';
 import './i18n-routes.mjs';
 // Pagina „Evenimente” (RO + EN: H1, hreflang, breadcrumb, sitemap, meniu, FOMO), tot în serie.
 import './events-build.mjs';
+// Prezența premiilor (secțiune pe pagina principală, pagina Evenimente, award în JSON-LD): build-uri pe copie temporară, tot în serie.
+import './awards-presence-build.mjs';

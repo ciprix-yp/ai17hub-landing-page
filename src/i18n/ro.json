@@ -238,5 +238,6 @@
   "events.photosAria": "Fotografii: {title}",
   "events.ctaTitle": "Ai o întrebare sau vrei să afli mai multe?",
   "events.ctaText": "Scrie-ne și îți răspundem.",
-  "events.ctaButton": "Scrie-ne"
+  "events.ctaButton": "Scrie-ne",
+  "awards.viewAll": "Vezi toate"
 }

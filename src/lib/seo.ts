@@ -51,10 +51,16 @@ export function organization(lang: Lang = 'ro'): JsonLdNode {
 export interface LocalBusinessOptions {
   /** Engleza deschisă? Implicit comutatorul de build. Doar atunci `@id` e comun și limbile sunt ambele. */
   enEnabled?: boolean;
+  /** Premiile CÂȘTIGATE (`awardsForJsonLd`), ca șiruri. Cheia `award` apare doar când lista nu e goală. */
+  awards?: readonly string[];
 }
 
-/** Hub-ul (un singur obiect pe pagină). `@id` apare doar când EN e deschis: două pagini descriu aceeași entitate. */
-export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED }: LocalBusinessOptions = {}): JsonLdNode {
+/**
+ * Hub-ul (un singur obiect pe pagină). `@id` apare doar când EN e deschis: două pagini descriu aceeași entitate.
+ * `LocalBusiness` e subtip de `Organization`, deci `award` (proprietate a lui `Organization`) se pune pe acest nod; nu se
+ * emite un al doilea nod Organization (operatorul juridic rămâne `parentOrganization`, fără premii).
+ */
+export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED, awards = [] }: LocalBusinessOptions = {}): JsonLdNode {
   return {
     '@context': CONTEXT,
     '@type': 'LocalBusiness',
@@ -82,6 +88,7 @@ export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED }: LocalBusin
       addressLocality: t(lang, 'meta.schemaLocality'),
       addressCountry: 'RO',
     },
+    ...(awards.length > 0 ? { award: [...awards] } : {}),
     parentOrganization: legalOperator(),
   };
 }

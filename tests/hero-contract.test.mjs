@@ -142,6 +142,8 @@ test('hero pe telefon: eyebrow în flux deasupra H1, hint de scroll doar de la l
   assert.match(HERO_HTML, /hero-ctas hero-enter flex flex-wrap gap-3 md:gap-4/);
   assert.match(HERO_STYLE, /#hero \{ min-height: max\(100svh, 680px\); \}/);
   assert.match(HERO_STYLE, /\.hero-content \{[^}]*padding-top: 90px; padding-bottom: 88px;/);
+  // Antetul are două rânduri sub 640 px (linkul „Evenimente” pe rând propriu): conținutul hero-ului coboară sub el.
+  assert.match(HERO_STYLE, /@media \(max-width: 639\.98px\) \{\s*\.hero-content \{ padding-top: 124px; \}/);
   assert.match(HERO_STYLE, /@media \(min-width: 768px\) \{[^}]*#hero \{ height: 100svh; min-height: 600px; \}/s);
   const toggle = readFileSync(new URL('../src/components/MotionToggle.astro', import.meta.url), 'utf8');
   assert.match(toggle, /fixed right-\[30px\] sm:right-auto sm:left-6/);

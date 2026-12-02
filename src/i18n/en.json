@@ -238,5 +238,6 @@
   "events.photosAria": "Photos: {title}",
   "events.ctaTitle": "Have a question or want to know more?",
   "events.ctaText": "Write to us and we will get back to you.",
-  "events.ctaButton": "Write to us"
+  "events.ctaButton": "Write to us",
+  "awards.viewAll": "View all"
 }

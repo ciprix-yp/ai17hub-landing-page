@@ -4,6 +4,7 @@
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import { formatArchiveDate } from '../lib/archive';
+import { kindLabel } from '../lib/archive-text';
 import { t, tf, type Lang } from '../lib/i18n';
 
 type ArchiveData = CollectionEntry<'archive'>['data'];
@@ -15,16 +16,6 @@ interface Props {
 
 const { lang, data } = Astro.props;
 
-function kindLabel(kind: ArchiveData['kind']): string {
-  switch (kind) {
-    case 'award':
-      return t(lang, 'events.kindAward');
-    case 'nomination':
-      return t(lang, 'events.kindNomination');
-    default:
-      return t(lang, 'events.kindEvent');
-  }
-}
 
 // Grilă fără CLS: raport fix 4:3 și dimensiuni declarate; o poză stă singură, două pe două coloane, mai multe pe 2/3.
 const gridCols: Record<number, string> = {
@@ -39,7 +30,7 @@ const photoCount = data.photos.length;
 
 <article class="bg-charcoal p-6 md:p-8">
   <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
-    <span class="font-bold uppercase">{kindLabel(data.kind)}</span>
+    <span class="font-bold uppercase">{kindLabel(lang, data.kind)}</span>
     <span aria-hidden="true">·</span>
     <time datetime={data.date}>{formatArchiveDate(data.date, lang)}</time>
   </p>

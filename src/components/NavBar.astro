@@ -12,14 +12,15 @@ const { lang = 'ro' } = Astro.props;
 // Comutatorul RO/EN apare doar când engleza e deschisă și pagina are echivalent (altfel `alternateUrl` dă null).
 const altHref = alternateUrl(lang, Astro.url.pathname);
 
-// Link „Evenimente”: adresa din harta de rute; de la 640 px în antet (sub 640 px nu încape lângă logo, comutator și
-// buton; pe telefon linkul e în subsolul paginii principale). Pagina curentă: aria-current + subliniere verde.
+// Link „Evenimente”: adresa din harta de rute, vizibil la toate lățimile. De la 640 px stă în rândul logo-ului, lângă
+// comutator; sub 640 px (nu încape lângă logo, comutator și buton) trece pe un rând propriu sub ele (flex-wrap + order-last),
+// cu ținta de 44 px pe toată lățimea. Pagina curentă: aria-current + subliniere verde.
 const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 const onEvents = keyForPath(Astro.url.pathname)?.key === 'events';
 ---
 
-<header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
-  <nav class="section-container flex items-center justify-between py-5" aria-label={t(lang, 'nav.mainAria')}>
+<header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-[transform,background-color,opacity] duration-300">
+  <nav class="section-container flex flex-wrap items-center justify-between py-3 sm:py-5"aria-label={t(lang, 'nav.mainAria')}>
 
     <!-- Logo PNG transparent — versiunea dark; sub 640 px fără tagline (clasa .nav-logo, Brand Manual §2.3) -->
     <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="flex items-center min-w-0">
@@ -35,17 +36,18 @@ const onEvents = keyForPath(Astro.url.pathname)?.key === 'events';
       />
     </a>
 
+    {eventsHref && (
+      <a
+        href={eventsHref}
+        aria-current={onEvents ? 'page' : undefined}
+        class={`order-last basis-full sm:order-none sm:basis-auto sm:ml-auto sm:mr-3 inline-flex items-center min-h-[44px] font-sans text-sm text-sand underline-offset-[6px] decoration-2 ${onEvents ? 'font-bold underline decoration-accent' : 'font-medium hover:underline decoration-sand'}`}
+      >
+        {t(lang, 'nav.events')}
+      </a>
+    )}
+
     <!-- CTA dreapta -->
     <div class="flex items-center flex-shrink-0 gap-3">
-      {eventsHref && (
-        <a
-          href={eventsHref}
-          aria-current={onEvents ? 'page' : undefined}
-          class={`hidden sm:inline-flex items-center min-h-[44px] px-1 font-sans text-sm text-sand underline-offset-[6px] decoration-2 ${onEvents ? 'font-bold underline decoration-accent' : 'font-medium hover:underline decoration-sand'}`}
-        >
-          {t(lang, 'nav.events')}
-        </a>
-      )}
       <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
       {altHref && <LangSwitch lang={lang} href={altHref} />}
       <a

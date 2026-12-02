@@ -112,7 +112,12 @@ test('Evenimente: link în antet cu adresa din hartă; aria-current doar pe pagi
     const html = read(dir, p.file);
     const link = html.match(new RegExp(`<a href="${p.path}"[^>]*aria-current="page"[^>]*>\\s*${p.dict['nav.events']}\\s*</a>`));
     assert.ok(link, `${lang}: link „${p.dict['nav.events']}” cu aria-current`);
-    assert.match(link[0], /hidden sm:inline-flex/, 'ascuns sub 640 px (nu încape în antet)');
+    assert.doesNotMatch(link[0], /(?:^|[\s"])(?:\w+:)?hidden(?=[\s"])/, 'linkul nu e ascuns la nicio lățime');
+    assert.match(link[0], /order-last basis-full sm:order-none/, 'sub 640 px stă pe rând propriu, sub logo');
+    assert.match(link[0], /min-h-\[44px\]/, 'țintă de atingere de cel puțin 44 px');
+    // În antet (înainte de <main>): linkul, comutatorul RO/EN și butonul „Aplică” rămân toate în markup.
+    const header = html.slice(html.indexOf('<header id="navbar"'), html.indexOf('</header>'));
+    assert.ok(header.includes(`href="${p.path}"`) && header.includes('role="group"') && header.includes('class="btn-primary'), `${lang}: antet complet`);
     const sw = html.match(/<a href="([^"]*)" class="[^"]*" hreflang="(?:ro|en)" lang="(?:ro|en)" aria-label="[^"]*">/);
     assert.equal(sw[1], p.other, `${lang}: comutatorul duce la pereche`);
     // În antetul paginii principale linkul există, fără aria-current.
@@ -171,4 +176,18 @@ test('Evenimente: FOMO apare în RO și EN, la trecut, cu data formatată și <t
   assert.match(visibleText(en), /Mihai Stebingăr spoke at FOMO/);
   assert.match(ro, /<article /);
   assert.ok(!/<img /.test(ro.slice(ro.indexOf('<main'), ro.indexOf('</main>'))), 'FOMO nu are poze');
+});
+
+test('Pagina principală: doar cu FOMO nu există secțiunea de premii și nici cheia award în JSON-LD (RO și EN)', () => {
+  const dir = openBuild();
+  for (const [lang, p] of Object.entries(PAGES)) {
+    for (const file of [p.home.replace(/^\//, '') + 'index.html', p.file]) {
+      const html = read(dir, file);
+      assert.ok(!html.includes('id="premii"') && !html.includes('awards-title'), `${file}: fără secțiunea de premii`);
+      for (const title of [RO['events.honorsTitle'], EN['events.honorsTitle']]) {
+        assert.ok(!visibleText(html).includes(decode(title)), `${file}: „${title}”`);
+      }
+      for (const node of ldBlocks(html)) assert.ok(!('award' in node), `${file}: cheia award în JSON-LD (${lang})`);
+    }
+  }
 });

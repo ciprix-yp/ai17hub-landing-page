@@ -16,6 +16,8 @@ interface Props {
   motion?: boolean;
   /** Noduri JSON-LD în plus față de LocalBusiness (ex. BreadcrumbList), fiecare într-un <script> propriu. */
   jsonLd?: readonly JsonLdNode[];
+  /** Premiile câștigate (`awardsForJsonLd`), pentru `award` pe nodul LocalBusiness; doar pagina principală și Evenimente. */
+  awards?: readonly string[];
 }
 
 const {
@@ -23,6 +25,7 @@ const {
   noindex = false,
   motion = false,
   jsonLd: extraJsonLd = [],
+  awards = [],
   title = t(lang, 'meta.title'),
   description = t(lang, 'meta.description'),
   ogImage = 'https://ai17hub.ro/og-image.jpg',
@@ -44,7 +47,7 @@ const enURL = lang === 'en' ? canonicalURL : altURL;
 const altLocale = t(lang === 'ro' ? 'en' : 'ro', 'meta.ogLocale');
 
 // JSON-LD-ul vine din src/lib/seo.ts (firma din firm.js, contactul din contact.ts).
-const jsonLd = serializeJsonLd(localBusiness(lang));
+const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
 ---
 
 <!doctype html>
