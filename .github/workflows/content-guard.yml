@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Credentialele raman in config: `git fetch` de mai jos are nevoie de ele (repo privat); tokenul e doar
+          # Credentialele raman in config: `git fetch` de mai jos sa mearga si daca repo-ul devine privat (acum e public); tokenul e doar
           # `contents: read`, iar codul PR-ului nu se executa.
           fetch-depth: 0
       - name: Aduce capul PR-ului (doar citire, nu se executa)

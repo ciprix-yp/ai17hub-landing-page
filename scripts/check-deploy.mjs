@@ -54,7 +54,7 @@ if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm bui
 
 // Editorul CMS nu are voie in productie: nici dist/admin, nici marcajele lui in fisierele publicate.
 if (existsSync(join(distDir, 'admin'))) {
-  fail(`exista ${join(distDir, 'admin')}: editorul CMS e doar pentru stage preview; reconstruieste fara PUBLIC_SITE_STAGE.`);
+  fail(`exista ${join(distDir, 'admin')}: editorul CMS e doar pentru stage preview (etapa vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.`);
 }
 // `ai-text` (widgetul) cu margini, ca sa nu prinda cuvinte care il contin (ex. "mai-text").
 const CMS_MARKERS = [
@@ -79,7 +79,7 @@ for (const file of allFiles(distDir)) {
   if (hit.length > 0) cmsTraces.push(`${file}: ${hit.join(' ')}`);
 }
 if (cmsTraces.length > 0) {
-  fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview); reconstruieste fara PUBLIC_SITE_STAGE:\n  ${cmsTraces.join('\n  ')}`);
+  fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview, care vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox:\n  ${cmsTraces.join('\n  ')}`);
 }
 
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);
