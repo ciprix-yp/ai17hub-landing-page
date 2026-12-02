@@ -59,7 +59,11 @@ Nu comite `local_backend: true`: un test din `tests/cms-config.test.mjs` pică d
 - **`content-guard`** (`.github/workflows/content-guard.yml`, `scripts/content-guard.mjs`): dacă autorul PR-ului nu e mentenant SAU branch-ul începe cu `cms/`, PR-ul poate atinge doar `src/content/**/*.md` și imagini `png`, `jpg`, `jpeg`, `webp`, `avif`, `gif` în `src/assets/uploads/**` (SVG exclus: poate conține script). Redenumirile se verifică pe ambele căi (veche și nouă). Se resping symlink-urile, submodulele, fișierele executabile, căile cu `../` și orice în `.github/**` sau în afara conținutului. Mentenanții `ciprix-yp` și `dependabot[bot]` pe branch-uri obișnuite trec fără restricție.
 - **De ce `pull_request_target`:** workflow-ul și scriptul vin din branch-ul de bază, deci nu pot fi modificate în același PR (cu `pull_request` ar rula varianta din PR). Siguranță: doar `contents: read`, fără secrete, checkout-ul e al bazei, codul PR-ului nu se execută niciodată (se citește doar cu `git diff`), iar valorile controlate de atacator trec doar prin `env:`.
 - **De ce nu CODEOWNERS:** autorul unic nu își poate aproba propriile PR-uri, deci un review obligatoriu ar bloca însuși PR-urile mentenantului.
-- **Limite cunoscute:** garda nu validează conținutul (un markdown poate conține HTML brut; zod validează doar frontmatter-ul); un cont de mentenant compromis trece; repo-ul public face ciornele vizibile.
+- **Limite cunoscute** (nu sunt rezolvate; unele cer configurare):
+  - Garda decide după **autorul PR-ului**, nu după cine împinge commit-uri: un colaborator cu drept de scriere poate împinge cod pe branch-ul unui PR deschis de un mentenant (inclusiv `dependabot/*`) și garda trece. Atenuarea reală e de configurare: ruleset „Restrict updates” pe branch-urile care nu sunt `cms/**`, cu bypass doar pentru mentenant și Dependabot. Azi singurul colaborator e proprietarul. **Decizie de luat înainte de a adăuga un editor cu drept de scriere.**
+  - Check-ul `content-guard` e potrivit după nume și `integration_id` 15368 (GitHub Actions): un workflow adăugat într-un PR de un colaborator cu scriere poate publica un job cu același nume. Aceeași slăbiciune o au toate check-urile obligatorii; controlul real e cine poate face merge.
+  - Garda nu validează conținutul: markdown-ul poate conține HTML brut (Astro nu sanitizează; azi nu e exploatabil, fiindcă nicio pagină nu randează încă colecțiile, dar la randare e nevoie de sanitizare); nu există limită de dimensiune pe imagini; un cont de mentenant compromis trece; repo-ul public face ciornele vizibile.
+  - `base...head` folosește un singur merge-base (istoric criss-cross: caz exotic).
 - Probele de editor se fac cu un cont GitHub separat, colaborator cu drept de scriere (nu contul proprietarului).
 
 ## GitHub App
@@ -78,6 +82,8 @@ Nu comite `local_backend: true`: un test din `tests/cms-config.test.mjs` pică d
 ## Riscuri cunoscute
 
 - Repo-ul e public: ciornele (branch-urile `cms/*`, PR-urile) sunt vizibile.
+- Coliziune de alias Cloudflare: aliasul de branch se normalizează (litere mici, caractere non-alfanumerice devin `-`), deci un branch `cms/sandbox` ar produce același alias `cms-sandbox.ai17hub-landing-page.pages.dev`. Fiindcă preview-ul primește secretul OAuth la orice branch, soluția e de configurare: „Branch deployment controls” (doar `cms-sandbox`) sau un proiect Pages separat pentru sandbox, plus regula că mentenantul nu se autentifică în sandbox cu contul principal. **Obligatoriu înainte de a adăuga editori.**
+- `/admin/` există și pe URL-urile cu hash ale deployment-urilor branch-ului `cms-sandbox` (autentificarea dă 404 acolo, pentru că originea nu e cea permisă).
 - `/admin/` există doar în build-urile branch-ului `cms-sandbox`, dar acolo e accesibil oricui cunoaște adresa, până apare Cloudflare Access (autentificarea GitHub e necesară doar pentru a salva).
 - Tokenul GitHub al sesiunii stă în `localStorage` al editorului.
 - Tokenul GitHub App are `contents: write` pe repo-ul care este și sursa producției: risc ridicat, de închis înainte de producție.
