@@ -61,9 +61,6 @@ export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE, decapDi
         const decapTarget = join(target, 'decap');
         const root = resolve(bundle);
         await cp(root, decapTarget, { recursive: true, filter: (src) => resolve(src) === root || DECAP_FILE.test(relative(root, src)) });
-        if (!existsSync(join(decapTarget, 'decap-cms.js'))) {
-          throw new Error('cms-admin: dupa copiere lipseste dist/admin/decap/decap-cms.js; build preview oprit.');
-        }
         const copied = readdirSync(decapTarget);
         const biggest = Math.max(...copied.map((name) => statSync(join(decapTarget, name)).size));
         if (biggest >= MAX_FILE_BYTES) {

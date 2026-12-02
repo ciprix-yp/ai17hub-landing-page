@@ -119,9 +119,18 @@ test('limitele din schema sunt reflectate in config (slug pattern, description m
   assert.ok(re.test('rand 1\nrand 2'), 'permite linii multiple');
 });
 
+/** Taguri <script>: [tag, atribute, continut]; tagul de inchidere accepta spatii (`</script >`). */
+const scriptTags = (html) => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+
+test('extractorul de <script> prinde si `</script >` cu continut inline', () => {
+  const tags = scriptTags('<script src="/a.js"></script ><script>alert(1)</script\t\n><SCRIPT>x</SCRIPT >');
+  assert.equal(tags.length, 3);
+  assert.deepEqual(tags.map((m) => m[2].trim()), ['', 'alert(1)', 'x']);
+});
+
 test('index.html: fara script inline, fara handlere on*=, fara style=, cu scripturile externe si noindex', () => {
   const html = read('index.html');
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const scripts = scriptTags(html);
   assert.deepEqual(scripts.map((m) => /src="([^"]+)"/.exec(m[1])?.[1]), ['/admin/decap/decap-cms.js', '/admin/widgets.js']);
   for (const m of scripts) assert.equal(m[2].trim(), '', 'script inline');
   assert.ok(!/\son[a-z]+\s*=/i.test(html), 'handler inline');

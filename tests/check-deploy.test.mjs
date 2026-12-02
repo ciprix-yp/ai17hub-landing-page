@@ -337,7 +337,7 @@ test('marcaj CMS in js/html/json/txt/yml din dist => esec, numeste fisierul', ()
     const inJs = run({ 'a.js': REAL_KEY, 'cms.js': `var w="${marker}";` }, PAGES_OK);
     assert.equal(inJs.code, 1, `js: ${marker}`);
     assert.match(inJs.out, /cms\.js/);
-    assert.match(inJs.out, new RegExp(marker.replace(/[/]/g, '\\/')));
+    assert.ok(inJs.out.includes(marker), `numeste marcajul ${marker}`);
     for (const file of ['p/index.html', 'm.json', 'n.txt', 'c.yml']) {
       const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { [file]: `x ${marker} y` });
       assert.equal(r.code, 1, `${file}: ${marker}`);
@@ -358,6 +358,8 @@ test('fisier config.yaml (nu doar config.yml) oriunde in dist => esec', () => {
   const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'x/config.yaml': '' });
   assert.equal(r.code, 1);
   assert.match(r.out, /x[\\/]config\.yaml/);
+  assert.ok(r.out.includes('fisier config.yaml'), 'mesajul numeste numele real al fisierului');
+  assert.ok(!r.out.includes('config.yml'), 'nu pretinde config.yml');
 });
 
 test('mutatie: fara config\\.ya?ml si fara extensiile noi, un dist cu ele trece', () => {

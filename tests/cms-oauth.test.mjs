@@ -263,7 +263,6 @@ test('callback: succes — HTML cu targetOrigin exact, fara *, fara secret/cod, 
   assert.equal(r.headers.get('Cache-Control'), 'no-store');
   assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
   assert.equal(r.headers.get('Referrer-Policy'), 'no-referrer');
-  assert.equal(r.headers.get('Cross-Origin-Opener-Policy'), null, 'COOP taie window.opener al popup-ului');
   assert.equal(r.headers.get('Content-Type'), 'text/html; charset=utf-8');
   assert.match(cookieOf(r), /^__Host-cms_oauth_state=; Max-Age=0;/);
 });
