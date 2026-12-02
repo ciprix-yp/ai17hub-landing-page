@@ -5,7 +5,7 @@
 //   node --test tests/awards-presence-build.mjs
 //
 // Mecanism: `src/content/` și `node_modules/.astro` NU se ating. Fiecare scenariu face o COPIE TEMPORARĂ a proiectului:
-// src/, astro.config.mjs, package.json, tsconfig.json copiate; public/ legat simbolic; node_modules/ reconstruit din
+// src/, scripts/, cms/, astro.config.mjs, package.json, tsconfig.json copiate; public/ legat simbolic; node_modules/ reconstruit din
 // legături simbolice pe fiecare intrare, FĂRĂ `.astro` și `.vite` (data-store-ul și cache-ul Vite ale copiei rămân în copie).
 // În copie, `src/content/archive/` e golit și primește doar intrările scenariului. Copia și rezultatul se șterg la final.
 import test, { after } from 'node:test';
@@ -71,6 +71,8 @@ function buildWith(entries) {
   dirs.push(copy);
   cpSync(join(ROOT, 'src'), join(copy, 'src'), { recursive: true });
   for (const f of ['astro.config.mjs', 'package.json', 'tsconfig.json']) cpSync(join(ROOT, f), join(copy, f));
+  // astro.config.mjs importă scripts/cms-admin-integration.mjs (editorul CMS, #22), care citește cms/ și decap-cms din node_modules.
+  for (const d of ['scripts', 'cms']) cpSync(join(ROOT, d), join(copy, d), { recursive: true });
   linkNodeModules(copy);
   symlinkSync(join(ROOT, 'public'), join(copy, 'public'));
   const archiveDir = join(copy, 'src/content/archive');
