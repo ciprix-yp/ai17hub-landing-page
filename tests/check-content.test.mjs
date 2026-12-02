@@ -49,3 +49,26 @@ test('check-content: slug duplicat și slug lipsă sunt erori', () => {
     assert.equal(r.status, 1);
   });
 });
+
+test('check-content: kind, date sau foto diferite între RO și EN la archive pică build-ul (mesaj clar)', () => {
+  const fm = (kind, date, photos = []) =>
+    `---\nslug: "x"\nkind: ${kind}\ndate: "${date}"\n${photos.length ? `photos:\n${photos.map((p) => `  - image: "${p}"\n    alt: "descriere lungă"`).join('\n')}\n` : ''}---\n`;
+  const run2 = (ro, en) => {
+    const root = mkdtempSync(join(tmpdir(), 'check-content-'));
+    try {
+      mkdirSync(join(root, 'archive'));
+      writeFileSync(join(root, 'archive', 'x.ro.md'), ro);
+      writeFileSync(join(root, 'archive', 'x.en.md'), en);
+      return run(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  assert.equal(run2(fm('award', '2026-05-24'), fm('award', '2026-05-24')).status, 0);
+  assert.equal(run2(fm('award', '2026-05-24', ['../a.jpg']), fm('award', '2026-05-24', ['../a.jpg'])).status, 0);
+  for (const [en, field] of [[fm('nomination', '2026-05-24'), 'kind'], [fm('award', '2026-05-25'), 'date'], [fm('award', '2026-05-24', ['../a.jpg']), 'photos']]) {
+    const r = run2(fm('award', '2026-05-24'), en);
+    assert.equal(r.status, 1, field);
+    assert.match(r.stderr, new RegExp(`archive/x\\.en\\.md: câmpul „${field}” diferă între RO`), field);
+  }
+});

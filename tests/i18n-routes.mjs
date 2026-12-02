@@ -40,7 +40,7 @@ const meta = (html, prop) => {
     .map((x) => attr(x, 'content'));
 };
 // Comutatorul de limbă: grupul cu aria-label „Select language” / „Selectează limba”.
-const SWITCH = /<div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" role="group"[^>]*>[\s\S]*?<\/div>/;
+const SWITCH = /<div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest[^"]*" role="group"[^>]*>[\s\S]*?<\/div>/;
 
 test('EN deschis: /en/ există, lang="en", titlul și descrierea din en.json', () => {
   const dir = openBuild();

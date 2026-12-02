@@ -23,3 +23,4 @@ Anexa arhitecturii nu enumeră alternative respinse pentru acest ADR.
 
 - Dependență: Etapa 2 a aplicației de evenimente; până atunci pagina `/evenimente` pornește cu arhiva și newsletter.
 - Un endpoint căzut oprește build-ul, în loc să publice un calendar gol.
+- Site-ul ține separat colecția editorială `archive` (premii, nominalizări, evenimente externe sau trecute înainte de aplicație, ex. FOMO); se suprapune cu arhiva importată în aplicație doar la FOMO, care se deduplică la Etapa 2.

@@ -3,7 +3,7 @@
 // Textele de interfață vin din i18n; conținutul din colecția `archive` (src/content/archive).
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
-import { formatArchiveDate } from '../lib/archive';
+import { formatArchiveDate, photoSizes } from '../lib/archive';
 import { kindLabel } from '../lib/archive-text';
 import { t, tf, type Lang } from '../lib/i18n';
 
@@ -69,7 +69,7 @@ const photoCount = data.photos.length;
             width={640}
             height={480}
             widths={[320, 640, 960]}
-            sizes="(min-width: 768px) 360px, 50vw"
+            sizes={photoSizes(photoCount)}
             format="webp"
             quality={75}
             loading="lazy"

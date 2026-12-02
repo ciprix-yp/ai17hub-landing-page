@@ -1,14 +1,16 @@
-// Teste de PREZENȚĂ pentru premii și nominalizări (secțiunea de pe pagina principală, pagina Evenimente, `award` în JSON-LD).
-// Rulare explicită (două build-uri `astro build`, mai lente decât restul suitei; NU e importat din capture-form.test.mjs):
+// Teste cu conținut CONTROLAT pentru arhivă: prezența premiilor și nominalizărilor (secțiune pe pagina principală, pagina
+// Evenimente, `award` în JSON-LD) ȘI absența lor (arhivă doar cu un eveniment: fără secțiuni, fără `award`, fără urme).
+// Nu depind de ce e în `src/content/archive/` (conținutul real se poate schimba liber). Importat din capture-form.test.mjs
+// (rulează în serie cu celelalte build-uri); se poate rula și singur (~10 s, rulează și testele din legal-build.mjs):
 //   node --test tests/awards-presence-build.mjs
 //
-// Mecanism: `src/content/` nu se atinge. Fiecare scenariu face o COPIE TEMPORARĂ a proiectului (src/, astro.config.mjs,
-// package.json, tsconfig.json copiate; node_modules/ și public/ doar legate simbolic), pune intrările de test în
-// `<copie>/src/content/archive/` (alături de FOMO real) și rulează build-ul cu `cwd` pe copie (`build({ root })` din
-// legal-build.mjs). Copia și rezultatul se șterg la final. Absența (doar FOMO) e testată în events-build.mjs.
+// Mecanism: `src/content/` și `node_modules/.astro` NU se ating. Fiecare scenariu face o COPIE TEMPORARĂ a proiectului:
+// src/, astro.config.mjs, package.json, tsconfig.json copiate; public/ legat simbolic; node_modules/ reconstruit din
+// legături simbolice pe fiecare intrare, FĂRĂ `.astro` și `.vite` (data-store-ul și cache-ul Vite ale copiei rămân în copie).
+// În copie, `src/content/archive/` e golit și primește doar intrările scenariului. Copia și rezultatul se șterg la final.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +19,7 @@ import { decodeEntities, stripElements } from './html-helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const decode = decodeEntities;
+const RO_EN = { ro: JSON.parse(readFileSync(join(ROOT, 'src/i18n/ro.json'), 'utf8')), en: JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8')) };
 const ldBlocks = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
 const visibleText = (html) => decode(stripElements(html, ['script', 'style']).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
 
@@ -30,7 +33,7 @@ const PHOTOS = `photos:
 /** Un fișier de intrare de test (frontmatter plat); `photos` = blocul YAML, opțional. */
 function entry(lang, { key, kind, date, organizer, photos = '' }) {
   const ro = lang === 'ro';
-  const label = ro ? { award: 'Premiu', nomination: 'Nominalizare' }[kind] : { award: 'Award', nomination: 'Nomination' }[kind];
+  const label = ro ? { award: 'Premiu', nomination: 'Nominalizare', event: 'Eveniment' }[kind] : { award: 'Award', nomination: 'Nomination', event: 'Event' }[kind];
   const alt1 = ro ? 'Fațada clădirii văzută din stradă' : 'The building facade seen from the street';
   const alt2 = ro ? 'Interiorul parterului, văzut din intrare' : 'The ground floor interior seen from the entrance';
   return `---
@@ -50,16 +53,30 @@ after(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
 
-/** Copie temporară a proiectului cu intrările date; întoarce directorul build-ului (dist). */
+/** node_modules al copiei: legături simbolice pe intrările reale, fără `.astro` (data-store) și `.vite` (cache). */
+function linkNodeModules(copy) {
+  mkdirSync(join(copy, 'node_modules'));
+  for (const name of readdirSync(join(ROOT, 'node_modules'))) {
+    if (name === '.astro' || name === '.vite') continue;
+    symlinkSync(join(ROOT, 'node_modules', name), join(copy, 'node_modules', name));
+  }
+}
+
+/** Evenimentul de test, prezent în toate scenariile (fără poze), ca arhiva de evenimente să nu fie goală. */
+const EVENT = { key: 'ev-test', kind: 'event', date: '2026-05-24' };
+
+/** Copie temporară a proiectului cu arhiva înlocuită de intrările date (+ evenimentul de test); întoarce directorul build-ului (dist). */
 function buildWith(entries) {
   const copy = mkdtempSync(join(tmpdir(), 'ai17-awards-src-'));
   dirs.push(copy);
   cpSync(join(ROOT, 'src'), join(copy, 'src'), { recursive: true });
   for (const f of ['astro.config.mjs', 'package.json', 'tsconfig.json']) cpSync(join(ROOT, f), join(copy, f));
-  symlinkSync(join(ROOT, 'node_modules'), join(copy, 'node_modules'));
+  linkNodeModules(copy);
   symlinkSync(join(ROOT, 'public'), join(copy, 'public'));
-  for (const e of entries) {
-    for (const lang of ['ro', 'en']) writeFileSync(join(copy, 'src/content/archive', `${e.key}.${lang}.md`), entry(lang, e));
+  const archiveDir = join(copy, 'src/content/archive');
+  for (const f of readdirSync(archiveDir)) rmSync(join(archiveDir, f));
+  for (const e of [EVENT, ...entries]) {
+    for (const lang of ['ro', 'en']) writeFileSync(join(archiveDir, `${e.key}.${lang}.md`), entry(lang, e));
   }
   const r = build({ root: copy });
   dirs.push(r.dir);
@@ -72,6 +89,7 @@ const LANGS = {
   en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', viewAll: 'View all', title: 'Awards & nominations' },
 };
 const awardTitle = (lang, key) => `${lang === 'ro' ? 'Premiu' : 'Award'} de test ${key}`;
+const eventTitle = (lang) => `${lang === 'ro' ? 'Eveniment' : 'Event'} de test ev-test`;
 const nomTitle = (lang, key) => `${lang === 'ro' ? 'Nominalizare' : 'Nomination'} de test ${key}`;
 
 test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe pagina principală, award în JSON-LD fără nominalizări', { timeout: 300_000 }, () => {
@@ -98,7 +116,7 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
     // Pagina Evenimente: toate cele 4 intrări, premiul cu 2 poze (srcset, alt din date, dimensiuni declarate).
     const events = read(dir, L.events);
     assert.ok(events.includes('id="events-honors-title"'), `${lang}: secțiunea de premii pe pagina Evenimente`);
-    assert.ok(events.includes('id="events-archive-title"'), `${lang}: arhiva de evenimente (FOMO) rămâne`);
+    assert.ok(events.includes('id="events-archive-title"') && visibleText(events).includes(eventTitle(lang)), `${lang}: arhiva de evenimente rămâne`);
     const honors = events.match(/<section[^>]*aria-labelledby="events-honors-title"[\s\S]*?<\/section>/)[0];
     assert.equal([...honors.matchAll(/<article /g)].length, 4, `${lang}: 4 carduri`);
     const imgs = [...honors.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
@@ -142,4 +160,37 @@ test('doar o nominalizare: secțiunea apare, dar award lipsește din JSON-LD', {
     assert.ok(read(dir, L.home).includes('id="premii"'), `${lang}: secțiunea pe pagina principală`);
     assert.ok(read(dir, L.events).includes('id="events-honors-title"'), `${lang}: secțiunea pe pagina Evenimente`);
   }
+});
+
+test('doar un eveniment (fără premii și nominalizări): niciun urmă de secțiuni, de award sau de promisiuni în metadate', { timeout: 300_000 }, () => {
+  const dir = buildWith([]);
+  for (const [lang, L] of Object.entries(LANGS)) {
+    for (const file of [L.home, L.events]) {
+      const html = read(dir, file);
+      const text = visibleText(html);
+      assert.ok(!html.includes('id="premii"') && !html.includes('awards-title') && !html.includes('events-honors-title'), `${file}: fără secțiunea/containerul premiilor`);
+      for (const title of [RO_EN.ro['events.honorsTitle'], RO_EN.en['events.honorsTitle'], RO_EN.ro['events.honorsListAria'], RO_EN.en['events.honorsListAria']]) {
+        assert.ok(!text.includes(title) && !decode(html).includes(title), `${file}: „${title}” nu trebuie să apară`);
+      }
+      for (const node of ldBlocks(html)) assert.ok(!('award' in node), `${file}: cheia award în JSON-LD`);
+      // metadate: title, description, og, twitter
+      const metas = [...html.matchAll(/<meta [^>]*>/g)].map((m) => m[0]).filter((m) => /(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"/.test(m));
+      const all = [...metas.map((m) => decode(m.match(/content="([^"]*)"/)[1])), decode(html.match(/<title>([^<]*)<\/title>/)[1])].join(' | ');
+      if (file === L.events) assert.ok(!/premi|award|nominal/i.test(all), `${file}: promisiune falsă în metadate: ${all}`);
+    }
+    const events = read(dir, L.events);
+    assert.ok(visibleText(events).includes(eventTitle(lang)), `${lang}: evenimentul apare în arhivă`);
+    const main = events.slice(events.indexOf('<main'), events.indexOf('</main>'));
+    assert.ok(!/<img /.test(main), `${lang}: fără poze`);
+    const text = visibleText(main);
+    for (const bad of [/\bTBD\b/i, /\bTODO\b/i, /în curând/i, /coming soon/i, /\bplaceholder\b/i, /\bLIVE\b/, /lorem/i]) assert.ok(!bad.test(text), `${lang}: ${bad} în pagină`);
+    for (const word of ['calendar', 'abon', 'subscribe', 'înscri', 'sign up', 'RSVP']) assert.ok(!text.toLowerCase().includes(word.toLowerCase()), `${lang}: „${word}” în pagină`);
+  }
+});
+
+test('izolare: build-urile din copie nu scriu în node_modules/.astro al repo-ului real', () => {
+  const store = join(ROOT, 'node_modules/.astro/data-store.json');
+  if (!existsSync(store)) return;
+  const text = readFileSync(store, 'utf8');
+  for (const marker of ['de test', 'ev-test', 'nom-solo', 'premiu-a', 'Test venue']) assert.ok(!text.includes(marker), `data-store real conține „${marker}”`);
 });

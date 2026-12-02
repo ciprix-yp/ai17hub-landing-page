@@ -7,7 +7,7 @@ import NavBar from './NavBar.astro';
 import Footer from './Footer.astro';
 import InfiniteLine from './InfiniteLine.astro';
 import ArchiveCard from './ArchiveCard.astro';
-import { getContent } from '../lib/content';
+import { getArchive } from '../lib/content';
 import { splitArchive, awardsForJsonLd } from '../lib/archive';
 import { pageBreadcrumbs } from '../lib/seo';
 import { t, homePath, type Lang } from '../lib/i18n';
@@ -18,7 +18,7 @@ interface Props {
 
 const { lang } = Astro.props;
 
-const items = (await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key }));
+const items = await getArchive(lang);
 const { honors, events } = splitArchive(items);
 const awards = awardsForJsonLd(items);
 
@@ -37,7 +37,7 @@ const breadcrumbs = pageBreadcrumbs(lang, 'events', pageName);
 >
   <NavBar lang={lang} />
 
-  <main id="main-content" style="background: #1C1C1C;">
+  <main id="main-content" class="bg-ink">
 
     <!-- Hero scurt -->
     <header class="section-container pt-36 md:pt-40 pb-12 md:pb-16">

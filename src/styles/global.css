@@ -86,6 +86,17 @@
   --font-editorial: Georgia, "Times New Roman", serif;
 }
 
+/* Înălțimea antetului fix (NavBar.astro), sursa unică pentru tot ce trebuie să stea sub el (padding-ul hero-ului, scroll-margin).
+   Măsurată: 84 px pe un rând (de la 640 px), 112 px pe două rânduri (sub 640 px). La schimbarea antetului se actualizează aici. */
+:root {
+  --nav-h: 112px;
+}
+@media (min-width: 640px) {
+  :root {
+    --nav-h: 84px;
+  }
+}
+
 @layer base {
   html {
     scroll-behavior: auto; /* Lenis handles smooth scroll */

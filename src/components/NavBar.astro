@@ -40,7 +40,7 @@ const ctaHref = `${homePath(lang)}#aplica`;
     </a>
 
     <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
-    {altHref && <LangSwitch lang={lang} href={altHref} />}
+    {altHref && <LangSwitch lang={lang} href={altHref} class="nav-lang" />}
 
     <!-- Butonul principal: formularul e pe pagina principală, deci de pe orice altă pagină ancora duce acolo -->
     <a
@@ -90,7 +90,7 @@ const ctaHref = `${homePath(lang)}#aplica`;
     column-gap: 0.75rem;
   }
   .nav-home { grid-area: home; }
-  .nav-grid > :global([role="group"]) { grid-area: lang; }
+  .nav-grid > :global(.nav-lang) { grid-area: lang; }
   .nav-cta { grid-area: cta; }
   .nav-events { grid-area: events; justify-self: start; }
   @media (min-width: 640px) {

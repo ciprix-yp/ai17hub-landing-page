@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBuild, read } from './legal-build.mjs';
-import { decodeEntities, stripElements } from './html-helpers.mjs';
+import { decodeEntities } from './html-helpers.mjs';
 import { ROUTES, liveRoutes } from '../src/i18n/routes.ts';
 import { pageBreadcrumbs } from '../src/lib/seo.ts';
 
@@ -25,9 +25,6 @@ const tagAttr = (tag, name) => {
   return undefined;
 };
 const ldBlocks = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
-/** Textul vizibil: fără scripturi, stiluri și comentarii; etichete scoase, entități decodate. */
-const visibleText = (html) =>
-  decode(stripElements(html, ['script', 'style']).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
 
 test('Evenimente: un singur H1, lang corect, titlu și descriere din i18n', () => {
   const dir = openBuild();
@@ -148,51 +145,6 @@ test('Evenimente: CTA spre formularul de pe pagina principală, în ambele limbi
   }
 });
 
-test('Evenimente: doar cu FOMO nu există secțiunea de premii, nici text de înlocuire', () => {
-  const dir = openBuild();
-  for (const [lang, p] of Object.entries(PAGES)) {
-    const html = read(dir, p.file);
-    const text = visibleText(html);
-    assert.ok(!html.includes('events-honors-title'), `${lang}: fără containerul premiilor`);
-    for (const word of [RO['events.honorsTitle'], EN['events.honorsTitle'], RO['events.honorsListAria'], EN['events.honorsListAria']]) {
-      assert.ok(!html.includes(decode(word).replace('&', '&amp;')) && !text.includes(word), `${lang}: „${word}” nu trebuie să apară`);
-    }
-    for (const bad of [/\bTBD\b/i, /\bTODO\b/i, /în curând/i, /coming soon/i, /\bplaceholder\b/i, /\bLIVE\b/, /lorem/i]) {
-      assert.ok(!bad.test(text), `${lang}: ${bad} în pagină`);
-    }
-    for (const word of ['calendar', 'abon', 'subscribe', 'înscri', 'sign up', 'RSVP']) {
-      assert.ok(!text.toLowerCase().includes(word.toLowerCase()), `${lang}: „${word}” în pagină`);
-    }
-  }
-});
-
-test('Evenimente: FOMO apare în RO și EN, la trecut, cu data formatată și <time>', () => {
-  const dir = openBuild();
-  const ro = read(dir, PAGES.ro.file);
-  const en = read(dir, PAGES.en.file);
-  assert.ok(ro.includes('<time datetime="2026-05-24">24 mai 2026</time>'));
-  assert.ok(en.includes('<time datetime="2026-05-24">May 24, 2026</time>'));
-  assert.match(visibleText(ro), /FOMO: „Constanța cu fața spre mare — cum reconstruim un oraș”/);
-  assert.match(visibleText(ro), /Mihai Stebingăr a vorbit la FOMO/);
-  assert.match(visibleText(en), /Mihai Stebingăr spoke at FOMO/);
-  assert.match(ro, /<article /);
-  assert.ok(!/<img /.test(ro.slice(ro.indexOf('<main'), ro.indexOf('</main>'))), 'FOMO nu are poze');
-});
-
-test('Pagina principală: doar cu FOMO nu există secțiunea de premii și nici cheia award în JSON-LD (RO și EN)', () => {
-  const dir = openBuild();
-  for (const [lang, p] of Object.entries(PAGES)) {
-    for (const file of [p.home.replace(/^\//, '') + 'index.html', p.file]) {
-      const html = read(dir, file);
-      assert.ok(!html.includes('id="premii"') && !html.includes('awards-title'), `${file}: fără secțiunea de premii`);
-      for (const title of [RO['events.honorsTitle'], EN['events.honorsTitle']]) {
-        assert.ok(!visibleText(html).includes(decode(title)), `${file}: „${title}”`);
-      }
-      for (const node of ldBlocks(html)) assert.ok(!('award' in node), `${file}: cheia award în JSON-LD (${lang})`);
-    }
-  }
-});
-
 /** Antetul unei pagini (de la `<header id="navbar"` la `</header>`). */
 const headerOf = (html) => html.slice(html.indexOf('<header id="navbar"'), html.indexOf('</header>'));
 
@@ -227,7 +179,7 @@ test('Antet: butonul „Aplică” și orice fragment din antet duc într-un loc
   }
 });
 
-test('Evenimente: titlul și descrierea (meta, og, twitter) nu promit premii cât timp nu există intrări', () => {
+test('Evenimente: titlul și descrierea (meta, og, twitter) nu promit premii (sunt texte constante din i18n, neutre la orice conținut)', () => {
   const dir = openBuild();
   for (const [lang, p] of Object.entries(PAGES)) {
     const html = read(dir, p.file);

@@ -12,6 +12,8 @@ Câmpuri: `slug`, `title`, `description` (SEO, până la 300 de caractere) și:
 - `url`: opțional, doar `https`.
 - `photos`: 0–5 elemente `{ image, alt }`. `image` = cale relativă (`../../assets/uploads/<fișier>`); `alt` obligatoriu, minim 10 caractere, descriptiv (nu „imagine”, „foto 1”, nume de fișier).
 
+`kind`, `date` și lista fotografiilor trebuie să fie identice în RO și EN: o diferență oprește build-ul (`scripts/check-content.mjs`, `getContent`).
+
 Garda de la build: orice text gol sau placeholder (`TBD`, `TODO`, „în curând”, `coming soon`, `lorem`, `placeholder`, „de completat”, doar spații, „-” sau „...”) pică validarea. Nu se adaugă fișiere „draft” sau intrări pregătite: o intrare apare doar când are conținut real.
 
 Funcțiile de sortare, împărțire, `awardsForJsonLd` și formatarea datei: `src/lib/archive.ts`.

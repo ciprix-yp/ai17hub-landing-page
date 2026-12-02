@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { z } from 'astro/zod';
 import { makeSchemas } from '../src/lib/content-schemas.ts';
 import { keyFromFilePath, langFromFilePath, validateContent } from '../src/lib/content-validate.ts';
-import { awardsForJsonLd, formatArchiveDate, isGenericAlt, isIsoDate, isPlaceholderText, sortArchive, splitArchive } from '../src/lib/archive.ts';
+import { awardsForJsonLd, formatArchiveDate, photoSizes, isGenericAlt, isIsoDate, isPlaceholderText, sortArchive, splitArchive } from '../src/lib/archive.ts';
 
 // `image()` din Astro nu rulează în node --test: înlocuitor care acceptă un string (calea).
 const { archive } = makeSchemas(() => z.string());
@@ -17,10 +17,14 @@ function frontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---/.exec(text);
   assert.ok(m, 'fără frontmatter');
   const data = {};
+  const unquote = (raw) => (/^".*"$/.test(raw) ? raw.slice(1, -1) : raw);
   for (const line of m[1].split('\n')) {
     const i = line.indexOf(':');
     const raw = line.slice(i + 1).trim();
-    data[line.slice(0, i).trim()] = /^".*"$/.test(raw) ? raw.slice(1, -1) : raw;
+    if (/^photos:\s*$/.test(line)) data.photos = [];
+    else if (/^\s+-\s+image:/.test(line)) data.photos.push({ image: unquote(raw) });
+    else if (/^\s+alt:/.test(line)) data.photos.at(-1).alt = unquote(raw);
+    else data[line.slice(0, i).trim()] = unquote(raw);
   }
   return data;
 }
@@ -41,29 +45,21 @@ const accepts = (data) => archive.safeParse(data).success;
 
 test('conținutul real din src/content/archive trece schema, în ambele limbi', () => {
   const files = readdirSync(ARCHIVE_DIR).filter((f) => /\.(ro|en)\.md$/.test(f));
-  assert.ok(files.includes('fomo-2026.ro.md') && files.includes('fomo-2026.en.md'));
   for (const f of files) {
     const r = archive.safeParse(frontmatter(readFileSync(new URL(f, ARCHIVE_DIR), 'utf8')));
     assert.ok(r.success, `${f}: ${r.error?.message}`);
   }
 });
 
-test('FOMO: aceeași dată și același kind în ambele limbi, fără poze, fără organizator inventat', () => {
-  const ro = frontmatter(readFileSync(new URL('fomo-2026.ro.md', ARCHIVE_DIR), 'utf8'));
-  const en = frontmatter(readFileSync(new URL('fomo-2026.en.md', ARCHIVE_DIR), 'utf8'));
-  assert.equal(ro.date, '2026-05-24');
-  assert.equal(ro.date, en.date);
-  assert.equal(ro.kind, 'event');
-  assert.equal(ro.kind, en.kind);
-  for (const d of [ro, en]) {
-    assert.ok(!('organizer' in d) && !('url' in d) && !('photos' in d));
-    assert.match(d.summary, /Stebingăr/);
-  }
-});
-
-test('nu există intrări pentru premii/nominalizări în src/content (se adaugă doar cu conținut real)', () => {
+test('conținutul real: aceeași cheie are același kind și aceeași dată în RO și EN', () => {
   const files = readdirSync(ARCHIVE_DIR).filter((f) => /\.(ro|en)\.md$/.test(f));
-  for (const f of files) assert.equal(frontmatter(readFileSync(new URL(f, ARCHIVE_DIR), 'utf8')).kind, 'event', f);
+  const keys = new Set(files.map((f) => f.replace(/\.(ro|en)\.md$/, '')));
+  for (const key of keys) {
+    const ro = frontmatter(readFileSync(new URL(`${key}.ro.md`, ARCHIVE_DIR), 'utf8'));
+    const en = frontmatter(readFileSync(new URL(`${key}.en.md`, ARCHIVE_DIR), 'utf8'));
+    assert.equal(ro.kind, en.kind, `${key}: kind`);
+    assert.equal(ro.date, en.date, `${key}: date`);
+  }
 });
 
 test('kind: event, award și nomination trec; alt kind pică', () => {
@@ -213,4 +209,27 @@ test('sortArchive: la aceeași dată, premiu înaintea nominalizării, apoi dup�
   assert.deepEqual(splitArchive(input).honors.map((x) => x.key), expected.slice(0, 4));
   assert.ok(archive.safeParse({ ...ok, date: '2099-01-01' }).success, 'fără gardă de dată în viitor');
   assert.deepEqual(awardsForJsonLd([k('award', 'b'), k('award', 'a')]).length, 2);
+});
+
+test('photoSizes: câte un șir pentru 1–5 poze, în pași cu grila (2 coloane pe telefon; 3/4 de la 768 px)', () => {
+  assert.equal(photoSizes(1), '(min-width: 640px) 448px, calc(100vw - 96px)');
+  assert.match(photoSizes(2), /^\(min-width: 1200px\) 538px, /);
+  assert.match(photoSizes(4), /^\(min-width: 1200px\) 263px, /);
+  assert.equal(photoSizes(3), photoSizes(5));
+  assert.equal(new Set([1, 2, 3, 4].map(photoSizes)).size, 4);
+  // lățimile din sizes nu depășesc cel mai mare `widths` (960 px)
+  for (const n of [1, 2, 3, 4, 5]) for (const m of photoSizes(n).matchAll(/\) (\d+)px/g)) assert.ok(Number(m[1]) <= 960);
+});
+
+test('validateContent: kind, date și fotografiile trebuie să coincidă în RO și EN la archive', () => {
+  const info = (lang, parity) => ({ collection: 'archive', key: 'x', lang, slug: `x-${lang}`, parity });
+  const same = { kind: 'award', date: '2026-05-24', photos: 'a.jpg | b.jpg' };
+  assert.deepEqual(validateContent([info('ro', same), info('en', { ...same })]), []);
+  for (const [field, other] of [['kind', 'nomination'], ['date', '2026-05-25'], ['photos', 'a.jpg']]) {
+    const errs = validateContent([info('ro', same), info('en', { ...same, [field]: other })]);
+    assert.equal(errs.length, 1, field);
+    assert.match(errs[0], new RegExp(`archive/x\\.en\\.md: câmpul „${field}” diferă între RO`), field);
+  }
+  // colecțiile fără `parity` nu sunt afectate
+  assert.deepEqual(validateContent([{ collection: 'journal', key: 'j', lang: 'ro', slug: 'a' }, { collection: 'journal', key: 'j', lang: 'en', slug: 'b' }]), []);
 });

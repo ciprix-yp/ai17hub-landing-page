@@ -2,7 +2,7 @@
 // Secțiune compactă pe pagina principală: cele mai recente (max. 3) premii și nominalizări din arhivă, cu link spre
 // pagina Evenimente. Fără intrări award/nomination nu se randează nimic (nici titlu, nici container).
 // Nu e banner: fără animație, fără poziționare fixă, fără „LIVE”.
-import { getContent } from '../lib/content';
+import type { ArchiveItem } from '../lib/content';
 import { splitArchive, formatArchiveDate } from '../lib/archive';
 import { kindLabel } from '../lib/archive-text';
 import { t, type Lang } from '../lib/i18n';
@@ -11,12 +11,14 @@ import InfiniteLine from './InfiniteLine.astro';
 
 interface Props {
   lang: Lang;
+  /** Arhiva întreagă (din `getArchive`, citită o singură dată de pagină). */
+  items: readonly ArchiveItem[];
 }
 
-const { lang } = Astro.props;
+const { lang, items } = Astro.props;
 
 const MAX_ITEMS = 3;
-const { honors } = splitArchive((await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key })));
+const { honors } = splitArchive(items);
 const shown = honors.slice(0, MAX_ITEMS);
 const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 ---

@@ -61,6 +61,11 @@ Toate estimările de mai jos sunt **estimare cu încredere scăzută, în zile-e
 - **ADR 0002 (CMS):** i18n `multiple_files` cu slug tradus; publish cu porți roșii; CSP pentru `/admin`; widget custom; sesiune scurtă de probă cu editorul.
 - **ADR 0008 (publicare, CI):** mutarea domeniului pe proiectul Pages legat de git (probă pe subdomeniu); costul CPU al upload-ului de 15 MB în Functions.
 
+## Arhiva din site (colecția `archive`)
+
+Pagina `/evenimente/` are și o arhivă editorială, ținută în site, în colecția `archive` (`src/content/archive/`, fișiere `<cheie>.ro.md` / `.en.md`): premii câștigate, nominalizări și evenimente externe sau anterioare aplicației. Secțiunea „Premii și nominalizări” apare pe pagina Evenimente și (compact) pe pagina principală doar cât există intrări; premiile câștigate intră în `award` din JSON-LD.
+Nu se suprapune cu aplicația de evenimente (ADR 0003) decât prin FOMO (24 mai 2026), care există acum în `archive` și, la importul arhivei celor trei evenimente trecute, și în aplicație; la Etapa 2 se decide unde rămâne și se deduplică. Rutele `events` / `event` rămân cele din ADR 0003; colecția are nume propriu (`archive`) tocmai ca să nu intre în conflict cu ele.
+
 ## Riscuri
 
 - **Cost:** upload-ul de 15 MB poate depăși CPU-ul Functions pe planul gratuit; cost de evaluat în spike.

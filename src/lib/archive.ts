@@ -114,3 +114,23 @@ export function awardsForJsonLd(entries: readonly ArchiveEntryLike[]): string[] 
     return organizer ? `${e.title} (${organizer}, ${year})` : `${e.title} (${year})`;
   });
 }
+
+// --- Fotografii ----------------------------------------------------------------------------------
+
+/**
+ * Atributul `sizes` al unei poze dintr-un card, după numărul de poze și grila din `ArchiveCard`
+ * (containerul de 1200 px cu 24 px padding pe lateral, cardul cu 24 px padding sub 768 px și 32 px de la 768 px, goluri de 12 px):
+ * 1 poză = max. 448 px (`sm:max-w-md`) sau lățimea cardului; 2 poze = 2 coloane; 3 și 5 = 2 coloane, de la 768 px 3; 4 = 2 coloane, de la 768 px 4.
+ */
+export function photoSizes(count: number): string {
+  switch (count) {
+    case 1:
+      return '(min-width: 640px) 448px, calc(100vw - 96px)';
+    case 2:
+      return '(min-width: 1200px) 538px, (min-width: 768px) calc((100vw - 124px) / 2), calc((100vw - 108px) / 2)';
+    case 4:
+      return '(min-width: 1200px) 263px, (min-width: 768px) calc((100vw - 148px) / 4), calc((100vw - 108px) / 2)';
+    default: // 3 și 5: trei coloane de la 768 px
+      return '(min-width: 1200px) 355px, (min-width: 768px) calc((100vw - 136px) / 3), calc((100vw - 108px) / 2)';
+  }
+}

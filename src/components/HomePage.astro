@@ -14,7 +14,7 @@ import MassStudio from './MassStudio.astro';
 import Footer from './Footer.astro';
 import WhatsAppButton from './WhatsAppButton.astro';
 import AwardsSection from './AwardsSection.astro';
-import { getContent } from '../lib/content';
+import { getArchive } from '../lib/content';
 import { awardsForJsonLd } from '../lib/archive';
 import type { Lang } from '../lib/i18n';
 
@@ -23,7 +23,8 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-const awards = awardsForJsonLd((await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key })));
+const archive = await getArchive(lang);
+const awards = awardsForJsonLd(archive);
 ---
 
 <BaseLayout motion lang={lang} awards={awards}>
@@ -38,7 +39,7 @@ const awards = awardsForJsonLd((await getContent('archive', lang)).map(({ key, e
     <Spaces lang={lang} />
     <Timeline1906 lang={lang} />
     {/* După poveste, înainte de formular: recunoașterea susține cererea de contact. Fără intrări, nu se randează nimic. */}
-    <AwardsSection lang={lang} />
+    <AwardsSection lang={lang} items={archive} />
     <CaptureForm lang={lang} />
     <JournalSection lang={lang} />
     <MassStudio lang={lang} />
