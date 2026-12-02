@@ -1,0 +1,232 @@
+// Constructori JSON-LD (schema.org): funcții pure care întorc obiecte. Serializarea se face cu `serializeJsonLd`.
+//
+// - Datele firmei vin din firm.js, contactul din contact.ts, textele paginii din i18n; nimic nu e scris de mână în layout.
+// - Doar `localBusiness` e emis azi de BaseLayout; restul constructorilor sunt gata pentru paginile viitoare.
+// - Evenimentele sunt DOAR fizice (Place + OfflineEventAttendanceMode); online sau mixt sunt respinse.
+import { firm } from './firm.js';
+import { CONTACT_EMAIL, CONTACT_TELEPHONE } from './contact.ts';
+import { t, EN_ENABLED, type Lang } from './i18n.ts';
+
+export const SITE_ORIGIN = 'https://ai17hub.ro';
+export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
+export const BUSINESS_ID = `${SITE_ORIGIN}/#business`;
+const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
+
+export type JsonLdValue = string | number | boolean | null | JsonLdValue[] | { [key: string]: JsonLdValue };
+export type JsonLdNode = { [key: string]: JsonLdValue };
+
+const CONTEXT = 'https://schema.org';
+const OFFLINE_MODE = 'https://schema.org/OfflineEventAttendanceMode';
+// ISO 8601 cu oră și fus orar obligatoriu (Z sau ±HH:MM).
+const ISO_WITH_TZ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** JSON pentru un <script type="application/ld+json">: `<` devine `<`, ca un text din date să nu poată închide scriptul. */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+function homeUrl(lang: Lang): string {
+  return lang === 'en' ? `${SITE_ORIGIN}/en/` : `${SITE_ORIGIN}/`;
+}
+
+/** Operatorul juridic (fără @context: se folosește și imbricat). */
+function legalOperator(): JsonLdNode {
+  return { '@type': 'Organization', name: firm('FIRMA_DENUMIRE') };
+}
+
+/** Operatorul juridic al hub-ului, cu `@id` stabil. */
+export function organization(lang: Lang = 'ro'): JsonLdNode {
+  return {
+    '@context': CONTEXT,
+    '@type': 'Organization',
+    '@id': ORGANIZATION_ID,
+    name: firm('FIRMA_DENUMIRE'),
+    legalName: firm('FIRMA_DENUMIRE'),
+    vatID: firm('FIRMA_CUI'),
+    address: { '@type': 'PostalAddress', streetAddress: firm('FIRMA_SEDIU', lang) },
+  };
+}
+
+export interface LocalBusinessOptions {
+  /** Engleza deschisă? Implicit comutatorul de build. Doar atunci `@id` e comun și limbile sunt ambele. */
+  enEnabled?: boolean;
+}
+
+/** Hub-ul (un singur obiect pe pagină). `@id` apare doar când EN e deschis: două pagini descriu aceeași entitate. */
+export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED }: LocalBusinessOptions = {}): JsonLdNode {
+  return {
+    '@context': CONTEXT,
+    '@type': 'LocalBusiness',
+    ...(enEnabled ? { '@id': BUSINESS_ID } : {}),
+    name: t(lang, 'meta.schemaName'),
+    // Cele trei forme ale numelui, ca motoarele să le lege de aceeași entitate.
+    alternateName: ['AI17 HUB', 'Avram Iancu 17'],
+    description: t(lang, 'meta.schemaDescription'),
+    slogan: t(lang, 'hero.tagline'),
+    // Fișiere din public/ (verificate în teste).
+    image: `${SITE_ORIGIN}/og-image.jpg`,
+    logo: `${SITE_ORIGIN}/logo.jpg`,
+    url: homeUrl(lang),
+    // Limbile firmei, nu ale paginii: ambele când EN e deschis, doar româna când e închis.
+    knowsLanguage: enEnabled ? ['ro', 'en'] : 'ro',
+    knowsAbout:
+      lang === 'en'
+        ? ['Business incubation', 'Building information modeling (BIM)', 'LiDAR', 'Urban intelligence', 'Energy efficiency']
+        : ['Incubare de afaceri', 'Building information modeling (BIM)', 'LIDAR', 'Urban Intelligence', 'Eficiență energetică'],
+    telephone: CONTACT_TELEPHONE,
+    email: CONTACT_EMAIL,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: t(lang, 'meta.schemaStreet'),
+      addressLocality: t(lang, 'meta.schemaLocality'),
+      addressCountry: 'RO',
+    },
+    parentOrganization: legalOperator(),
+  };
+}
+
+export interface BreadcrumbItem {
+  name: string;
+  /** URL absolut. */
+  url: string;
+}
+
+export function breadcrumbList(items: readonly BreadcrumbItem[]): JsonLdNode {
+  if (items.length === 0) throw new Error('breadcrumbList: lista nu poate fi goală');
+  return {
+    '@context': CONTEXT,
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, i) => {
+      if (item.name.trim() === '' || item.url.trim() === '') throw new Error(`breadcrumbList: elementul ${i + 1} are nume sau url gol`);
+      return { '@type': 'ListItem', position: i + 1, name: item.name, item: item.url };
+    }),
+  };
+}
+
+export interface OfferInput {
+  name?: string;
+  /** Prețul pe lună, fără TVA. */
+  price: number;
+  /** Cod ISO 4217. Implicit EUR. */
+  currency?: string;
+  url?: string;
+}
+
+/** Ofertă lunară; prețul e FĂRĂ TVA (`valueAddedTaxIncluded: false`). */
+export function offer({ name, price, currency = 'EUR', url }: OfferInput): JsonLdNode {
+  if (!Number.isFinite(price) || price < 0) throw new Error('offer: prețul trebuie să fie un număr >= 0');
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error('offer: moneda trebuie să fie cod ISO 4217 (ex. EUR)');
+  return {
+    '@type': 'Offer',
+    ...(name === undefined ? {} : { name }),
+    ...(url === undefined ? {} : { url }),
+    priceSpecification: {
+      '@type': 'UnitPriceSpecification',
+      price,
+      priceCurrency: currency,
+      valueAddedTaxIncluded: false,
+      // Prețul se referă la o lună (UN/CEFACT MON).
+      referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON', unitText: 'month' },
+      unitCode: 'MON',
+    },
+  };
+}
+
+export interface ServiceInput {
+  name: string;
+  description: string;
+  url?: string;
+  offers?: readonly JsonLdNode[];
+}
+
+/** Serviciu oferit de operatorul juridic (referit prin `@id`). */
+export function service({ name, description, url, offers }: ServiceInput): JsonLdNode {
+  if (name.trim() === '') throw new Error('service: name nu poate fi gol');
+  return {
+    '@context': CONTEXT,
+    '@type': 'Service',
+    name,
+    description,
+    ...(url === undefined ? {} : { url }),
+    provider: { '@id': ORGANIZATION_ID },
+    ...(offers === undefined || offers.length === 0 ? {} : { offers: [...offers] }),
+  };
+}
+
+export interface EventLocation {
+  name: string;
+  /** Adresa poștală: text sau PostalAddress. */
+  address: string | { streetAddress: string; addressLocality?: string; addressCountry?: string };
+}
+
+export interface EventInput {
+  name: string;
+  /** ISO 8601 cu fus orar, ex. `2026-12-31T20:00:00+02:00` sau `...Z`. */
+  startDate: string;
+  endDate?: string;
+  location: EventLocation;
+  description?: string;
+  url?: string;
+  image?: string;
+  offers?: readonly JsonLdNode[];
+}
+
+function checkDate(field: string, value: unknown): string {
+  if (typeof value !== 'string' || !ISO_WITH_TZ.test(value) || Number.isNaN(Date.parse(value))) {
+    throw new Error(`event: ${field} trebuie să fie ISO 8601 cu fus orar (ex. 2026-12-31T20:00:00+02:00), primit: ${String(value)}`);
+  }
+  return value;
+}
+
+/** Eveniment FIZIC. Aruncă o eroare clară la name gol, dată fără fus orar, location lipsă sau încercare de online/mixt. */
+export function event(input: EventInput): JsonLdNode {
+  // Intrarea poate veni din conținut netipat: verificările sunt la runtime.
+  const raw: Readonly<Record<string, unknown>> = { ...input };
+  if (typeof raw.name !== 'string' || raw.name.trim() === '') throw new Error('event: name nu poate fi gol');
+  const startDate = checkDate('startDate', raw.startDate);
+  const endDate = raw.endDate === undefined ? undefined : checkDate('endDate', raw.endDate);
+  if (endDate !== undefined && Date.parse(endDate) < Date.parse(startDate)) throw new Error('event: endDate e înainte de startDate');
+  if (raw.eventAttendanceMode !== undefined) throw new Error('event: sunt acceptate doar evenimentele fizice (fără eventAttendanceMode)');
+  const loc = raw.location;
+  if (typeof loc !== 'object' || loc === null) throw new Error('event: location lipsește');
+  const place: Readonly<Record<string, unknown>> = { ...loc };
+  if (place['@type'] !== undefined || place.url !== undefined) {
+    throw new Error('event: location trebuie să fie un loc fizic (name + address); online/VirtualLocation nu e acceptat');
+  }
+  if (typeof place.name !== 'string' || place.name.trim() === '') throw new Error('event: location.name lipsește');
+  const address = place.address;
+  let postal: JsonLdNode;
+  if (typeof address === 'string' && address.trim() !== '') {
+    postal = { '@type': 'PostalAddress', streetAddress: address };
+  } else if (typeof address === 'object' && address !== null && typeof (address as { streetAddress?: unknown }).streetAddress === 'string') {
+    postal = { '@type': 'PostalAddress', ...(address as { streetAddress: string }) };
+  } else {
+    throw new Error('event: location.address lipsește');
+  }
+  return {
+    '@context': CONTEXT,
+    '@type': 'Event',
+    name: raw.name,
+    startDate,
+    ...(endDate === undefined ? {} : { endDate }),
+    eventAttendanceMode: OFFLINE_MODE,
+    location: { '@type': 'Place', name: place.name, address: postal },
+    ...(input.description === undefined ? {} : { description: input.description }),
+    ...(input.url === undefined ? {} : { url: input.url }),
+    ...(input.image === undefined ? {} : { image: input.image }),
+    ...(input.offers === undefined || input.offers.length === 0 ? {} : { offers: [...input.offers] }),
+  };
+}
+
+/** Site-ul, în limba paginii; editorul e operatorul juridic. */
+export function webSite(lang: Lang): JsonLdNode {
+  return {
+    '@context': CONTEXT,
+    '@type': 'WebSite',
+    '@id': lang === 'en' ? `${WEBSITE_ID}-en` : WEBSITE_ID,
+    url: homeUrl(lang),
+    name: t(lang, 'meta.siteName'),
+    inLanguage: lang,
+    publisher: { '@id': ORGANIZATION_ID },
+  };
+}
