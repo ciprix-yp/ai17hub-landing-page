@@ -121,3 +121,13 @@ test('sediul EN și override din mediu: FIRM_FIRMA_SEDIU suprascrie ambele limbi
     assert.equal(firm('FIRMA_SEDIU', 'en'), '{{FIRMA_SEDIU}}');
   });
 });
+
+test('sediul: partea cu strada e aceeași în forma RO și în forma EN (doar județul și țara diferă)', () => {
+  const ro = withRawEnv({}, () => firmFileValues().FIRMA_SEDIU);
+  assert.ok(ro.endsWith(', jud. Constanța, România'), 'sufixul RO');
+  assert.ok(FIRMA_SEDIU_EN.endsWith(', Constanța County, Romania'), 'sufixul EN');
+  const streetRo = ro.slice(0, -', jud. Constanța, România'.length);
+  const streetEn = FIRMA_SEDIU_EN.slice(0, -', Constanța County, Romania'.length);
+  assert.equal(streetEn, streetRo);
+  assert.ok(streetRo.length > 10);
+});

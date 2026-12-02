@@ -34,7 +34,9 @@ const VALUES = Object.freeze({
  * se derivă din FIRMA_SEDIU doar cât timp acesta are valoarea din fișier. Regula la suprascriere din mediu
  * (AI17_FIRM_TEST=1) e în `firm(name, lang)`: dacă FIRMA_SEDIU e suprascris și FIRM_FIRMA_SEDIU_EN nu, în EN se
  * afișează valoarea suprascrisă (ca să nu apară în EN o adresă veche lângă una nouă în RO).
- * La schimbarea sediului în VALUES.FIRMA_SEDIU, actualizează și această constantă (un test le ține în pas).
+ * La schimbarea sediului în VALUES.FIRMA_SEDIU, actualizează și această constantă: tests/firm.test.mjs verifică doar că
+ * partea cu strada e aceeași în RO și EN (nu poate ști că județul/țara sunt cele potrivite), iar tests/lead-confirm.test.mjs
+ * că `CONFIRM_FIRM.sediuEn` din server/confirm-email.js e identică cu ea.
  */
 export const FIRMA_SEDIU_EN = 'Str. Theodor Burada nr. 38A, et. 2, Constanța, Constanța County, Romania';
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildConfirmEmail } from '../server/confirm-email.js';
-import { LEGAL_EN_UI } from '../src/i18n/legal.en.js';
+import { DATA_PUBLICARII_EN } from '../src/lib/firm.js';
 
 // Conventia EN: engleza internationala, ortografie americana. Textele RO nu se ating.
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -14,9 +14,43 @@ const SOURCES = {
   'confirm-email EN (html)': buildConfirmEmail('en').html,
 };
 
-// Forme britanice uzuale. `grey` nu e verificat aici (token Tailwind/clasa CSS in alte fisiere); in textele de mai sus nu apare.
-const BRITISH =
-  /\b(?:recognis|organis|realis|optimis|minimis|utilis|authoris|personalis|customis|specialis(?!t)|summaris|prioritis|standardis|anonymis|pseudonymis|categoris|finalis|initialis|digitis|apologis)\w*|\b(?:colour|behaviour|favour|neighbour|honour|labour)\w*|\b(?:centre|metre|theatre|litre)s?\b|\bfulfil\b|\blicen[cs]e\b|\bwhilst\b|\benquir(?:y|ies)\b|\bcatalogues?\b|\bprogrammes?\b|\bjudgement\b|\bcheques?\b|\bgrey\b|\b(?:travell|cancell|modell|labell)(?:ed|ing|er)\b|\bamongst\b|\bageing\b|\bdefence\b|\boffence\b|\bsceptic\w*|\banalyse[sd]?\b/gi;
+// Forme britanice uzuale. Verbele/substantivele în -ise/-isation au sufixe explicite (e/ed/es/ing/ation(s)/er(s)), ca să nu prindă
+// „realistic”, „organism”, „finalist”, „de minimis”. `grey` e verificat și el: în sursele scanate aici (texte EN) nu are ce căuta
+// (tokenul Tailwind/clasa CSS `grey` stă în alte fișiere, nescanate). „license” (US) nu e alarmă; doar „licence”.
+const IS_STEMS = 'recognis|organis|realis|optimis|minimis|utilis|authoris|personalis|customis|specialis|summaris|prioritis|standardis|anonymis|pseudonymis|categoris|finalis|initialis|digitis|apologis';
+const BRITISH = new RegExp(
+  [
+    `\\b(?:${IS_STEMS})(?:e|ed|es|ing|ation|ations|er|ers)\\b`,
+    '\\b(?:colour|behaviour|favour|neighbour|honour|labour)\\w*',
+    '\\b(?:centre|metre|theatre|litre)s?\\b',
+    '\\bfulfil\\b',
+    '\\blicence\\b',
+    '\\bwhilst\\b',
+    '\\benquir(?:y|ies)\\b',
+    '\\bcatalogues?\\b',
+    '\\bprogrammes?\\b',
+    '\\bjudgement\\b',
+    '\\bcheques?\\b',
+    '\\bgrey\\b',
+    '\\b(?:travell|cancell|modell|labell)(?:ed|ing|er)\\b',
+    '\\bamongst\\b',
+    '\\bageing\\b',
+    '\\bdefence\\b',
+    '\\boffence\\b',
+    '\\bsceptic\\w*',
+    '\\banalyse[sd]?\\b',
+  ].join('|'),
+  'gi',
+);
+
+test('EN: regex-ul prinde formele britanice, dar nu „license”, „realistic”, „organism”, „finalist”, „de minimis”', () => {
+  for (const bad of ['recognised', 'organisation', 'Optimising', 'licence', 'grey', 'centre', 'colour', 'cancelled', 'enquiries', 'analysed']) {
+    assert.ok(new RegExp(BRITISH.source, 'i').test(bad), bad);
+  }
+  for (const ok of ['recognized', 'license', 'realistic', 'organism', 'finalist', 'de minimis', 'specialists', 'organization', 'center', 'gray']) {
+    assert.ok(!new RegExp(BRITISH.source, 'i').test(ok), ok);
+  }
+});
 
 test('EN: fara ortografie britanica in en.json, legal.en.js, llms.txt si emailul EN', () => {
   for (const [name, text] of Object.entries(SOURCES)) {
@@ -26,6 +60,5 @@ test('EN: fara ortografie britanica in en.json, legal.en.js, llms.txt si emailul
 
 test('EN: „recognized” (fost „recognised”) in politica de confidentialitate; data politicii neschimbata', () => {
   assert.ok(SOURCES['src/i18n/legal.en.js'].includes('EU-US Data Privacy Framework, recognized by an adequacy decision'));
-  assert.ok(typeof LEGAL_EN_UI.updated === 'string');
-  assert.ok(read('../src/lib/firm.js').includes("DATA_PUBLICARII_EN = '2 December 2026'"));
+  assert.equal(DATA_PUBLICARII_EN, '2 December 2026');
 });
