@@ -635,6 +635,28 @@ test('contract: functions/api/cms/*.js — doar .js, exporta handlere, importa d
   assert.ok(!/PUBLIC_SITE_STAGE|isPreviewRuntime|site-stage/.test(server), 'runtime-ul nu citeste nicio variabila de etapa');
 });
 
+test('contract wrangler.toml: cheile din [vars] sunt in [env.preview.vars], cu aceleasi valori (Pages nu mosteneste)', () => {
+  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const code = toml.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');
+  // Parsare simpla, fara RegExp dinamic: cheile `nume = "valoare"` de sub antetul sectiunii, pana la urmatorul antet.
+  const parse = (header) => {
+    const lines = code.split('\n');
+    const start = lines.findIndex((line) => line.trim() === header);
+    assert.ok(start >= 0, `${header} lipseste`);
+    const values = {};
+    for (const line of lines.slice(start + 1)) {
+      if (line.trimStart().startsWith('[')) break;
+      const m = /^(\w+)\s*=\s*"([^"]*)"/.exec(line);
+      if (m) values[m[1]] = m[2];
+    }
+    return values;
+  };
+  const base = parse('[vars]');
+  const preview = parse('[env.preview.vars]');
+  assert.ok(Object.keys(base).length > 0);
+  for (const [key, value] of Object.entries(base)) assert.equal(preview[key], value, key);
+});
+
 test('contract wrangler.toml: [env.preview.vars] cu GITHUB_OAUTH_CLIENT_ID de 20 caractere; fara secretul OAuth', () => {
   const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   const code = toml.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');

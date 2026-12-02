@@ -21,7 +21,11 @@ LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 # (client id-ul GitHub App `ai17-cms-test`; apare oricum in URL-ul de autorizare). Secretul GITHUB_OAUTH_CLIENT_SECRET
 # ramane secret pe Pages (dashboard sau `wrangler pages secret put`) si NU se pune niciodata aici. Pentru ca
 # wrangler.toml e sursa de adevar, variabilele plain din dashboard nu se mai iau in seama.
+# Pages NU mosteneste `[vars]` in env.preview: variabilele publice de mai sus se repeta aici, cu aceleasi valori
+# (un test din tests/cms-oauth.test.mjs verifica ca cheile si valorile coincid).
 [env.preview.vars]
+LEAD_NOTIFY_TO = "office@ai17hub.ro"
+LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 GITHUB_OAUTH_CLIENT_ID = "Iv23lipQ1D5rji0SU0Od" # gitleaks:allow (client id GitHub App, public; nu e secret)
 
 # Secrete (NU aici): TURNSTILE_SECRET_KEY, RESEND_API_KEY. Se pun din dashboard (Pages -> Settings -> Variables and Secrets)
@@ -32,7 +36,8 @@ GITHUB_OAUTH_CLIENT_ID = "Iv23lipQ1D5rji0SU0Od" # gitleaks:allow (client id GitH
 # (fara jurnal; confirmarea catre vizitator pleaca oricum, prin Resend; functia loghează un avertisment).
 # Binding-ul D1 trebuie declarat AICI (nu doar in dashboard), dupa ce baza exista:
 #   1. wrangler d1 create ai17hub-leads --jurisdiction eu
-#   2. descomenteaza blocul de mai jos si pune database_id-ul primit (un id inventat ar rupe build-ul Pages)
+#   2. descomenteaza blocul de mai jos si pune database_id-ul primit (un id inventat ar rupe build-ul Pages);
+#      Pages nu mosteneste binding-urile in env.preview, deci blocul se duplica si ca `[[env.preview.d1_databases]]`
 #   3. wrangler d1 migrations apply ai17hub-leads --remote
 #
 # [[d1_databases]]

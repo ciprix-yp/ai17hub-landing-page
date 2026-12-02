@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parseStage, resolveStage, STAGES, PREVIEW_BRANCH } from '../src/lib/site-stage.js';
+import { CMS_SANDBOX_ORIGIN } from '../server/cms-oauth.js';
 
 test('parseStage: lipsa, gol sau production => production', () => {
   assert.equal(parseStage(undefined), 'production');
@@ -24,8 +26,13 @@ test('parseStage: orice altceva arunca (fail-closed), fara a afisa valoarea', ()
   }
 });
 
-test('PREVIEW_BRANCH e cms-sandbox', () => {
+test('coerenta: PREVIEW_BRANCH, backend.branch din config.yml si subdomeniul din CMS_SANDBOX_ORIGIN sunt acelasi nume', () => {
+  const config = readFileSync(new URL('../cms/admin/config.yml', import.meta.url), 'utf8');
+  const backendBranch = /^\s+branch:\s*(\S+)\s*$/m.exec(config)?.[1];
+  const subdomain = new URL(CMS_SANDBOX_ORIGIN).hostname.split('.')[0];
   assert.equal(PREVIEW_BRANCH, 'cms-sandbox');
+  assert.equal(backendBranch, PREVIEW_BRANCH);
+  assert.equal(subdomain, PREVIEW_BRANCH);
 });
 
 // Toate combinatiile: PUBLIC_SITE_STAGE x CF_PAGES_BRANCH.

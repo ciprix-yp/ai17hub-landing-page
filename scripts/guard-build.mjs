@@ -22,7 +22,7 @@ try {
 
 const onProduction = process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'main';
 if (onProduction && stage !== 'production') {
-  console.error('guard-build: PUBLIC_SITE_STAGE nu e production pe build-ul de productie (Pages, branch main); scoate variabila din Production. Build de productie oprit.');
+  console.error('guard-build: PUBLIC_SITE_STAGE nu e production pe build-ul de productie (Pages, branch main); scoate PUBLIC_SITE_STAGE din mediul de build al productiei. Build de productie oprit.');
   process.exit(1);
 }
 if (onProduction) {
