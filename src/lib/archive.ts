@@ -14,6 +14,8 @@ export interface ArchiveEntryLike {
   readonly date: string;
   readonly title: string;
   readonly organizer?: string | undefined;
+  /** Cheia fișierului (tie-break la aceeași dată). */
+  readonly key?: string | undefined;
 }
 
 // --- Garda de conținut gol sau placeholder -------------------------------------------------------
@@ -71,10 +73,23 @@ export function formatArchiveDate(iso: string, lang: ArchiveLang): string {
 
 // --- Sortare și împărțire ------------------------------------------------------------------------
 
-/** Cronologic descrescător (cele mai noi primele). Stabilă la date egale; nu modifică lista primită. */
-export function sortArchive<T extends { readonly date: string }>(entries: readonly T[]): T[] {
-  // ISO `AAAA-LL-ZZ` se ordonează corect lexicografic; `Array.prototype.sort` e stabil.
-  return [...entries].sort((a, b) => b.date.localeCompare(a.date, 'en'));
+const KIND_RANK: Readonly<Record<ArchiveKind, number>> = { award: 0, nomination: 1, event: 2 };
+
+/**
+ * Cronologic descrescător (cele mai noi primele); nu modifică lista primită. La aceeași dată ordinea e deterministă:
+ * premiu înaintea nominalizării (apoi eveniment), apoi după `key` (cheia fișierului, crescător, dacă există);
+ * la egalitate totală rămâne ordinea de intrare (sortarea e stabilă). Nu verifică dacă data e în viitor.
+ */
+export function sortArchive<T extends { readonly date: string; readonly kind?: ArchiveKind; readonly key?: string }>(
+  entries: readonly T[],
+): T[] {
+  // ISO `AAAA-LL-ZZ` se ordonează corect lexicografic.
+  return [...entries].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date, 'en') ||
+      (a.kind ? KIND_RANK[a.kind] : 0) - (b.kind ? KIND_RANK[b.kind] : 0) ||
+      (a.key ?? '').localeCompare(b.key ?? '', 'en'),
+  );
 }
 
 /** „Premii și nominalizări” (award, nomination) vs „evenimente” (event), fiecare sortat cronologic descrescător. */

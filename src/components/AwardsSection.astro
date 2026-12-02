@@ -16,7 +16,7 @@ interface Props {
 const { lang } = Astro.props;
 
 const MAX_ITEMS = 3;
-const { honors } = splitArchive((await getContent('archive', lang)).map(({ entry }) => entry.data));
+const { honors } = splitArchive((await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key })));
 const shown = honors.slice(0, MAX_ITEMS);
 const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 ---

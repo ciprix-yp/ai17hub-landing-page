@@ -12,18 +12,21 @@ const { lang = 'ro' } = Astro.props;
 // Comutatorul RO/EN apare doar când engleza e deschisă și pagina are echivalent (altfel `alternateUrl` dă null).
 const altHref = alternateUrl(lang, Astro.url.pathname);
 
-// Link „Evenimente”: adresa din harta de rute, vizibil la toate lățimile. De la 640 px stă în rândul logo-ului, lângă
-// comutator; sub 640 px (nu încape lângă logo, comutator și buton) trece pe un rând propriu sub ele (flex-wrap + order-last),
-// cu ținta de 44 px pe toată lățimea. Pagina curentă: aria-current + subliniere verde.
+// Link „Evenimente”: adresa din harta de rute, vizibil la toate lățimile. Ordinea în DOM (logo, comutator, buton, link) e
+// și ordinea vizuală: de la 640 px totul pe un rând (linkul la capătul din dreapta), sub 640 px două rânduri exacte,
+// logo + comutator + buton, apoi linkul pe tot rândul (grid-template-areas, vezi <style>), cu ținta de 44 px.
+// Pagina curentă: aria-current + subliniere verde.
 const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 const onEvents = keyForPath(Astro.url.pathname)?.key === 'events';
+// Ancora formularului există doar pe pagina principală: calea ei vine din harta de rute (pe `/` e o navigare în pagină).
+const ctaHref = `${homePath(lang)}#aplica`;
 ---
 
 <header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-[transform,background-color,opacity] duration-300">
-  <nav class="section-container flex flex-wrap items-center justify-between py-3 sm:py-5"aria-label={t(lang, 'nav.mainAria')}>
+  <nav class="nav-grid section-container py-3 sm:py-5" aria-label={t(lang, 'nav.mainAria')}>
 
     <!-- Logo PNG transparent — versiunea dark; sub 640 px fără tagline (clasa .nav-logo, Brand Manual §2.3) -->
-    <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="flex items-center min-w-0">
+    <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="nav-home flex items-center min-w-0">
       <img
         src="/logo.png"
         alt={t(lang, 'nav.logoAlt')}
@@ -36,28 +39,27 @@ const onEvents = keyForPath(Astro.url.pathname)?.key === 'events';
       />
     </a>
 
+    <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
+    {altHref && <LangSwitch lang={lang} href={altHref} />}
+
+    <!-- Butonul principal: formularul e pe pagina principală, deci de pe orice altă pagină ancora duce acolo -->
+    <a
+      href={ctaHref}
+      class="nav-cta btn-primary text-sm px-4 sm:px-5 py-3"
+      aria-label={t(lang, 'nav.ctaAria')}
+    >
+      {t(lang, 'nav.cta')}
+    </a>
+
     {eventsHref && (
       <a
         href={eventsHref}
         aria-current={onEvents ? 'page' : undefined}
-        class={`order-last basis-full sm:order-none sm:basis-auto sm:ml-auto sm:mr-3 inline-flex items-center min-h-[44px] font-sans text-sm text-sand underline-offset-[6px] decoration-2 ${onEvents ? 'font-bold underline decoration-accent' : 'font-medium hover:underline decoration-sand'}`}
+        class={`nav-events inline-flex items-center min-h-[44px] font-sans text-sm text-sand underline-offset-[6px] decoration-2 ${onEvents ? 'font-bold underline decoration-accent' : 'font-medium hover:underline decoration-sand'}`}
       >
         {t(lang, 'nav.events')}
       </a>
     )}
-
-    <!-- CTA dreapta -->
-    <div class="flex items-center flex-shrink-0 gap-3">
-      <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
-      {altHref && <LangSwitch lang={lang} href={altHref} />}
-      <a
-        href="#aplica"
-        class="btn-primary text-sm px-4 sm:px-5 py-3"
-        aria-label={t(lang, 'nav.ctaAria')}
-      >
-        {t(lang, 'nav.cta')}
-      </a>
-    </div>
   </nav>
 
   <!-- Linia infinită — apare după scroll -->
@@ -76,6 +78,29 @@ const onEvents = keyForPath(Astro.url.pathname)?.key === 'events';
     </svg>
   </div>
 </header>
+
+<style>
+  /* Sub 640 px: exact două rânduri. Rândul 1 = logo (se micșorează, coloana 1fr cu minmax(0, …)) + comutator + buton;
+     rândul 2 = linkul „Evenimente”. De la 640 px: un singur rând, în aceeași ordine ca în DOM. */
+  .nav-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "home lang cta" "events events events";
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  .nav-home { grid-area: home; }
+  .nav-grid > :global([role="group"]) { grid-area: lang; }
+  .nav-cta { grid-area: cta; }
+  .nav-events { grid-area: events; justify-self: start; }
+  @media (min-width: 640px) {
+    .nav-grid {
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      grid-template-areas: "home lang cta events";
+    }
+    .nav-events { margin-left: 0.5rem; }
+  }
+</style>
 
 <script>
   const navbar = document.getElementById('navbar') as HTMLElement;

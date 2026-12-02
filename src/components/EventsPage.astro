@@ -18,7 +18,7 @@ interface Props {
 
 const { lang } = Astro.props;
 
-const items = (await getContent('archive', lang)).map(({ entry }) => entry.data);
+const items = (await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key }));
 const { honors, events } = splitArchive(items);
 const awards = awardsForJsonLd(items);
 

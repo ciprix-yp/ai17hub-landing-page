@@ -160,7 +160,7 @@ const e = (kind, date, title, organizer) => ({ kind, date, title, ...(organizer 
 test('sortArchive: descrescător, stabil la date egale, fără mutarea listei originale', () => {
   const input = [e('event', '2025-03-01', 'a'), e('event', '2026-05-24', 'b'), e('award', '2025-03-01', 'c'), e('event', '2026-05-24', 'd'), e('event', '2024-12-31', 'f')];
   const copy = [...input];
-  assert.deepEqual(sortArchive(input).map((x) => x.title), ['b', 'd', 'a', 'c', 'f']);
+  assert.deepEqual(sortArchive(input).map((x) => x.title), ['b', 'd', 'c', 'a', 'f']);
   assert.deepEqual(input, copy);
   assert.deepEqual(sortArchive([]), []);
 });
@@ -202,4 +202,15 @@ test('formatArchiveDate: ziua nu se mută, indiferent de fusul orar al procesulu
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { env: { ...process.env, TZ: tz }, encoding: 'utf8' });
     assert.equal(r.stdout.trim(), '24 mai 2026|May 24, 2026', `${tz}: ${r.stderr}`);
   }
+});
+
+test('sortArchive: la aceeași dată, premiu înaintea nominalizării, apoi după cheie; data din viitor nu e respinsă', () => {
+  const k = (kind, key, date = '2026-10-01') => ({ kind, key, date, title: key });
+  const input = [k('nomination', 'b-nom'), k('award', 'z-premiu'), k('nomination', 'a-nom'), k('award', 'a-premiu'), k('event', 'ev')];
+  const expected = ['a-premiu', 'z-premiu', 'a-nom', 'b-nom', 'ev'];
+  assert.deepEqual(sortArchive(input).map((x) => x.key), expected);
+  assert.deepEqual(sortArchive([...input].reverse()).map((x) => x.key), expected, 'independent de ordinea de intrare');
+  assert.deepEqual(splitArchive(input).honors.map((x) => x.key), expected.slice(0, 4));
+  assert.ok(archive.safeParse({ ...ok, date: '2099-01-01' }).success, 'fără gardă de dată în viitor');
+  assert.deepEqual(awardsForJsonLd([k('award', 'b'), k('award', 'a')]).length, 2);
 });

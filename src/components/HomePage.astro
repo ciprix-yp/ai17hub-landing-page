@@ -23,7 +23,7 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-const awards = awardsForJsonLd((await getContent('archive', lang)).map(({ entry }) => entry.data));
+const awards = awardsForJsonLd((await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key })));
 ---
 
 <BaseLayout motion lang={lang} awards={awards}>
