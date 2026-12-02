@@ -36,7 +36,11 @@ export async function withTimeout(promise, ms, message, { setTimeoutFn = setTime
   }
 }
 
-/** Scriptul Turnstile nu s-a putut încărca (blocat de extensie/rețea, eroare de rețea sau timeout la încărcare). */
+/**
+ * Verificarea anti-spam nu e disponibilă: fie scriptul Turnstile nu s-a putut încărca (blocat de extensie/rețea, eroare de
+ * rețea sau timeout la încărcare), fie widgetul a raportat el însuși un eșec (error-callback, timeout-callback,
+ * unsupported-callback; vezi `turnstileFailure`).
+ */
 export class CaptchaUnavailableError extends Error {
   /** @param {string} message @param {unknown} [cause] */
   constructor(message, cause) {
@@ -115,8 +119,8 @@ export function clearConsentErrorOnCheck(checkbox, clear) {
  * Trimite lead-ul și clasifică rezultatul. Nu aruncă niciodată în rulare (doar TypeError dacă lipsesc `busy`/`reenable`/`resetWidget`).
  *
  * Succes = răspuns 2xx ȘI corp JSON cu `ok === true`. Redirect, timeout, token indisponibil, corp fără `ok:true`,
- * coduri necunoscute => `technical`. Scriptul anti-spam blocat sau care nu se încarcă la timp
- * (CaptchaUnavailableError din `getToken`) => `captcha_unavailable`.
+ * coduri necunoscute => `technical`. Scriptul anti-spam blocat sau care nu se încarcă la timp, ori un eșec raportat de
+ * widget (error/timeout/unsupported; CaptchaUnavailableError din `getToken`) => `captcha_unavailable`.
  *
  * `busy` se apelează la pornire (butonul „Trimitere…”), `reenable` la orice rezultat în afară de succes, iar
  * `resetWidget` (oricând, într-un try/catch propriu) după ce butonul a fost reactivat, ca un `reset` care aruncă să
