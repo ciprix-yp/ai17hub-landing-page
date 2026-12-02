@@ -1,15 +1,20 @@
-// Etapa site-ului: o singura sursa, variabila PUBLIC_SITE_STAGE ('production' implicit | 'preview').
-// JS pur, fara dependente: se importa din astro.config.mjs, din scripts/ si din functions/ / server/.
+// Etapa site-ului, deduse la BUILD. JS pur, fara dependente: se importa din astro.config.mjs si din scripts/.
 //
-// - La build: parseStage() e fail-closed. O valoare necunoscuta (typo, 'staging', 'Preview') opreste build-ul,
-//   nu cade pe 'production' si nici pe 'preview'.
-// - La runtime (Pages Functions): isPreviewRuntime() e strict. Doar 'preview' exact deschide zona de test;
-//   orice altceva, inclusiv o valoare ciudata, inseamna productie (fara a arunca: o functie CMS raspunde 404).
+// - Cu un wrangler.toml care are pages_build_output_dir, variabilele plain din dashboard NU ajung la build, deci
+//   etapa nu poate depinde de ele. Cloudflare Pages ofera singur CF_PAGES_BRANCH la build: branch-ul `cms-sandbox`
+//   (si doar el, comparatie exacta) construieste etapa `preview` (editorul CMS); orice altceva e `production`.
+// - PUBLIC_SITE_STAGE ramane o suprascriere explicita optionala (are prioritate), mai ales pentru build local.
+//   resolveStage()/parseStage() sunt fail-closed: o valoare necunoscuta opreste build-ul, nu cade pe nicio etapa.
+// - Runtime-ul (Pages Functions, server/cms-oauth.js) NU citeste nicio variabila de etapa: se gardeaza singur pe
+//   originea cererii si pe credentialele OAuth.
 
 /** @typedef {'production'|'preview'} SiteStage */
 
 /** Etapele valide. */
 export const STAGES = Object.freeze(['production', 'preview']);
+
+/** Branch-ul Git care construieste etapa `preview` pe Cloudflare Pages (comparatie exacta). */
+export const PREVIEW_BRANCH = 'cms-sandbox';
 
 /**
  * Interpreteaza valoarea lui PUBLIC_SITE_STAGE la build. undefined / '' / 'production' => 'production';
@@ -24,10 +29,13 @@ export function parseStage(value) {
 }
 
 /**
- * La runtime (Pages Functions): true DOAR daca env.PUBLIC_SITE_STAGE === 'preview' exact. Nu arunca niciodata.
- * @param {{ PUBLIC_SITE_STAGE?: unknown } | null | undefined} env
- * @returns {boolean}
+ * Etapa build-ului. PUBLIC_SITE_STAGE definit si nevid => parseStage(valoarea) (explicit are prioritate; valoare
+ * necunoscuta arunca); altfel CF_PAGES_BRANCH === PREVIEW_BRANCH => 'preview'; altfel 'production'.
+ * @param {{ PUBLIC_SITE_STAGE?: string, CF_PAGES_BRANCH?: string } | null | undefined} env
+ * @returns {SiteStage}
  */
-export function isPreviewRuntime(env) {
-  return env?.PUBLIC_SITE_STAGE === 'preview';
+export function resolveStage(env) {
+  const explicit = env?.PUBLIC_SITE_STAGE;
+  if (explicit !== undefined && explicit !== '') return parseStage(explicit);
+  return env?.CF_PAGES_BRANCH === PREVIEW_BRANCH ? 'preview' : 'production';
 }

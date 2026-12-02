@@ -5,16 +5,16 @@
 // Se aplica DOAR pe Cloudflare Pages, productie (CF_PAGES=1 si CF_PAGES_BRANCH=main). Local, in CI GitHub, pe
 // preview si pe alte branch-uri nu face nimic. Nu afiseaza valori de chei.
 //
-// Etapa (PUBLIC_SITE_STAGE): o valoare necunoscuta (nici production, nici preview) pica oriunde ruleaza garda, prin
-// parseStage (fail-closed). Pe Pages productie, orice etapa in afara de production/gol pica (editorul CMS e doar
-// pe preview). Nu afiseaza valoarea etapei.
-import { parseStage } from '../src/lib/site-stage.js';
+// Etapa (resolveStage: PUBLIC_SITE_STAGE explicit, altfel CF_PAGES_BRANCH): o valoare necunoscuta pica oriunde
+// ruleaza garda (fail-closed). Pe Pages productie (branch main), etapa rezolvata trebuie sa fie production
+// (practic: PUBLIC_SITE_STAGE=preview explicit pe main pica; editorul CMS e doar pe preview). Nu afiseaza valoarea.
+import { resolveStage } from '../src/lib/site-stage.js';
 
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 
 let stage;
 try {
-  stage = parseStage(process.env.PUBLIC_SITE_STAGE);
+  stage = resolveStage(process.env);
 } catch (error) {
   console.error(`guard-build: ${error.message} Build oprit.`);
   process.exit(1);

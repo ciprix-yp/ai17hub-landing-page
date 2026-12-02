@@ -17,6 +17,13 @@ pages_build_output_dir = "./dist"
 LEAD_NOTIFY_TO = "office@ai17hub.ro"
 LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 
+# Mediul Preview al proiectului Pages (branch-ul `cms-sandbox`, editorul CMS). GITHUB_OAUTH_CLIENT_ID e PUBLIC
+# (client id-ul GitHub App `ai17-cms-test`; apare oricum in URL-ul de autorizare). Secretul GITHUB_OAUTH_CLIENT_SECRET
+# ramane secret pe Pages (dashboard sau `wrangler pages secret put`) si NU se pune niciodata aici. Pentru ca
+# wrangler.toml e sursa de adevar, variabilele plain din dashboard nu se mai iau in seama.
+[env.preview.vars]
+GITHUB_OAUTH_CLIENT_ID = "Iv23lipQ1D5rji0SU0Od" # gitleaks:allow (client id GitHub App, public; nu e secret)
+
 # Secrete (NU aici): TURNSTILE_SECRET_KEY, RESEND_API_KEY. Se pun din dashboard (Pages -> Settings -> Variables and Secrets)
 # sau cu `wrangler pages secret put <NUME> --project-name ai17hub`. Local: .dev.vars (nu se comite)
 # sau `wrangler pages dev dist --binding TURNSTILE_SECRET_KEY=<cheie de test>`.

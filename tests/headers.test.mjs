@@ -79,6 +79,15 @@ test("/admin/*: CSP strict — 'unsafe-inline' doar la style-src, fara unsafe-ev
   assert.ok(!/http:\/\//.test(csp));
 });
 
+test('avatarul GitHub: in img-src din /admin/*, nu in CSP-ul public', () => {
+  const img = (csp) => csp.split(';').map((d) => d.trim().split(/\s+/)).find(([name]) => name === 'img-src').slice(1);
+  const admin = img(values(block('/admin/*'), 'Content-Security-Policy')[0]);
+  assert.deepEqual(admin, ["'self'", 'data:', 'blob:', 'https://avatars.githubusercontent.com']);
+  for (const b of blocks.filter((x) => x.path !== '/admin/*')) {
+    for (const csp of values(b, 'Content-Security-Policy')) assert.ok(!csp.includes('avatars.githubusercontent.com'), b.path);
+  }
+});
+
 test('/api/cms/*: no-store', () => {
   assert.deepEqual(block('/api/cms/*').rules, [['Cache-Control', 'no-store']]);
 });

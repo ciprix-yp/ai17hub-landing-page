@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { handleAuth, handleCallback } from '../server/cms-oauth.js';
 
 const ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
-const ENV = { PUBLIC_SITE_STAGE: 'preview', GITHUB_OAUTH_CLIENT_ID: 'id', GITHUB_OAUTH_CLIENT_SECRET: 'secret-value' };
+const ENV = { GITHUB_OAUTH_CLIENT_ID: 'id', GITHUB_OAUTH_CLIENT_SECRET: 'secret-value' };
 const TOKEN = 'faketoken_abcdefghijklmnopqrstuvwxyz0123456789';
 
 test(
