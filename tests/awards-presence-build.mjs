@@ -87,9 +87,29 @@ function buildWith(entries) {
 }
 
 const LANGS = {
-  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', viewAll: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii și nominalizări' },
-  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', viewAll: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards & nominations' },
+  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii și nominalizări' },
+  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards & nominations' },
 };
+
+const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+/** Prima ancoră `<a href="<cale>" …>…</a>` din fragment (potrivire de șiruri, fără regex din date): textul ei vizibil, sau null. */
+function anchorTo(fragment, href) {
+  const start = fragment.indexOf(`<a href="${href}"`);
+  if (start < 0) return null;
+  const end = fragment.indexOf('</a>', start);
+  return end < 0 ? null : textOf(fragment.slice(start, end));
+}
+/** Ancora care conține textul dat: { href, text } (href-ul din tag), sau null. */
+function anchorWithText(fragment, text) {
+  const at = fragment.indexOf(text);
+  if (at < 0) return null;
+  const start = fragment.lastIndexOf('<a ', at);
+  const end = fragment.indexOf('</a>', at);
+  if (start < 0 || end < 0 || fragment.indexOf('</a>', start) < end) return null;
+  const tag = fragment.slice(start, fragment.indexOf('>', start));
+  const h = tag.indexOf('href="');
+  return { href: h < 0 ? null : tag.slice(h + 6, tag.indexOf('"', h + 6)), text: textOf(fragment.slice(start, end)) };
+}
 const awardTitle = (lang, key) => `${lang === 'ro' ? 'Premiu' : 'Award'} de test ${key}`;
 const eventTitle = (lang) => `${lang === 'ro' ? 'Eveniment' : 'Event'} de test ev-test`;
 const nomTitle = (lang, key) => `${lang === 'ro' ? 'Nominalizare' : 'Nomination'} de test ${key}`;
@@ -102,7 +122,7 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
     { key: 'nom-d', kind: 'nomination', date: '2026-06-01' },
   ]);
   for (const [lang, L] of Object.entries(LANGS)) {
-    // Pagina principală: secțiune compactă, cele mai recente 3, link „Vezi toate” spre pagina Evenimente.
+    // Pagina principală: secțiune compactă, cele mai recente 3, link „Evenimente și premii →” (awards.eventsLink) spre pagina Evenimente.
     const home = read(dir, L.home);
     const section = home.match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
     assert.ok(section, `${lang}: secțiunea de premii pe pagina principală`);
@@ -111,7 +131,7 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
     for (const k of [awardTitle(lang, 'premiu-a'), nomTitle(lang, 'nom-b'), nomTitle(lang, 'nom-c')]) assert.ok(text.includes(k), `${lang}: ${k}`);
     assert.ok(!text.includes(nomTitle(lang, 'nom-d')), `${lang}: a patra intrare nu apare pe pagina principală`);
     assert.ok(text.includes(L.title), `${lang}: titlul secțiunii`);
-    assert.ok(section.includes(`<a href="${L.eventsPath}"`) && text.includes(L.viewAll), `${lang}: link „${L.viewAll}” spre ${L.eventsPath}`);
+    assert.equal(anchorTo(section, L.eventsPath), L.eventsLink, `${lang}: link „${L.eventsLink}” spre ${L.eventsPath} în secțiunea de premii`);
     assert.ok(section.indexOf(awardTitle(lang, 'premiu-a')) < section.indexOf(nomTitle(lang, 'nom-b')), `${lang}: cele mai noi primele`);
     assert.ok(!/position:\s*(?:fixed|sticky)|animation/i.test(section), `${lang}: nu e banner`);
 
@@ -223,10 +243,10 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.match(imgs[0], /srcset="[^"]*\.webp[^"]*"/);
     assert.match(imgs[0], /width="480"/);
     assert.match(imgs[0], /height="640"/);
-    // pagina principală: secțiunea compactă cu „Vezi toate”
+    // pagina principală: secțiunea compactă cu link spre pagina Evenimente
     const section = read(r.dir, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
     assert.ok(section, `${lang}: secțiunea pe pagina principală`);
-    assert.ok(section.includes(`<a href="${L.eventsPath}"`) && decode(section.replace(/<[^>]+>/g, ' ')).includes(L.viewAll), `${lang}: link spre ${L.eventsPath}`);
+    assert.equal(anchorTo(section, L.eventsPath), L.eventsLink, `${lang}: link „${L.eventsLink}” spre ${L.eventsPath} în secțiunea de premii`);
     // Singura secțiune de premii, imediat după hero și înaintea verticalelor/spațiilor; cardul Evenimente duce la pagină.
     const homeHtml = read(r.dir, L.home);
     assert.equal(homeHtml.split('id="premii"').length - 1, 1, `${lang}: un singur id="premii"`);
@@ -236,12 +256,18 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.ok(homeHtml.indexOf('id="hero"') < at, `${lang}: premiile după hero`);
     const cardStart = homeHtml.indexOf('data-interest="evenimente"');
     const evCard = homeHtml.slice(cardStart, homeHtml.indexOf('</article>', cardStart));
-    assert.ok(evCard.includes(`<a href="${L.eventsPath}"`) && decode(evCard.replace(/<[^>]+>/g, ' ')).includes(L.seeEvents), `${lang}: cardul Evenimente are link spre ${L.eventsPath}`);
+    assert.equal(anchorTo(evCard, L.eventsPath), L.seeEvents, `${lang}: cardul Evenimente: link „${L.seeEvents}” spre ${L.eventsPath}`);
     // Pagina Evenimente: cale înapoi acasă și contact direct.
     const evPage = read(r.dir, L.events);
     const evMain = evPage.slice(evPage.indexOf('<main'), evPage.indexOf('</main>'));
     assert.ok(evMain.includes(`<a href="${L.homePath}"`), `${lang}: breadcrumb spre acasă`);
-    assert.ok(decode(evMain.replace(/<[^>]+>/g, ' ')).includes(`← ${L.backHome}`) && evMain.includes('href="tel:+40746123553"') && evMain.includes('href="mailto:office@ai17hub.ro"'), `${lang}: „${L.backHome}”, telefon și email pe pagina Evenimente`);
+    const ctaStart = evMain.indexOf('id="events-cta-title"');
+    assert.ok(ctaStart > 0, `${lang}: blocul final`);
+    const cta = evMain.slice(ctaStart);
+    const back = anchorWithText(cta, L.backHome);
+    assert.ok(back, `${lang}: „${L.backHome}” în blocul final`);
+    assert.equal(back.href, L.homePath, `${lang}: „${L.backHome}” duce acasă`);
+    assert.ok(cta.includes('href="tel:+40746123553"') && cta.includes('href="mailto:office@ai17hub.ro"'), `${lang}: telefon și email în blocul final`);
     assert.equal([...section.matchAll(/<li /g)].length, 3, `${lang}: 3 intrări (SHARE + 2 premii)`);
     // JSON-LD: exact cele 2 premii câștigate, nu și SHARE
     for (const file of [L.home, L.events]) {

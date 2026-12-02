@@ -201,7 +201,7 @@ const MEASURE = `(() => {
     eventsDisplay: ev ? getComputedStyle(ev).display : null,
     eventsLeft: evr ? evr.left : null, eventsRight: evr ? evr.right : null, eventsW: evr ? evr.width : null,
     langLeft: lang.left, logoRight: logo.right,
-    eventsInA11yTree: ev ? ev.getClientRects().length > 0 : null,
+    eventsHasBoxes: ev ? ev.getClientRects().length > 0 : null,
   };
 })()`;
 
@@ -251,8 +251,8 @@ test('antetul are un singur rând: toate elementele pe aceeași linie, linkul �
       if (width >= 375) assert.ok(atTop.logoW >= MIN_LOGO, `${where}: logo-ul s-a strâns la ${atTop.logoW}px (minim ${MIN_LOGO}px)`);
       assert.ok(atTop.langLeft >= atTop.logoRight, `${where}: comutatorul de limbă se suprapune peste logo`);
       if (width < EVENTS_MIN) {
-        assert.equal(atTop.eventsDisplay, 'none', `${where}: linkul „Evenimente” trebuie să fie display: none (și din arborele de accesibilitate)`);
-        assert.equal(atTop.eventsInA11yTree, false, `${where}: linkul „Evenimente” are casete de randare`);
+        assert.equal(atTop.eventsDisplay, 'none', `${where}: linkul „Evenimente” trebuie să fie display: none`);
+        assert.equal(atTop.eventsHasBoxes, false, `${where}: linkul „Evenimente” nu trebuie să aibă casete de randare`);
         assert.equal(atTop.visibleCount, 3, `${where}: sub ${EVENTS_MIN}px sunt vizibile exact logo, comutator, buton`);
       } else {
         assert.notEqual(atTop.eventsDisplay, 'none', `${where}: linkul „Evenimente” trebuie vizibil`);

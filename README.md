@@ -37,6 +37,10 @@ node --test tests/*.test.mjs
 #                                                   # în browser real (Chrome/Chromium, CDP, fără dependențe noi; CHROME_PATH dacă nu e găsit):
 #                                                   # antetul real nu depășește --nav-h la 320–1440 px, pe /, /en/, /evenimente/, /en/events/.
 #                                                   # NU intră în `node --test tests/*.test.mjs` (cere dist/ și browser); NAV_H_REPORT=1 afișează tabelul
+#     pnpm build && node --test tests/recognition-browser.mjs
+#                                                   # în browser real (aceeași cerință: dist/ și Chrome/Chromium): secțiunea de premii de pe / și /en/ e vizibilă
+#                                                   # după un singur scroll pe telefon, e unică și duce la pagina Evenimente. Depinde de conținutul real din
+#                                                   # src/content/archive: cere cel puțin un premiu sau o nominalizare (fără ele secțiunea nu se randează)
 
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
 #    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)
