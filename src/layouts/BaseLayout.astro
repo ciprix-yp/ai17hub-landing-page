@@ -1,8 +1,8 @@
 ---
 import '../styles/global.css';
 import MotionToggle from '../components/MotionToggle.astro';
-import { firm } from '../lib/firm.js';
-import { t, alternateUrl, EN_ENABLED, type Lang } from '../lib/i18n';
+import { t, alternateUrl, type Lang } from '../lib/i18n';
+import { localBusiness, serializeJsonLd } from '../lib/seo';
 
 interface Props {
   /** Limba paginii (atributul `lang` și toate textele din layout). Implicit RO. */
@@ -40,40 +40,8 @@ const roURL = lang === 'ro' ? canonicalURL : altURL;
 const enURL = lang === 'en' ? canonicalURL : altURL;
 const altLocale = t(lang === 'ro' ? 'en' : 'ro', 'meta.ogLocale');
 
-// Entitatea juridică vine din src/lib/firm.js (o singură firmă pe tot site-ul).
-const jsonLd = JSON.stringify({
-  '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
-  // Aceeași entitate pe ambele limbi (id-ul apare doar când EN e deschis: două pagini descriu aceeași entitate).
-  ...(EN_ENABLED ? { '@id': 'https://ai17hub.ro/#business' } : {}),
-  name: t(lang, 'meta.schemaName'),
-  // Cele trei forme ale numelui, ca motoarele să le lege de aceeași entitate.
-  alternateName: ['AI17 HUB', 'Avram Iancu 17'],
-  description: t(lang, 'meta.schemaDescription'),
-  slogan: t(lang, 'hero.tagline'),
-  // Fișiere din public/ (verificate în teste).
-  image: 'https://ai17hub.ro/og-image.jpg',
-  logo: 'https://ai17hub.ro/logo.jpg',
-  url: lang === 'en' ? 'https://ai17hub.ro/en/' : 'https://ai17hub.ro/',
-  // Limbile firmei, nu ale paginii: ambele pe orice pagină când EN e deschis, doar româna când e închis.
-  knowsLanguage: EN_ENABLED ? ['ro', 'en'] : 'ro',
-  knowsAbout:
-    lang === 'en'
-      ? ['Business incubation', 'Building information modeling (BIM)', 'LiDAR', 'Urban intelligence', 'Energy efficiency']
-      : ['Incubare de afaceri', 'Building information modeling (BIM)', 'LIDAR', 'Urban Intelligence', 'Eficiență energetică'],
-  telephone: '+40 746 123 553',
-  email: 'office@ai17hub.ro',
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: t(lang, 'meta.schemaStreet'),
-    addressLocality: t(lang, 'meta.schemaLocality'),
-    addressCountry: 'RO',
-  },
-  parentOrganization: {
-    '@type': 'Organization',
-    name: firm('FIRMA_DENUMIRE'),
-  },
-}).replace(/</g, '\\u003c');
+// JSON-LD-ul vine din src/lib/seo.ts (firma din firm.js, contactul din contact.ts).
+const jsonLd = serializeJsonLd(localBusiness(lang));
 ---
 
 <!doctype html>

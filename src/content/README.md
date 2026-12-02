@@ -1,0 +1,10 @@
+# Conținut editorial
+
+Colecții: `pages`, `spaces`, `services`, `packages`, `partners`, `journal`, `incubatees` (schemele: `src/lib/content-schemas.ts`).
+
+- Un fișier pe limbă: `<cheie>.ro.md` și `<cheie>.en.md`. Cheia este numele fișierului fără sufixul de limbă; nu se scrie în frontmatter.
+- Fiecare cheie există în ambele limbi, în aceeași colecție.
+- Câmpuri comune: `slug` (kebab-case, fără diacritice, tradus), `title`, `description` (SEO, până la 300 de caractere).
+- Dacă cheia coincide cu o cheie din `src/i18n/routes.ts` (în `pages`, `spaces`, `services`), `slug` este ultimul segment al rutei din hartă.
+- Imaginile se pun în `src/assets/uploads/` și se referă relativ (`../../assets/uploads/<fișier>`).
+- Validarea încrucișată: `validateContent` din `src/lib/content-validate.ts` (rulată de `getContent` din `src/lib/content.ts`).
