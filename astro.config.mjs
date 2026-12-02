@@ -5,6 +5,11 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
 import { ROUTE_KEYS, isDynamicRoute, isLive, pathFor } from './src/i18n/routes.ts';
+import { parseStage } from './src/lib/site-stage.js';
+import { cmsAdminIntegration } from './scripts/cms-admin-integration.mjs';
+
+// Etapa (production | preview); o valoare necunoscuta opreste build-ul (fail-closed).
+const STAGE = parseStage(process.env.PUBLIC_SITE_STAGE);
 
 // Perechile RO ↔ EN (azi paginile legale; unele au slug-uri diferite, deci integrarea sitemap, care potrivește după
 // cale fără prefixul de limbă, nu le leagă singură). Se deduc din harta `src/i18n/routes.ts`: chei statice `live` în
@@ -59,6 +64,8 @@ export default defineConfig({
         },
       },
     },
+    // Editorul CMS (cms/admin/ -> dist/admin/) doar pe `preview`; pe productie pica daca dist/admin exista.
+    cmsAdminIntegration(STAGE),
   ],
   vite: {
     plugins: [tailwindcss()],

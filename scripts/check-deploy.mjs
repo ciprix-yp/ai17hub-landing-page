@@ -10,6 +10,9 @@
 // Cere si dist/en/index.html (ALLOW_NO_EN=1, dat constient la rulare, accepta un build fara engleza) si
 // functions/api/lead.js in directorul curent (ruleaza din radacina repo-ului).
 // Nu afiseaza valori de chei. DIST_DIR (optional) schimba folderul verificat (folosit de teste).
+// Opreste si artefactul cu urme ale editorului CMS (dist/admin, marcaje decap-cms, /api/cms, ai-text, cms/admin,
+// fisier config.yml) si mediul cu PUBLIC_SITE_STAGE setat la altceva decat production/gol: CMS-ul traieste doar pe
+// stage `preview`. Functiile functions/api/cms/ NU se verifica aici (se gardeaza la runtime, cu isPreviewRuntime).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptyFirmFields, firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
@@ -30,9 +33,45 @@ const testOverrides = Object.keys(process.env).filter((name) => name === 'AI17_F
 if (testOverrides.length > 0) {
   fail(`in mediu sunt setate override-uri de test pentru datele firmei (${testOverrides.join(', ')}); scoate-le si reconstruieste.`);
 }
+// Etapa: doar production (sau gol) merge in productie. `preview` e zona de test cu editorul CMS; o valoare
+// necunoscuta e tratata la fel (fail-closed). Nu afiseaza valoarea.
+const stageValue = process.env.PUBLIC_SITE_STAGE ?? '';
+if (stageValue !== '' && stageValue !== 'production') {
+  fail('PUBLIC_SITE_STAGE este setat la altceva decat production (preview sau valoare necunoscuta); un artefact de productie se construieste fara el.');
+}
 if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
 if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
 if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm build.`);
+
+// Editorul CMS nu are voie in productie: nici dist/admin, nici marcajele lui in fisierele publicate.
+if (existsSync(join(distDir, 'admin'))) {
+  fail(`exista ${join(distDir, 'admin')}: editorul CMS e doar pentru stage preview; reconstruieste fara PUBLIC_SITE_STAGE.`);
+}
+// `ai-text` (widgetul) cu margini, ca sa nu prinda cuvinte care il contin (ex. "mai-text").
+const CMS_MARKERS = [
+  { name: 'decap-cms', re: /decap-cms/ },
+  { name: '/api/cms', re: /\/api\/cms/ },
+  { name: 'ai-text', re: /(?<![\w-])ai-text(?![\w-])/ },
+  { name: 'cms/admin', re: /cms\/admin/ },
+];
+/** @param {string} dir @returns {string[]} toate fisierele, recursiv */
+function allFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    return entry.isDirectory() ? allFiles(full) : [full];
+  });
+}
+const cmsTraces = [];
+for (const file of allFiles(distDir)) {
+  if (/(^|[\\/])config\.yml$/.test(file)) cmsTraces.push(`${file}: fisier config.yml`);
+  if (!/\.(html|js|yml|json|txt)$/.test(file)) continue;
+  const text = readFileSync(file, 'utf8');
+  const hit = CMS_MARKERS.filter(({ re }) => re.test(text)).map(({ name }) => name);
+  if (hit.length > 0) cmsTraces.push(`${file}: ${hit.join(' ')}`);
+}
+if (cmsTraces.length > 0) {
+  fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview); reconstruieste fara PUBLIC_SITE_STAGE:\n  ${cmsTraces.join('\n  ')}`);
+}
 
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);
 // un deploy din alt director ar publica site-ul fara formular.

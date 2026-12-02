@@ -28,7 +28,7 @@ export const FILLED = {
 export function build({ production = false, filled = false, real = false, extraEnv = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ai17-legal-'));
   const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: TEST_KEY };
-  for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_EN_ENABLED') delete env[k];
+  for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_EN_ENABLED' || k === 'PUBLIC_SITE_STAGE') delete env[k];
   Object.assign(env, extraEnv);
   delete env.CF_PAGES;
   delete env.CF_PAGES_BRANCH;

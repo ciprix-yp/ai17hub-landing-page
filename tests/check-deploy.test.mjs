@@ -311,3 +311,59 @@ test('emptyFirmFields pe valori sintetice (independent de continutul real): gol,
     for (const f of FIRM_FIELDS) delete process.env[`FIRM_${f}`];
   }
 });
+
+// Editorul CMS (stage preview) nu are voie in artefactul de productie.
+test('PUBLIC_SITE_STAGE=preview (sau valoare necunoscuta) in mediu => esec; production/gol => ok', () => {
+  for (const stage of ['preview', 'weird']) {
+    const r = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, PUBLIC_SITE_STAGE: stage });
+    assert.equal(r.code, 1, stage);
+    assert.match(r.out, /PUBLIC_SITE_STAGE/);
+    assert.ok(!r.out.includes('weird'), 'nu afiseaza valoarea');
+  }
+  for (const stage of ['production', '']) {
+    assert.equal(run({ 'a.js': REAL_KEY }, { ...PAGES_OK, PUBLIC_SITE_STAGE: stage }).code, 0, `stage=${JSON.stringify(stage)}`);
+  }
+});
+
+test('dist/admin prezent (orice fisier) => esec, numeste calea', () => {
+  const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'admin/index.html': '<p>x</p>' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /admin/);
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, { 'admin/x.bin': 'x' }).code, 1);
+});
+
+test('marcaj CMS in js/html/json/txt/yml din dist => esec, numeste fisierul', () => {
+  for (const marker of ['decap-cms', '/api/cms', 'ai-text', 'cms/admin']) {
+    const inJs = run({ 'a.js': REAL_KEY, 'cms.js': `var w="${marker}";` }, PAGES_OK);
+    assert.equal(inJs.code, 1, `js: ${marker}`);
+    assert.match(inJs.out, /cms\.js/);
+    assert.match(inJs.out, new RegExp(marker.replace(/[/]/g, '\\/')));
+    for (const file of ['p/index.html', 'm.json', 'n.txt', 'c.yml']) {
+      const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { [file]: `x ${marker} y` });
+      assert.equal(r.code, 1, `${file}: ${marker}`);
+      assert.ok(r.out.includes(file), `numeste ${file}`);
+    }
+  }
+});
+
+test('fisier config.yml oriunde in dist => esec (chiar si gol)', () => {
+  const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'x/config.yml': '' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /x[\\/]config\.yml/);
+});
+
+test('fara fals pozitiv: cuvinte apropiate de marcaje nu opresc deploy-ul', () => {
+  const r = run(
+    { 'a.js': `${REAL_KEY} mai-text; ai-texts; ai-text-x; decap cms; api/cms` },
+    PAGES_OK,
+    { 'p/index.html': '<p class="mai-text">cms admin, /api/lead</p>', 'e/config.yaml.txt': 'x' },
+  );
+  assert.equal(r.code, 0, r.out);
+});
+
+test('mutatie: fara verificarea dist/admin si a marcajelor, un dist cu CMS trece', () => {
+  const mutant = SCRIPT_SRC.replace("existsSync(join(distDir, 'admin'))", 'false').replace('cmsTraces.length > 0', 'false');
+  assert.notEqual(mutant, SCRIPT_SRC);
+  const r = run({ 'a.js': `${REAL_KEY} decap-cms` }, PAGES_OK, { 'admin/index.html': 'x' }, { script: mutant });
+  assert.equal(r.code, 0);
+});
