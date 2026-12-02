@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { readdirSync, readFileSync } from 'node:fs';
-import { handleAuth, handleCallback, handleRewrite, scriptSafeJson, successPage, allowedOrigin, timingSafeEqual } from '../server/cms-oauth.js';
+import { CMS_SANDBOX_ORIGIN, handleAuth, handleCallback, handleRewrite, scriptSafeJson, successPage, allowedOrigin, timingSafeEqual } from '../server/cms-oauth.js';
 
 const ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
 const SECRET = 'test-client-secret-9f8e7d6c5b4a';
@@ -102,15 +102,25 @@ test('metode: auth/callback doar GET (405 cu Allow), rewrite doar POST', async (
 
 // ---------- origine ----------
 
-test('origine: acceptate pages.dev (un nivel) si localhost / 127.0.0.1', () => {
+test('origine: acceptate sandbox-ul exact si localhost / 127.0.0.1', () => {
   assert.equal(allowedOrigin(req('/x'))?.origin, ORIGIN);
   assert.equal(allowedOrigin(req('/x', { origin: 'http://localhost:8788' }))?.origin, 'http://localhost:8788');
   assert.equal(allowedOrigin(req('/x', { origin: 'http://127.0.0.1:8788' }))?.local, true);
   assert.equal(allowedOrigin(req('/x', { origin: 'https://localhost' }))?.local, true);
 });
 
-test('origine: respinse (sufix strain, doua niveluri, http pe non-localhost, port, alte domenii)', async () => {
+test('origine: CMS_SANDBOX_ORIGIN coincide cu base_url din config.yml', () => {
+  const config = readFileSync(new URL('../cms/admin/config.yml', import.meta.url), 'utf8');
+  assert.equal(/^\s+base_url:\s*(\S+)\s*$/m.exec(config)[1], CMS_SANDBOX_ORIGIN);
+  assert.equal(ORIGIN, CMS_SANDBOX_ORIGIN);
+});
+
+test('origine: respinse (alte subdomenii si hash-uri de deployment, sufix strain, doua niveluri, http, port, alte domenii)', async () => {
   const bad = [
+    'https://abc123de.ai17hub-landing-page.pages.dev',
+    'https://feat-cms-decap.ai17hub-landing-page.pages.dev',
+    'https://cms-sandbox2.ai17hub-landing-page.pages.dev',
+    'https://dependabot-npm.ai17hub-landing-page.pages.dev',
     'https://evil.ai17hub-landing-page.pages.dev.evil.com',
     'https://a.b.ai17hub-landing-page.pages.dev',
     'https://ai17hub-landing-page.pages.dev',
@@ -171,11 +181,11 @@ test('auth: cookie __Host- cu atributele cerute; valoare state.expira.HMAC', asy
   const r = await handleAuth(req('/api/cms/auth?provider=github'), ENV, baseDeps());
   const c = cookieOf(r);
   assert.match(c, /^__Host-cms_oauth_state=/);
-  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=600']) assert.ok(c.includes(attr), attr);
+  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=300']) assert.ok(c.includes(attr), attr);
   assert.ok(!/Domain=/i.test(c));
   const [state, expires, mac] = cookieValue(r).split('.');
   assert.equal(state, stateOf(r));
-  assert.equal(Number(expires), NOW + 600_000);
+  assert.equal(Number(expires), NOW + 300_000);
   assert.match(mac, /^[A-Za-z0-9_-]{43}$/);
   assert.ok(!c.includes(SECRET));
 });
@@ -335,10 +345,10 @@ test('callback: cookie expirat, cookie semnat cu alt secret, MAC alterat => 400'
   const { state, cookie } = await startAuth();
   const never = async () => assert.fail('nu trebuie apelat GitHub');
   // expirat
-  const expired = await callback(state, cookie, { fetch: never, now: NOW + 600_001 });
+  const expired = await callback(state, cookie, { fetch: never, now: NOW + 300_001 });
   assert.equal(expired.status, 400);
   // chiar la limita: valid pana la expirare exclusiv
-  const edge = await callback(state, cookie, { now: NOW + 599_999 });
+  const edge = await callback(state, cookie, { now: NOW + 299_999 });
   assert.equal(edge.status, 200);
   // alt secret
   const forged = await startAuth({ ...ENV, GITHUB_OAUTH_CLIENT_SECRET: 'alt-secret' });

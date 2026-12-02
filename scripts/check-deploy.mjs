@@ -65,8 +65,8 @@ function allFiles(dir) {
 }
 const cmsTraces = [];
 for (const file of allFiles(distDir)) {
-  if (/(^|[\\/])config\.yml$/.test(file)) cmsTraces.push(`${file}: fisier config.yml`);
-  if (!/\.(html|js|yml|json|txt)$/.test(file)) continue;
+  if (/(^|[\\/])config\.ya?ml$/.test(file)) cmsTraces.push(`${file}: fisier config.yml`);
+  if (!/\.(html|js|mjs|css|yml|yaml|json|txt|xml|svg|webmanifest)$/.test(file)) continue;
   const text = readFileSync(file, 'utf8');
   const hit = CMS_MARKERS.filter(({ re }) => re.test(text)).map(({ name }) => name);
   if (hit.length > 0) cmsTraces.push(`${file}: ${hit.join(' ')}`);

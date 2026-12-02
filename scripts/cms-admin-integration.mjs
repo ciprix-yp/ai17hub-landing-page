@@ -2,7 +2,7 @@
 // Sursele nu stau in public/, ca sa nu ajunga in productie din greseala.
 //
 // - production: nu copiaza nimic; daca dist/admin exista oricum (ex. public/admin aparut din greseala), build-ul pica.
-// - preview: copiaza cms/admin/** in dist/admin/ (daca directorul sursa exista) si bundle-ul Decap din
+// - preview: copiaza cms/admin/** in dist/admin/ (arunca daca directorul sursa lipseste) si bundle-ul Decap din
 //   node_modules/decap-cms/dist/ in dist/admin/decap/ (doar ce serveste editorul: decap-cms.js, chunk-urile
 //   `<n>.decap-cms.js`, fisierele .wasm si licenta; fara .map si fara duplicatul `cms.js`). Daca pachetul lipseste,
 //   build-ul arunca: un preview fara editor nu are rost. `dir` vine din hook, deci merge si cu --outDir.
@@ -11,7 +11,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const DEFAULT_SOURCE = fileURLToPath(new URL('../cms/admin/', import.meta.url));
 
@@ -54,9 +54,16 @@ export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE, decapDi
         if (!existsSync(join(bundle, 'decap-cms.js'))) {
           throw new Error('cms-admin: lipseste decap-cms.js din pachetul decap-cms; reinstaleaza dependentele.');
         }
-        if (existsSync(sourceDir)) await cp(sourceDir, target, { recursive: true });
+        if (!existsSync(sourceDir)) {
+          throw new Error('cms-admin: lipseste directorul cms/admin/ (index.html, config.yml, widgets.js); un build preview nu are rost fara editor.');
+        }
+        await cp(sourceDir, target, { recursive: true });
         const decapTarget = join(target, 'decap');
-        await cp(bundle, decapTarget, { recursive: true, filter: (src) => src === bundle || DECAP_FILE.test(src.slice(bundle.length + 1)) });
+        const root = resolve(bundle);
+        await cp(root, decapTarget, { recursive: true, filter: (src) => resolve(src) === root || DECAP_FILE.test(relative(root, src)) });
+        if (!existsSync(join(decapTarget, 'decap-cms.js'))) {
+          throw new Error('cms-admin: dupa copiere lipseste dist/admin/decap/decap-cms.js; build preview oprit.');
+        }
         const copied = readdirSync(decapTarget);
         const biggest = Math.max(...copied.map((name) => statSync(join(decapTarget, name)).size));
         if (biggest >= MAX_FILE_BYTES) {

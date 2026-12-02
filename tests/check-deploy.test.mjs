@@ -346,6 +346,26 @@ test('marcaj CMS in js/html/json/txt/yml din dist => esec, numeste fisierul', ()
   }
 });
 
+test('marcaj CMS si in mjs/css/yaml/xml/svg/webmanifest => esec, numeste fisierul', () => {
+  for (const file of ['m.mjs', 's.css', 'c.yaml', 'sitemap.xml', 'i.svg', 'site.webmanifest']) {
+    const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { [file]: 'x decap-cms y' });
+    assert.equal(r.code, 1, file);
+    assert.ok(r.out.includes(file), `numeste ${file}`);
+  }
+});
+
+test('fisier config.yaml (nu doar config.yml) oriunde in dist => esec', () => {
+  const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'x/config.yaml': '' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /x[\\/]config\.yaml/);
+});
+
+test('mutatie: fara config\\.ya?ml si fara extensiile noi, un dist cu ele trece', () => {
+  const mutant = SCRIPT_SRC.replace('config\\.ya?ml$', 'config\\.yml$').replace('|mjs|css|yml|yaml|json|txt|xml|svg|webmanifest', '|js|yml|json|txt');
+  assert.notEqual(mutant, SCRIPT_SRC);
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, { 'x/config.yaml': '', 'm.mjs': 'decap-cms' }, { script: mutant }).code, 0);
+});
+
 test('fisier config.yml oriunde in dist => esec (chiar si gol)', () => {
   const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'x/config.yml': '' });
   assert.equal(r.code, 1);

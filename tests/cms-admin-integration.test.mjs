@@ -50,11 +50,33 @@ test('preview: copiaza in dist/admin/decap doar ce serveste editorul (fara .map,
   assert.deepEqual(readdirSync(join(out, 'admin', 'decap')).sort(), ['103.decap-cms.js', 'abc123.wasm', 'decap-cms.js', 'decap-cms.js.LICENSE.txt']);
 });
 
-test('preview fara director sursa al editorului: copiaza totusi bundle-ul si nu arunca', async (t) => {
+test('preview fara director sursa al editorului: arunca, fara a produce dist/admin', async (t) => {
   const { src, out, decap, dir } = sandbox(t);
-  await done(cmsAdminIntegration('preview', { sourceDir: join(src, 'nu-exista'), decapDist: decap }), dir);
-  assert.ok(!existsSync(join(out, 'admin', 'index.html')));
-  assert.ok(existsSync(join(out, 'admin', 'decap', 'decap-cms.js')));
+  await assert.rejects(done(cmsAdminIntegration('preview', { sourceDir: join(src, 'nu-exista'), decapDist: decap }), dir), /cms\/admin/);
+  assert.ok(!existsSync(join(out, 'admin')));
+});
+
+test('preview: decapDist cu slash final se normalizeaza (se copiaza aceleasi fisiere)', async (t) => {
+  const { src, out, decap, dir } = sandbox(t);
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: `${decap}/` }), dir);
+  assert.deepEqual(readdirSync(join(out, 'admin', 'decap')).sort(), ['103.decap-cms.js', 'abc123.wasm', 'decap-cms.js', 'decap-cms.js.LICENSE.txt']);
+});
+
+test('preview: un fisier din bundle de 25 MiB sau mai mare opreste build-ul', async (t) => {
+  const { src, decap, dir } = sandbox(t);
+  writeFileSync(join(decap, '103.decap-cms.js'), Buffer.alloc(25 * 1024 * 1024));
+  await assert.rejects(done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir), /25 MiB/);
+  // chiar sub limita trece
+  writeFileSync(join(decap, '103.decap-cms.js'), Buffer.alloc(25 * 1024 * 1024 - 1));
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+});
+
+test('preview: bundle fara decap-cms.js (doar chunk-uri) arunca', async (t) => {
+  const { src, out, dir } = sandbox(t);
+  const empty = join(out, '..', 'bundle-gol');
+  mkdirSync(empty);
+  writeFileSync(join(empty, '103.decap-cms.js'), 'x');
+  await assert.rejects(done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: empty }), dir), /decap-cms\.js/);
 });
 
 test('preview cu bundle Decap lipsa: arunca cu mesaj clar', async (t) => {

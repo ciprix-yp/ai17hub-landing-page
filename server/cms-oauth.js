@@ -11,10 +11,11 @@
 // - Nu se logheaza niciodata token, cod, secret sau corpul raspunsului GitHub: doar motive scurte, fixe.
 import { isPreviewRuntime } from '../src/lib/site-stage.js';
 
-const PAGES_HOST = /^[a-z0-9-]+\.ai17hub-landing-page\.pages\.dev$/;
+/** Singura origine publica permisa (sandbox); aceeasi valoare ca `backend.base_url` din cms/admin/config.yml (test de coerenta). */
+export const CMS_SANDBOX_ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
 const STATE_LABEL = 'cms-oauth-state-v1';
-const STATE_TTL_MS = 600_000;
+const STATE_TTL_MS = 300_000;
 const COOKIE_HOST = '__Host-cms_oauth_state';
 const COOKIE_LOCAL = 'cms_oauth_state';
 const CODE_RE = /^[A-Za-z0-9_-]{1,256}$/;
@@ -71,7 +72,7 @@ const errorPage = (status, extra = {}) =>
 // ---------- origine si garda ----------
 
 /**
- * Originea cererii, validata: `https://<un nivel>.ai17hub-landing-page.pages.dev` sau http(s)://localhost / 127.0.0.1.
+ * Originea cererii, validata: EXACT CMS_SANDBOX_ORIGIN sau http(s)://localhost / 127.0.0.1 (dezvoltare locala).
  * Se foloseste doar request.url (nu headerele). Intoarce null daca nu e permisa.
  * @param {Request} request
  * @returns {{ origin: string, local: boolean } | null}
@@ -86,7 +87,7 @@ export function allowedOrigin(request) {
   if (LOCAL_HOSTS.includes(url.hostname)) {
     return url.protocol === 'http:' || url.protocol === 'https:' ? { origin: url.origin, local: true } : null;
   }
-  if (url.protocol === 'https:' && url.port === '' && PAGES_HOST.test(url.hostname)) return { origin: url.origin, local: false };
+  if (url.origin === CMS_SANDBOX_ORIGIN) return { origin: url.origin, local: false };
   return null;
 }
 
@@ -204,7 +205,7 @@ export async function handleAuth(request, env, overrides = {}) {
     status: 302,
     headers: securityHeaders({
       Location: target.toString(),
-      'Set-Cookie': cookieHeader(cookieName(g.local, g.origin), `${state}.${expires}.${mac}`, { maxAge: 600, secure }),
+      'Set-Cookie': cookieHeader(cookieName(g.local, g.origin), `${state}.${expires}.${mac}`, { maxAge: STATE_TTL_MS / 1000, secure }),
     }),
   });
 }
