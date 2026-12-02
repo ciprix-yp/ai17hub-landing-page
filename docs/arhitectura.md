@@ -41,7 +41,7 @@ Notificarea la `office@` rămâne paralelă cu fluxul din outbox. n8n nu stă pe
 
 ## Harta de rute, JSON-LD și conținut
 
-- **Harta de rute** `src/i18n/routes.ts`: cheie, adresa RO, adresa EN și starea per limbă (`live` sau `planned`), cu `pathFor`, `alternatesFor` și `keyForPath`. Adresele sunt înghețate printr-un snapshot în `tests/routes.test.mjs`; orice schimbare cere redirect 301. Paginile `planned` nu generează rute și nu intră în sitemap. Hreflang, comutatorul de limbă, sitemap-ul și rutele EN citesc din hartă.
+- **Harta de rute** `src/i18n/routes.ts`: cheie, adresa RO, adresa EN și starea per limbă (`live` sau `planned`), cu `pathFor`, `alternatesFor` și `keyForPath` (statice înaintea celor dinamice). `alternateUrl` folosește `alternatesFor` și întoarce `null` pentru 404, rute dinamice (perechile lor vin din conținut), limbă nepotrivită sau când vreuna din variante e `planned`. Adresele sunt înghețate printr-un snapshot în `tests/routes.test.mjs`; orice schimbare cere redirect 301. Paginile `planned` nu generează rute și nu intră în sitemap. Hreflang, comutatorul de limbă, sitemap-ul și rutele EN citesc din hartă.
 - **JSON-LD**: constructorii din `src/lib/seo.ts`; datele de contact public vin din `src/lib/contact.ts`.
 - **Colecțiile de conținut** (`src/content.config.ts`, `src/lib/content-schemas.ts`, `src/lib/content-validate.ts`, `src/lib/content.ts`): fișiere `<cheie>.ro.md` și `<cheie>.en.md`, cu `slug` în frontmatter; limba și cheia derivă din numele fișierului. Validatorul (chei în ambele limbi, slug-uri valide, unice și egale cu cele din hartă) rulează prin `getContent`. Imaginile stau în `src/assets/uploads/`.
 

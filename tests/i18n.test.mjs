@@ -194,6 +194,10 @@ test('i18n: t() și helperii de marcaje', () => {
   assert.equal(alternateUrl('en', '/en/legal/privacy/'), '/legal/confidentialitate/');
   assert.equal(alternateUrl('en', '/en/legal/cookies'), '/legal/cookies/');
   assert.equal(alternateUrl('en', '/en/legal/terms/'), null);
+  // Rutele dinamice: perechea vine din conținut (slug-uri traduse), nu din hartă => null.
+  assert.equal(alternateUrl('ro', '/evenimente/x/'), null);
+  assert.equal(alternateUrl('en', '/en/events/x/'), null);
+  assert.equal(alternateUrl('ro', '/jurnal/a-1/'), null);
   // Adresa trebuie să aparțină limbii cerute: o cale EN cu lang=ro (sau invers) nu are alternată.
   assert.equal(alternateUrl('ro', '/en/'), null);
   assert.equal(alternateUrl('en', '/'), null);

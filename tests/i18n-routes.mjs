@@ -319,6 +319,8 @@ test('EN deschis: hreflang și sitemap urmează harta de rute (doar rutele live;
   for (const { key, path } of routes) {
     const html = read(dir, file(path));
     const alt = alternatesFor(key);
+    // `alternatesFor` listează și varianta singură (ex. termeni: doar ro + x-default); pagina emite hreflang
+    // doar când ambele variante sunt live (altfel `alternateUrl` dă null), deci așteptarea e `{}`.
     const expected = alt.ro && alt.en ? Object.fromEntries(Object.entries(alt).map(([l, p]) => [l, `https://ai17hub.ro${p}`])) : {};
     assert.deepEqual(alternates(html), expected, `${path}: hreflang`);
     assert.ok(html.includes(`<link rel="canonical" href="https://ai17hub.ro${path}">`), `${path}: canonical`);

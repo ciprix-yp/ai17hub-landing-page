@@ -142,3 +142,31 @@ test('rutele EN live (statice) au o ramură în catch-all; altfel ar randa pagin
     assert.ok(src.includes(`key === '${key}'`), `ruta EN live „${key}” nu are ramură în src/pages/en/[...slug].astro: ar randa pagina principală`);
   }
 });
+
+test('keyForPath: două treceri, rutele statice au prioritate; pathFor respinge slug-uri care ar coliziona cu o rută statică', () => {
+  // Toate adresele statice din hartă se rezolvă la ele însele, nu la o rută dinamică cu același prefix.
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ['ro', 'en']) {
+      const { path } = ROUTES[key][lang];
+      if (path.includes('{slug}')) continue;
+      const got = keyForPath(path);
+      assert.deepEqual(got, { key, lang }, `${key}/${lang}: ${path}`);
+      assert.equal(got.slug, undefined);
+    }
+  }
+  // Lista derivată din hartă: niciun slug generat dintr-o adresă statică de sub prefixul unei rute dinamice nu e acceptat.
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ['ro', 'en']) {
+      const dyn = ROUTES[key][lang].path;
+      if (!dyn.includes('{slug}')) continue;
+      const [prefix] = dyn.split('{slug}');
+      for (const other of ROUTE_KEYS) {
+        const sp = ROUTES[other][lang].path;
+        if (sp.includes('{slug}') || !sp.startsWith(prefix) || sp === prefix) continue;
+        const slug = sp.slice(prefix.length).replace(/\/$/, '');
+        if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) assert.throws(() => pathFor(key, lang, { slug }), /coliziona/, `${key}/${lang}: ${slug}`);
+      }
+    }
+  }
+  assert.equal(pathFor('event', 'ro', { slug: 'x' }), '/evenimente/x/');
+});

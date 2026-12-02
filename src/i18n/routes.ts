@@ -7,7 +7,8 @@
 // - `planned`: adresa e rezervată, dar nu se generează nicio rută și nu apare în sitemap.
 // - Rutele dinamice au un placeholder `{slug}` (vezi `pathFor`, `keyForPath`).
 //
-// Fără importuri: `RouteLang` are aceeași valoare ca `Lang` din `lib/i18n.ts` (structural compatibile),
+// Fără importuri și fără `astro:*`: fișierul e importat și din `astro.config.mjs` (Node simplu, la încărcarea
+// configului). `RouteLang` are aceeași valoare ca `Lang` din `lib/i18n.ts` (structural compatibile),
 // ca modulul să rămână fără dependențe circulare.
 
 export type RouteLang = 'ro' | 'en';
@@ -83,8 +84,20 @@ export function pathFor(key: RouteKey, lang: RouteLang, params: RouteParams = {}
   if (slug === undefined || !SLUG_RE.test(slug)) {
     throw new Error(`Ruta "${key}" cere un slug valid (litere mici, cifre, cratimă); primit: ${String(slug)}`);
   }
-  return path.replace(PLACEHOLDER, slug);
+  const out = path.replace(PLACEHOLDER, slug);
+  // Un slug care ar da adresa unei rute statice ar fi ambiguu; lista adreselor statice vine din hartă.
+  if (STATIC_PATHS.has(`${lang}\0${trimSlash(out)}`)) {
+    throw new Error(`Slug-ul „${slug}” din ruta "${key}" coliziona cu o rută statică (${out})`);
+  }
+  return out;
 }
+
+/** Adresele statice (fără `{slug}`) ale hărții, pe limbă, fără slash final; folosite la detectarea coliziunilor. */
+const STATIC_PATHS: ReadonlySet<string> = new Set(
+  ROUTE_KEYS.flatMap((key) =>
+    ROUTE_LANGS.filter((lang) => !isDynamic(ROUTES[key][lang].path)).map((lang) => `${lang}\0${trimSlash(ROUTES[key][lang].path)}`),
+  ),
+);
 
 export const isDynamicRoute = (key: RouteKey): boolean => isDynamic(ROUTES[key].ro.path);
 
@@ -129,16 +142,20 @@ export interface MatchedRoute {
 /**
  * Inversa lui `pathFor`: cheia, limba și (la rute dinamice) slug-ul unei adrese; `null` dacă nu o recunoaște.
  * Tolerantă la slash final lipsă sau în plus. Nu ține cont de stare (recunoaște și rutele `planned`).
+ * Prioritate: două treceri, întâi rutele statice (potrivire exactă), apoi cele dinamice; o rută statică
+ * câștigă întotdeauna în fața uneia dinamice cu același prefix.
  */
 export function keyForPath(path: string): MatchedRoute | null {
   const target = trimSlash(path);
   for (const key of ROUTE_KEYS) {
     for (const lang of ROUTE_LANGS) {
+      if (!isDynamic(ROUTES[key][lang].path) && trimSlash(ROUTES[key][lang].path) === target) return { key, lang };
+    }
+  }
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ROUTE_LANGS) {
       const pattern = trimSlash(ROUTES[key][lang].path);
-      if (!isDynamic(pattern)) {
-        if (pattern === target) return { key, lang };
-        continue;
-      }
+      if (!isDynamic(pattern)) continue;
       const [prefix] = pattern.split(PLACEHOLDER);
       if (!target.startsWith(prefix)) continue;
       const slug = target.slice(prefix.length);

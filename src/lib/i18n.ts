@@ -9,7 +9,7 @@
 import roJson from '../i18n/ro.json' with { type: 'json' };
 import enJson from '../i18n/en.json' with { type: 'json' };
 
-import { isLive, keyForPath, pathFor } from '../i18n/routes.ts';
+import { alternatesFor, isLive, keyForPath, pathFor } from '../i18n/routes.ts';
 
 export type Lang = 'ro' | 'en';
 export const LANGS: readonly Lang[] = ['ro', 'en'];
@@ -122,7 +122,8 @@ export function alternateUrl(lang: Lang, pathname: string): string | null {
   if (!EN_ENABLED) return null;
   const match = keyForPath(pathname);
   if (match === null || match.lang !== lang || match.key === '404') return null;
-  const other: Lang = lang === 'ro' ? 'en' : 'ro';
-  if (!isLive(match.key, lang) || !isLive(match.key, other)) return null;
-  return pathFor(match.key, other, match.slug === undefined ? {} : { slug: match.slug });
+  // Rutele dinamice: slug-urile sunt traduse, deci perechea se rezolvă din conținut (Etapa 1), nu din hartă.
+  if (match.slug !== undefined) return null;
+  if (!isLive(match.key, lang)) return null;
+  return alternatesFor(match.key)[lang === 'ro' ? 'en' : 'ro'] ?? null;
 }

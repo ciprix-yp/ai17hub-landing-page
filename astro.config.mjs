@@ -6,11 +6,12 @@ import tailwindcss from '@tailwindcss/vite';
 
 import { ROUTE_KEYS, isDynamicRoute, isLive, pathFor } from './src/i18n/routes.ts';
 
-// Perechile RO ↔ EN cu slug-uri diferite (paginile legale) nu sunt legate de integrarea sitemap (potrivește după
-// cale, fără prefixul de limbă). Se deduc din harta `src/i18n/routes.ts`: chei statice `live` în ambele limbi,
-// fără pagina principală (o leagă integrarea singură) și fără 404 (nu intră în sitemap).
+// Perechile RO ↔ EN (azi paginile legale; unele au slug-uri diferite, deci integrarea sitemap, care potrivește după
+// cale fără prefixul de limbă, nu le leagă singură). Se deduc din harta `src/i18n/routes.ts`: chei statice `live` în
+// ambele limbi, fără pagina principală (o leagă integrarea singură) și fără 404 (nu intră în sitemap). Rutele
+// dinamice sunt excluse până la prima rută dinamică live (perechile lor vin din conținut).
 const SITE = 'https://ai17hub.ro';
-const LEGAL_PAIRS = ROUTE_KEYS.filter(
+const BILINGUAL_PAIRS = ROUTE_KEYS.filter(
   (key) => key !== 'home' && key !== '404' && !isDynamicRoute(key) && isLive(key, 'ro') && isLive(key, 'en'),
 ).map((key) => [`${SITE}${pathFor(key, 'ro')}`, `${SITE}${pathFor(key, 'en')}`]);
 // Paginile care ajung în sitemap (le notează `filter`, care rulează înaintea `serialize`): un alternate se emite doar
@@ -18,7 +19,7 @@ const LEGAL_PAIRS = ROUTE_KEYS.filter(
 const emitted = new Set();
 
 export default defineConfig({
-  site: 'https://ai17hub.ro',
+  site: SITE,
   output: 'static',
   // Astro 7 compression drops spaces between words and inline elements
   // (visible in innerText); keep the markup whitespace as authored.
@@ -35,7 +36,7 @@ export default defineConfig({
       },
       // Alternate (xhtml:link) între paginile legale cu slug-uri diferite.
       serialize: (item) => {
-        const pair = LEGAL_PAIRS.find(([ro, en]) => item.url === ro || item.url === en);
+        const pair = BILINGUAL_PAIRS.find(([ro, en]) => item.url === ro || item.url === en);
         if (pair?.every((url) => emitted.has(url))) {
           item.links = [
             { url: pair[0], lang: 'ro' },

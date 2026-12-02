@@ -25,9 +25,14 @@ export function getStaticPaths() {
 const { slug } = Astro.params;
 const match = keyForPath(slug === undefined ? pathFor('home', 'en') : `/en/${slug}`);
 const key: RouteKey | undefined = match?.key;
+// Orice rută EN `live` din hartă trebuie să aibă aici o pagină; altfel build-ul pică, nu se afișează pagina principală.
+if (!['404', 'privacy', 'cookies', 'home'].includes(key ?? '')) {
+  throw new Error(`Ruta EN „${slug ?? '/'}” e live în harta de rute, dar nu are pagină în [...slug].astro`);
+}
 ---
 
 {key === '404' ? <NotFoundPage lang="en" />
   : key === 'privacy' ? <LegalDoc doc={PRIVACY_EN} />
   : key === 'cookies' ? <LegalDoc doc={COOKIES_EN} />
-  : <HomePage lang="en" />}
+  : key === 'home' ? <HomePage lang="en" />
+  : null}
