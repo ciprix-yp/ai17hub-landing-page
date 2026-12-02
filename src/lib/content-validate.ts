@@ -1,0 +1,101 @@
+// Validări pure peste lista intrărilor de conținut (fără runtime Astro). Mesajele de eroare sunt în română.
+//
+// `key` = numele fișierului fără `.ro.md` / `.en.md`; `lang` = sufixul din numele fișierului. Nici una nu vine din frontmatter.
+import { ROUTES, isDynamicRoute, type RouteKey, type RouteLang } from '../i18n/routes.ts';
+import { SLUG_PATTERN } from './content-schemas.ts';
+
+export type ContentLang = RouteLang;
+
+const FILE_RE = /(?:^|\/)([^/]+)\.(ro|en)\.md$/;
+
+/** Limba din numele fișierului (`*.ro.md` / `*.en.md`); aruncă la orice alt nume. */
+export function langFromFilePath(filePath: string): ContentLang {
+  const m = FILE_RE.exec(filePath);
+  if (!m) throw new Error(`Nume de fișier de conținut invalid: „${filePath}” (se cere <cheie>.ro.md sau <cheie>.en.md)`);
+  return m[2] as ContentLang;
+}
+
+/** Cheia stabilă: numele fișierului fără sufixul de limbă; aruncă la nume invalid. */
+export function keyFromFilePath(filePath: string): string {
+  const m = FILE_RE.exec(filePath);
+  if (!m) throw new Error(`Nume de fișier de conținut invalid: „${filePath}” (se cere <cheie>.ro.md sau <cheie>.en.md)`);
+  return m[1];
+}
+
+export interface ContentEntryInfo {
+  readonly collection: string;
+  readonly key: string;
+  readonly lang: ContentLang;
+  readonly slug: string;
+}
+
+/** Colecțiile ale căror chei pot coincide cu o cheie din harta de rute; slug-ul lor trebuie să fie cel din hartă. */
+const ROUTED_COLLECTIONS: ReadonlySet<string> = new Set(['pages', 'spaces', 'services']);
+
+const file = (e: ContentEntryInfo): string => `${e.collection}/${e.key}.${e.lang}.md`;
+
+/** Ultimul segment al rutei (`/incubare/` -> `incubare`); `undefined` la rădăcină (`/`, `/en/`). */
+function lastSegment(path: string): string | undefined {
+  const segs = path.split('/').filter(Boolean);
+  const last = segs[segs.length - 1];
+  return last === 'en' && segs.length === 1 ? undefined : last;
+}
+
+/** Întoarce lista erorilor (goală = valid). */
+export function validateContent(entries: readonly ContentEntryInfo[]): string[] {
+  const errors: string[] = [];
+  const seen = new Map<string, ContentEntryInfo>();
+  const slugs = new Map<string, ContentEntryInfo>();
+
+  for (const e of entries) {
+    // (b) duplicate cheie+limbă
+    const id = `${e.collection}\0${e.key}\0${e.lang}`;
+    if (seen.has(id)) errors.push(`${file(e)}: cheie duplicată (același key și aceeași limbă în colecția „${e.collection}”).`);
+    else seen.set(id, e);
+
+    // (b) slug duplicat per colecție și limbă
+    const sid = `${e.collection}\0${e.lang}\0${e.slug}`;
+    const other = slugs.get(sid);
+    if (other && other.key !== e.key) {
+      errors.push(`${file(e)}: slug „${e.slug}” duplicat, folosit și de ${file(other)}.`);
+    } else if (!other) slugs.set(sid, e);
+
+    if (!SLUG_PATTERN.test(e.slug)) {
+      errors.push(`${file(e)}: slug „${e.slug}” invalid (kebab-case, litere mici, fără diacritice).`);
+    }
+
+    // (c) slug-ul din harta de rute, la intrările care corespund unei chei de rută
+    if (ROUTED_COLLECTIONS.has(e.collection) && Object.hasOwn(ROUTES, e.key)) {
+      const key = e.key as RouteKey;
+      if (!isDynamicRoute(key)) {
+        const expected = lastSegment(ROUTES[key][e.lang].path);
+        if (expected !== undefined && e.slug !== expected) {
+          errors.push(`${file(e)}: slug „${e.slug}” diferă de cel din harta de rute („${expected}”, ${ROUTES[key][e.lang].path}).`);
+        }
+      }
+    }
+  }
+
+  // (a) fiecare cheie în ambele limbi, în aceeași colecție
+  const langs = new Map<string, Set<ContentLang>>();
+  for (const e of entries) {
+    const k = `${e.collection}\0${e.key}`;
+    langs.set(k, (langs.get(k) ?? new Set()).add(e.lang));
+  }
+  for (const [k, set] of langs) {
+    const [collection, key] = k.split('\0');
+    for (const lang of ['ro', 'en'] as const) {
+      if (!set.has(lang)) {
+        const missing = `${collection}/${key}.${lang}.md`;
+        errors.push(`${missing}: lipsește varianta ${lang.toUpperCase()} a cheii „${key}” din colecția „${collection}” (există doar ${[...set].join(', ').toUpperCase()}).`);
+      }
+    }
+  }
+  return errors;
+}
+
+/** Aruncă o eroare cu toate problemele găsite, dacă există. */
+export function assertValidContent(entries: readonly ContentEntryInfo[]): void {
+  const errors = validateContent(entries);
+  if (errors.length > 0) throw new Error(`Conținut invalid:\n- ${errors.join('\n- ')}`);
+}
