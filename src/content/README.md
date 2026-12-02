@@ -14,3 +14,5 @@ Colecții: `pages`, `spaces`, `services`, `packages`, `partners`, `journal`, `in
 Pagini de conținut, gestionate din editorul CMS (vezi `docs/cms.md`). Câmpuri: `slug`, `title`, `description`, `image` (opțional, Open Graph), `noindex` (implicit `false`).
 
 README-ul colecției stă aici, nu în `src/content/pages/`: editorul listează orice fișier `*.md` din folderul colecției (și un README), ca intrare fantomă în colecția „Pagini”. Același lucru ar trebui aplicat oricărei colecții gestionate din CMS (restul colecțiilor își păstrează README-ul în folder până intră în editor). Folderul `pages/` rămâne în repo prin `.gitkeep`.
+
+Notă de probă pentru content-guard (nu se face merge).
