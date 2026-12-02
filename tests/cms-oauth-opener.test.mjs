@@ -4,8 +4,7 @@
 // iar autentificarea in editor nu se termina niciodata. Verificat in Chrome real (popup deschis din /admin/, redirect
 // prin github.com, apoi /api/cms/callback): cu COOP lipsa sau `unsafe-none` popup-ul se inchide si Decap primeste
 // tokenul; cu `same-origin-allow-popups` opener-ul e null si popup-ul ramane deschis.
-// `todo`: pica pana la remediere (garzile existente din cms-oauth.test.mjs afirma azi valoarea gresita, linia cu
-// 'same-origin-allow-popups' pe pagina de succes, si trebuie schimbate odata cu codul).
+// Defectul e reparat (server/cms-oauth.js nu mai trimite COOP); testul ruleaza in Node, fara browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleAuth, handleCallback } from '../server/cms-oauth.js';
@@ -16,7 +15,6 @@ const TOKEN = 'faketoken_abcdefghijklmnopqrstuvwxyz0123456789';
 
 test(
   'callback (succes): fara COOP care rupe window.opener (absent sau unsafe-none)',
-  { todo: 'COOP same-origin-allow-popups pe callback taie opener-ul popup-ului venit de la github.com' },
   async () => {
     const auth = await handleAuth(new Request(`${ORIGIN}/api/cms/auth?provider=github`), ENV);
     const state = new URL(auth.headers.get('Location')).searchParams.get('state');

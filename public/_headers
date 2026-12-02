@@ -13,8 +13,9 @@
 # Editorul CMS (exista doar in build-urile `preview`: dist/admin). Regula vine DUPA `/*`: `! Header` detaseaza
 # valoarea mostenita din `/*`, apoi se pun valorile editorului. X-Frame-Options ramane DENY din `/*`.
 # Fara `unsafe-eval`. `style-src 'unsafe-inline'`: Decap isi injecteaza stilurile (emotion); doar la stiluri.
-# `connect-src https://api.github.com`: API-ul GitHub pentru continut. COOP `same-origin-allow-popups`: ferestrul
-# OAuth (popup) trebuie sa poata trimite postMessage inapoi la editor.
+# `connect-src https://api.github.com`: API-ul GitHub pentru continut. COOP `same-origin-allow-popups` DOAR aici,
+# pe pagina editorului: ii pastreaza legatura cu popup-ul OAuth. Raspunsurile /api/cms/* (callback-ul popup-ului)
+# NU trimit COOP: ar taia window.opener al popup-ului venit de la github.com.
 /admin/*
   ! Content-Security-Policy
   ! Cross-Origin-Opener-Policy

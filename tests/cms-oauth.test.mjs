@@ -233,7 +233,7 @@ test('callback: succes — HTML cu targetOrigin exact, fara *, fara secret/cod, 
   assert.equal(r.headers.get('Cache-Control'), 'no-store');
   assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
   assert.equal(r.headers.get('Referrer-Policy'), 'no-referrer');
-  assert.equal(r.headers.get('Cross-Origin-Opener-Policy'), 'same-origin-allow-popups');
+  assert.equal(r.headers.get('Cross-Origin-Opener-Policy'), null, 'COOP taie window.opener al popup-ului');
   assert.equal(r.headers.get('Content-Type'), 'text/html; charset=utf-8');
   assert.match(cookieOf(r), /^__Host-cms_oauth_state=; Max-Age=0;/);
 });
@@ -268,11 +268,31 @@ test('callback: protocolul Decap (handshake authorizing -> success) in script, r
   assert.deepEqual(sent[2], ['closed']);
 });
 
-test('callback: fara window.opener scriptul nu face nimic si nu arunca', async () => {
+test('callback: fara window.opener scriptul arata text de rezerva vizibil, nu trimite nimic si nu arunca', async () => {
   const { state, cookie } = await startAuth();
   const html = await (await callback(state, cookie)).text();
   const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1];
-  runInNewContext(script, { window: { opener: null, addEventListener: () => assert.fail('nu trebuie ascultat'), close() {} } });
+  const element = { textContent: 'initial' };
+  const document = { getElementById: (id) => (id === 'msg' ? element : assert.fail('id necunoscut')) };
+  runInNewContext(script, { document, window: { opener: null, addEventListener: () => assert.fail('nu trebuie ascultat'), close: () => assert.fail('nu se inchide') } });
+  assert.match(element.textContent, /Inchide fereastra si reincearca din editor/);
+  assert.ok(!element.textContent.includes('se inchide'));
+});
+
+test('COOP: niciun raspuns /api/cms/* nu il trimite (ar taia window.opener al popup-ului venit de la github.com)', async () => {
+  const { state, cookie } = await startAuth();
+  const responses = [
+    await handleAuth(req('/api/cms/auth?provider=github'), ENV, baseDeps()), // 302
+    await handleAuth(req('/api/cms/auth'), ENV, baseDeps()), // 400
+    await handleAuth(req('/api/cms/auth?provider=github'), {}, baseDeps()), // 404
+    await handleAuth(req('/api/cms/auth?provider=github', { method: 'POST', body: 'x' }), ENV, baseDeps()), // 405
+    await callback(state, cookie), // 200
+    await callback(state, null), // 400
+    await callback(state, cookie, { fetch: githubOk({}, 500) }), // 502
+    await rewrite('{"text":"a"}'), // 200 json
+    await rewrite('{}'), // 400 json
+  ];
+  for (const r of responses) assert.equal(r.headers.get('Cross-Origin-Opener-Policy'), null, `status ${r.status}`);
 });
 
 test('scriptSafeJson / successPage: </script>, <, >, &, U+2028/2029 sunt escapate', () => {

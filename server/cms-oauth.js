@@ -40,11 +40,13 @@ export const defaultDeps = () => ({
 
 // ---------- raspunsuri ----------
 
+// Fara Cross-Origin-Opener-Policy, intentionat: callback-ul ruleaza in popup-ul deschis din editor si venit de la
+// github.com (fara COOP). `same-origin-allow-popups` pe raspunsul callback-ului schimba grupul de browsing contexts
+// si `window.opener` devine null, deci tokenul nu mai ajunge la Decap. COOP-ul ramane doar pe `/admin/*` (_headers).
 const securityHeaders = (extra = {}) => ({
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Content-Security-Policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   ...extra,
 });
@@ -221,7 +223,8 @@ export function scriptSafeJson(value) {
 export function successPage(token, origin, nonce) {
   const data = scriptSafeJson({ token, origin, provider: 'github' });
   const script =
-    `(function(){var d=${data};var o=d.origin;var w=window.opener;if(!w)return;` +
+    `(function(){var d=${data};var o=d.origin;var w=window.opener;` +
+    `if(!w){document.getElementById('msg').textContent='Autentificare reusita, dar fereastra editorului nu mai este legata. Inchide fereastra si reincearca din editor.';return;}` +
     `window.addEventListener('message',function(e){` +
     `if(e.origin!==o||e.source!==w||e.data!=='authorizing:'+d.provider)return;` +
     `w.postMessage('authorization:'+d.provider+':success:'+JSON.stringify({token:d.token,provider:d.provider}),o);` +
@@ -229,7 +232,7 @@ export function successPage(token, origin, nonce) {
     `w.postMessage('authorizing:'+d.provider,o);})();`;
   const html =
     '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Autentificare</title></head>' +
-    `<body><p>Autentificare reusita. Fereastra se inchide.</p><script nonce="${nonce}">${script}</script></body></html>`;
+    `<body><p id="msg">Autentificare reusita. Fereastra se inchide.</p><script nonce="${nonce}">${script}</script></body></html>`;
   return new Response(html, {
     status: 200,
     headers: securityHeaders({
