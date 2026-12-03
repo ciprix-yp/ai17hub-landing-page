@@ -36,7 +36,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 
 /** Eșantionor injectat înainte de orice script al paginii: la fiecare cadru măsoară opacity-ul elementelor cu apariție și liniile. */
 const SAMPLER = `(() => {
-  const state = { dips: [], regress: [], earlyLines: [], midAnimation: 0, frames: 0 };
+  const state = { dips: [], regress: [], earlyLines: [], enter: [], midAnimation: 0, frames: 0 };
   window.__motion = state;
   const seen = new WeakMap();
   const describe = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + String(el.className).slice(0, 40);
@@ -63,10 +63,18 @@ const SAMPLER = `(() => {
       // O linie dintr-un container [data-reveal] ascuns nu se desenează înainte ca containerul să apară.
       if (s.parent && document.documentElement.classList.contains('js-motion') && !s.parent.classList.contains('is-revealed') && w.querySelector('.infinite-line-svg.revealed')) state.earlyLines.push('linie desenată în container ascuns');
     }
-    // Textul de intrare (page-enter) nu pornește niciodată de la opacity 0: nu întârzie LCP.
+    // Intrarea paginii (page-enter) pornește imediat, fără delay, cu estompare: ajunge la opacity 1 și rămâne acolo.
+    // Nu intră în state.dips (acolo e regula strictă pentru [data-reveal*]); are propria înregistrare.
+    const now = performance.now();
     for (const el of document.querySelectorAll('.page-enter')) {
+      let e = seen.get(el);
+      if (!e) { e = { d: describe(el), t0: now, tOne: null, regress: 0, delay: 0 }; seen.set(el, e); state.enter.push(e); }
+      for (const a of el.getAnimations()) {
+        if (a.animationName === 'pageEnter') e.delay = Math.max(e.delay, a.effect.getComputedTiming().delay);
+      }
       const o = Number(getComputedStyle(el).opacity);
-      if (o < 0.999) state.dips.push('page-enter ' + describe(el) + ' o=' + o.toFixed(2));
+      if (o >= 0.999) { if (e.tOne === null) e.tOne = now; }
+      else if (e.tOne !== null) e.regress++;
     }
     requestAnimationFrame(frame);
   }
@@ -269,6 +277,25 @@ test('c. ce e în viewport la încărcare nu trece prin opacity 0 (inclusiv anco
   }
 });
 
+test('c4. page-enter: pornește imediat (fără delay), ajunge la opacity 1 în ≤ 700 ms și rămâne la 1', { timeout: 120_000 }, async () => {
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of PAGES.filter((p) => p !== '/')) {
+      await open(path, w, h);
+      await sleep(1500);
+      const enter = await evaluate('window.__motion.enter');
+      assert.ok(enter.length >= 3, `${path} @${w}: elemente page-enter observate (${enter.length})`);
+      for (const e of enter) {
+        assert.equal(e.delay, 0, `${path} @${w}: ${e.d} are delay`);
+        assert.ok(e.tOne !== null, `${path} @${w}: ${e.d} nu a ajuns la opacity 1`);
+        assert.ok(e.tOne - e.t0 <= 700, `${path} @${w}: ${e.d} a ajuns la opacity 1 după ${Math.round(e.tOne - e.t0)} ms`);
+        assert.equal(e.regress, 0, `${path} @${w}: ${e.d} a revenit sub opacity 1`);
+      }
+      const notOne = await evaluate(`[...document.querySelectorAll('.page-enter')].filter((e) => getComputedStyle(e).opacity !== '1').length`);
+      assert.equal(notOne, 0, `${path} @${w}: page-enter la final nu e la opacity 1`);
+    }
+  }
+});
+
 // Banda 88-100% din ecran: un element care la încărcare e vizibil acolo (între start-ul de 88% și marginea de jos) se
 // vede la prima desenare, deci nu are voie să treacă prin opacity 0. Viewportul se alege astfel încât primul element
 // de apariție de sub hero să cadă la 94% din înălțime.
@@ -289,7 +316,7 @@ test('c3. element în banda 88-100% la încărcare: nu trece prin opacity 0', { 
     })()`);
     assert.ok(band >= 1, `${path}: cel puțin un element în banda 88-100% (viewport ${height})`);
     const m = await evaluate('window.__motion');
-    assert.deepEqual(m.dips, [], `${path}: elemente din banda 88-100% (sau text de intrare) care au scăzut sub opacity 1`);
+    assert.deepEqual(m.dips, [], `${path}: elemente din banda 88-100% care au scăzut sub opacity 1`);
     assert.deepEqual(m.earlyLines, [], `${path}: linii desenate înaintea containerului`);
   }
 });
@@ -319,6 +346,9 @@ test('d. reduced-motion: fără js-motion, totul vizibil, nicio animație în cu
       assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate`);
       const pageEnterHidden = await evaluate(`[...document.querySelectorAll('.page-enter')].filter((e) => getComputedStyle(e).opacity !== '1').length`);
       assert.equal(pageEnterHidden, 0, `${path}: text de intrare ascuns`);
+      // Opacity 1 de la prima randare: nicio observație a eșantionorului nu a prins un page-enter sub 1.
+      const enterLate = await evaluate(`window.__motion.enter.filter((e) => e.tOne !== e.t0 || e.regress > 0).length`);
+      assert.equal(enterLate, 0, `${path}: page-enter nu e la opacity 1 de la prima randare`);
       if (path !== '/') {
         const running = await evaluate(`document.getAnimations().filter((a) => a.playState === 'running').length`);
         assert.equal(running, 0, `${path}: animații în curs cu reduced-motion`);

@@ -137,7 +137,7 @@ test('textul de intrare (page-enter) are mereu și hero-enter, exclus din regula
     }
   }
   assert.match(CSS, /\.page-enter \{\s*animation: pageEnter [^;]*cubic-bezier\(0\.215, 0\.61, 0\.355, 1\)[^;]*backwards;/);
-  assert.match(CSS, /prefers-reduced-motion: reduce\) \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
+  assert.match(CSS, /prefers-reduced-motion: reduce\), print \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
 });
 
 test('cardurile de arhivă și premii (neclicabile): card-surface + card-hover neutru, listele cu data-reveal-stagger', () => {
@@ -159,13 +159,17 @@ test('alreadyReached: tot ce e în viewport (inclusiv banda 88-100%) rămâne vi
   assert.doesNotMatch(LIB, /innerHeight \* REVEAL\.startRatio/);
 });
 
-test('page-enter: doar transform, fără opacity în keyframes și fără întârziere (LCP neafectat); linia de sub H1 intră odată cu titlul', () => {
+test('page-enter: estompare + alunecare, fără întârziere, aceeași mișcare pentru toate elementele; linia de sub H1 intră odată cu titlul', () => {
   const kf = CSS.match(/@keyframes pageEnter \{([\s\S]*?)\n  \}/)[1];
-  assert.doesNotMatch(kf, /opacity/);
+  assert.match(kf, /from \{ opacity: 0; transform: translateY\(var\(--enter-y, 16px\)\); \}/);
+  assert.doesNotMatch(kf, /\bto\b/);
   const rules = CSS.match(/\.page-enter \{[^}]*\}|\.enter-[a-z]+ \{[^}]*\}/g).join('\n');
   assert.doesNotMatch(rules, /delay/);
-  assert.match(rules, /--enter-y: 12px/);
-  assert.match(CSS, /var\(--enter-y, 16px\)/);
+  assert.match(rules, /animation: pageEnter var\(--enter-dur, 0\.6s\) cubic-bezier\(0\.215, 0\.61, 0\.355, 1\) backwards/);
+  // Fără override pe variante: eyebrow-ul și CTA-ul folosesc 16 px / 0,6 s; enter-* sunt etichete fără stil.
+  assert.doesNotMatch(CSS, /\.enter-[a-z]+ \{/);
+  assert.doesNotMatch(CSS, /--enter-y: 12px/);
+  assert.match(CSS, /prefers-reduced-motion: reduce\), print \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
   for (const f of ['src/components/EventsPage.astro', 'src/components/NotFoundPage.astro', 'src/components/LegalDoc.astro', ...PAGES['legal RO']]) {
     assert.match(read(f), /<InfiniteLine width="200px" class="page-enter hero-enter enter-title /, `${f}: linia de sub H1`);
   }

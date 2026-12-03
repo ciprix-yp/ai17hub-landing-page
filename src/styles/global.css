@@ -288,22 +288,20 @@ section[id] {
     }
   }
 
-  /* Intrarea textului pe paginile fără hero (Evenimente, legale, 404): doar transform (translateY 12-16 px → 0,
-     0,5-0,6 s, curba hero-ului, fără întârziere), opacitatea rămâne 1 de la prima randare: nimic de deasupra pliului
-     nu pornește invizibil, deci LCP nu e întârziat. Titlul, linia de sub el, introul apar împreună. Animație CSS:
-     rulează fără JS. Fill-mode `backwards` (nu `both`): după animație elementul revine la starea naturală, deci un
-     :hover cu transform (ex. .btn-primary) nu e bătut de keyframe. Se folosește împreună cu `hero-enter`, clasa pe
-     care regula de pauză o exclude (durează sub 1 s). Variante: `enter-eyebrow` (y 12), `enter-title`, `enter-body`, `enter-cta`. */
+  /* Intrarea textului pe paginile fără hero (Evenimente, legale, 404): estompare + alunecare (opacity 0 → 1,
+     translateY 16 px → 0, 0,6 s, curba hero-ului), ca pe pagina principală. FĂRĂ întârziere: animația pornește la
+     prima randare (LCP măsurat, neschimbat). Toate elementele de intrare (eyebrow, titlu, linie, intro, CTA) se
+     mișcă la fel, ca un bloc. Animație CSS: rulează fără JS. Fill-mode `backwards` (nu `both`): după animație
+     elementul revine la starea naturală, deci un :hover cu transform (ex. .btn-primary) nu e bătut de keyframe.
+     Se folosește împreună cu `hero-enter`, clasa pe care regula de pauză o exclude (durează sub 1 s).
+     `enter-eyebrow`, `enter-title`, `enter-body`, `enter-cta` sunt etichete semantice în markup, fără stil. */
   @keyframes pageEnter {
-    from { transform: translateY(var(--enter-y, 16px)); }
-    to { transform: translateY(0); }
+    from { opacity: 0; transform: translateY(var(--enter-y, 16px)); }
   }
   .page-enter {
     animation: pageEnter var(--enter-dur, 0.6s) cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
   }
-  .enter-eyebrow { --enter-y: 12px; --enter-dur: 0.5s; }
-  .enter-cta { --enter-dur: 0.5s; }
-  @media (prefers-reduced-motion: reduce) {
+  @media (prefers-reduced-motion: reduce), print {
     .page-enter {
       animation: none;
       opacity: 1;
