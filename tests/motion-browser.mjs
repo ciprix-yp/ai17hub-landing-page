@@ -1,0 +1,315 @@
+// Test în browser real: comportamentul sistemului comun de mișcare (src/lib/motion-system.ts, InfiniteLine, global.css).
+// Completează tests/motion-system.test.mjs (contract pe sursă) cu măsurători reale:
+//   a. la tipărire (emulare `print`) nimic nu rămâne ascuns: toate [data-reveal*] au opacity 1, liniile sunt desenate;
+//   b. un element apărut nu revine sub opacity 1 (fără „dispariție în lot”), eșantionat la fiecare cadru;
+//   c. ce e în viewport la încărcare nu trece niciodată prin opacity 0 (nici liniile infinite din viewport); după salt la #premii (c2) cardurile ajung vizibile;
+//   d. cu prefers-reduced-motion: reduce nu se pune js-motion, totul are opacity 1, nu rulează nicio animație;
+//   e. cu pauza apăsată (MotionToggle), aparițiile sunt instant (niciun element la jumătate) și liniile nu mai au tranziție.
+//
+// NU are sufixul .test.mjs: cere un build (dist/) și Chrome/Chromium, deci nu intră în `node --test tests/*.test.mjs`.
+// Fără dependențe noi: Chrome pornit direct, controlat prin Chrome DevTools Protocol (aceeași schemă ca în
+// tests/recognition-browser.mjs). Portul de depanare îl alege sistemul (listen(0)); nu se citește din fișiere.
+// Rulare:
+//   pnpm build && node --test tests/motion-browser.mjs
+// Variabile opționale: AI17_DIST (alt director de build), CHROME_PATH (alt executabil Chrome/Chromium).
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createServer as createTcpServer } from 'node:net';
+import { tmpdir, homedir } from 'node:os';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const DIST = process.env.AI17_DIST || join(ROOT, 'dist');
+
+/** Pagini cu mișcare: Evenimente RO/EN, o pagină legală RO și una EN, pagina principală. */
+const PAGES = ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/', '/'];
+const VIEWPORTS = [
+  [390, 844],
+  [1440, 900],
+];
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain' };
+
+/** Eșantionor injectat înainte de orice script al paginii: la fiecare cadru măsoară opacity-ul elementelor cu apariție și liniile. */
+const SAMPLER = `(() => {
+  const state = { dips: [], regress: [], midAnimation: 0, frames: 0 };
+  window.__motion = state;
+  const seen = new WeakMap();
+  const describe = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + String(el.className).slice(0, 40);
+  function frame() {
+    state.frames++;
+    for (const el of document.querySelectorAll('[data-reveal],[data-reveal-item]')) {
+      const o = Number(getComputedStyle(el).opacity);
+      let s = seen.get(el);
+      if (!s) {
+        const r = el.getBoundingClientRect();
+        s = { inView: r.top < innerHeight * 0.88, belowOne: false, backToOne: false };
+        seen.set(el, s);
+      }
+      if (s.inView && o < 0.999) state.dips.push(describe(el) + ' o=' + o.toFixed(2));
+      if (o < 0.999) { if (s.backToOne) state.regress.push(describe(el) + ' o=' + o.toFixed(2)); s.belowOne = true; }
+      else if (s.belowOne) s.backToOne = true;
+      if (o > 0.001 && o < 0.999) state.midAnimation++;
+    }
+    for (const w of document.querySelectorAll('.infinite-line-wrapper')) {
+      let s = seen.get(w);
+      if (!s) { s = { inView: w.getBoundingClientRect().top < innerHeight * 0.88 }; seen.set(w, s); }
+      const off = getComputedStyle(w.querySelector('.infinite-line-path')).strokeDashoffset;
+      if (s.inView && off !== '0px') state.dips.push('linie ' + off);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();`;
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/snap/bin/chromium',
+  ];
+  const cache = join(homedir(), 'Library/Caches/ms-playwright');
+  if (existsSync(cache)) {
+    for (const d of readdirSync(cache).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
+      candidates.push(join(cache, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'));
+    }
+  }
+  return candidates.find((c) => c && existsSync(c));
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = createTcpServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+function serve(dir) {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
+    let file = join(dir, rel);
+    if (!file.startsWith(dir + sep) && file !== dir) return res.writeHead(403).end();
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file)) return res.writeHead(404).end('not found');
+    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+async function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  let id = 0;
+  const pending = new Map();
+  const waiters = [];
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(`${msg.error.message}`));
+      else resolve(msg.result);
+    } else if (msg.method) {
+      for (const w of [...waiters]) if (w.method === msg.method) { waiters.splice(waiters.indexOf(w), 1); w.resolve(msg.params); }
+    }
+  });
+  return {
+    send: (method, params = {}) => new Promise((resolve, reject) => { const i = ++id; pending.set(i, { resolve, reject }); ws.send(JSON.stringify({ id: i, method, params })); }),
+    once: (method) => new Promise((resolve) => waiters.push({ method, resolve })),
+    close: () => ws.close(),
+  };
+}
+
+let server;
+let chrome;
+let profile;
+let cdp;
+let origin;
+
+before(async () => {
+  assert.ok(existsSync(join(DIST, 'index.html')), `lipsește ${DIST}/index.html: rulează întâi \`pnpm build\``);
+  const exe = findChrome();
+  assert.ok(exe, 'nu găsesc Chrome/Chromium în locurile uzuale (macOS, Linux, cache Playwright): setează CHROME_PATH la executabil');
+  server = await serve(DIST);
+  origin = `http://127.0.0.1:${server.address().port}`;
+  profile = mkdtempSync(join(tmpdir(), 'ai17-motion-chrome-'));
+  const port = await freePort();
+  assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535, `port de depanare invalid: ${port}`);
+  chrome = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  let spawnError;
+  chrome.on('error', (err) => { spawnError = err; });
+  let targets;
+  for (let i = 0; i < 100 && !spawnError && targets === undefined; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+      if (res.ok) targets = await res.json();
+    } catch { /* Chrome încă pornește */ }
+    if (targets === undefined) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(!spawnError, `Chrome nu a putut fi pornit (${exe}): ${spawnError?.message}`);
+  assert.ok(targets, `Chrome a pornit, dar endpoint-ul DevTools nu răspunde pe portul ${port} (${exe})`);
+  const page = targets.find((t) => t.type === 'page');
+  cdp = await connect(page.webSocketDebuggerUrl);
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: SAMPLER });
+});
+
+after(async () => {
+  try { cdp?.close(); } catch { /* ignorat */ }
+  if (chrome?.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null) {
+    const exited = new Promise((resolve) => chrome.once('exit', resolve));
+    chrome.kill();
+    const timeout = (ms) => new Promise((resolve) => setTimeout(resolve, ms, 'timeout'));
+    if ((await Promise.race([exited, timeout(3000)])) === 'timeout') {
+      chrome.kill('SIGKILL');
+      await Promise.race([exited, timeout(3000)]);
+    }
+  }
+  server?.close();
+  if (profile) {
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* ignorat */ }
+  }
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const evaluate = async (expression) => {
+  const r = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+  return r.result.value;
+};
+
+async function open(pathAndHash, width, height) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  // Printr-un about:blank intermediar: o navigare doar cu #hash pe aceeași pagină nu declanșează `load` și testul ar bloca.
+  const blank = cdp.once('Page.loadEventFired');
+  await cdp.send('Page.navigate', { url: 'about:blank' });
+  await blank;
+  const loaded = cdp.once('Page.loadEventFired');
+  await cdp.send('Page.navigate', { url: `${origin}${pathAndHash}` });
+  await loaded;
+  await evaluate('document.fonts.ready.then(() => true)');
+  await sleep(300);
+}
+
+/** Derulează pagina în pași (ca un cititor) și așteaptă ca aparițiile să se termine. */
+async function scrollThrough(step = 300, pause = 90) {
+  const height = await evaluate('document.documentElement.scrollHeight');
+  for (let y = 0; y < height; y += step) {
+    await evaluate(`window.scrollTo(0, ${y})`);
+    await sleep(pause);
+  }
+  await sleep(1800);
+}
+
+const ALL_REVEAL = '[data-reveal],[data-reveal-item]';
+const hiddenCount = `[...document.querySelectorAll('${ALL_REVEAL}')].filter((e) => getComputedStyle(e).opacity !== '1').length`;
+const undrawnLines = `[...document.querySelectorAll('.infinite-line-path')].filter((p) => getComputedStyle(p).strokeDashoffset !== '0px').length`;
+
+test('a. tipărire: nimic nu rămâne ascuns (nici elementele nederulate, nici liniile)', { timeout: 120_000 }, async () => {
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    for (const path of PAGES) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path}: elemente [data-reveal*] cu opacity ≠ 1 la tipărire`);
+      assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate la tipărire`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+});
+
+test('b. fără dispariție în lot: un element care a ajuns la opacity 1 nu revine sub 1', { timeout: 180_000 }, async () => {
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of PAGES) {
+      await open(path, w, h);
+      await scrollThrough();
+      const m = await evaluate('window.__motion');
+      assert.ok(m.frames > 10, `${path}: eșantionorul rulează (${m.frames} cadre)`);
+      assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
+      assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path} @${w}: după scroll toate elementele sunt vizibile`);
+      assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path} @${w}: după scroll toate liniile sunt desenate`);
+    }
+  }
+});
+
+test('c. ce e în viewport la încărcare nu trece prin opacity 0 (inclusiv ancora #premii)', { timeout: 120_000 }, async () => {
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of PAGES) {
+      await open(path, w, h);
+      await sleep(1500);
+      const m = await evaluate('window.__motion');
+      assert.deepEqual(m.dips, [], `${path} @${w}: elemente din viewport care au scăzut sub opacity 1 (sau linii retrase)`);
+    }
+  }
+});
+
+// Salt la o ancoră: browserul derulează abia după încărcare, deci cardurile din #premii sunt încă sub pliu când rulează
+// initMotion; ele apar (animat) la sosire. Contează că ajung vizibile și că nu se mai retrag.
+test('c2. salt la #premii: cardurile ajung vizibile și nu revin sub opacity 1', { timeout: 120_000 }, async () => {
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of ['/#premii', '/en/#premii']) {
+      await open(path, w, h);
+      await sleep(2200);
+      assert.equal(await evaluate(`(${hiddenCount})`.replace(ALL_REVEAL, '#premii [data-reveal],#premii [data-reveal-item]')), 0, `${path} @${w}: premiile vizibile după salt`);
+      const m = await evaluate('window.__motion');
+      assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
+    }
+  }
+});
+
+test('d. reduced-motion: fără js-motion, totul vizibil, nicio animație în curs', { timeout: 120_000 }, async () => {
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    for (const path of PAGES) {
+      await open(path, 390, 844);
+      await sleep(600);
+      assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), false, `${path}: js-motion nu se pune`);
+      assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path}: elemente ascunse`);
+      assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate`);
+      const pageEnterHidden = await evaluate(`[...document.querySelectorAll('.page-enter')].filter((e) => getComputedStyle(e).opacity !== '1').length`);
+      assert.equal(pageEnterHidden, 0, `${path}: text de intrare ascuns`);
+      if (path !== '/') {
+        const running = await evaluate(`document.getAnimations().filter((a) => a.playState === 'running').length`);
+        assert.equal(running, 0, `${path}: animații în curs cu reduced-motion`);
+      }
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+});
+
+test('e. pauză apăsată: aparițiile sunt instant (niciun element la jumătate), liniile fără tranziție', { timeout: 120_000 }, async () => {
+  for (const path of ['/evenimente/', '/legal/cookies/']) {
+    await open(path, 1440, 900);
+    await evaluate(`document.getElementById('motion-toggle').click()`);
+    await sleep(100);
+    assert.equal(await evaluate(`document.documentElement.classList.contains('motion-paused')`), true, `${path}: pauza activă`);
+    const before = await evaluate('window.__motion.midAnimation');
+    await scrollThrough(250, 120);
+    const after = await evaluate('window.__motion.midAnimation');
+    assert.equal(after - before, 0, `${path}: elemente observate la jumătatea unei animații după pauză`);
+    assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path}: toate apar`);
+    assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: toate liniile sunt desenate`);
+    const durations = await evaluate(`[...document.querySelectorAll('.infinite-line-path')].map((p) => getComputedStyle(p).transitionDuration)`);
+    assert.ok(durations.length > 0 && durations.every((d) => d === '0s'), `${path}: linii cu tranziție în pauză: ${durations.join(',')}`);
+  }
+});

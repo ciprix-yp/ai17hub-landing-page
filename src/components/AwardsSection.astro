@@ -1,8 +1,9 @@
 ---
 // Secțiunea de recunoaștere de pe pagina principală, imediat după hero: cele mai recente (max. 3) premii și nominalizări
-// din arhivă, ca listă densă (rânduri cu separator, grilă pe 3 coloane de la 1024 px), cu link spre pagina Evenimente.
+// din arhivă, ca carduri (una sub alta pe telefon, grilă pe 3 coloane de la 1024 px), cu link spre pagina Evenimente.
 // Fără intrări award/nomination nu se randează nimic (nici titlu, nici container).
-// Nu e banner: fără animație, fără poziționare fixă, fără „LIVE”.
+// Mișcarea e cea comună (motion-system.ts): titlu și carduri apar la scroll, linia infinită se desenează, cardurile se
+// ridică discret la hover (.card-hover, neutru: nu sunt clicabile). Nu e banner: fără poziționare fixă, fără „LIVE”.
 import type { ArchiveItem } from '../lib/content';
 import { splitArchive, formatArchiveDate } from '../lib/archive';
 import { kindLabel } from '../lib/archive-text';
@@ -34,7 +35,7 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 
       <ul class="mt-6 md:mt-8 grid gap-4 lg:grid-cols-3 lg:gap-6" data-reveal-stagger aria-label={t(lang, 'events.honorsListAria')}>
         {shown.map((item) => (
-          <li class="card-surface card-lift bg-charcoal p-5">
+          <li class="card-surface card-hover bg-charcoal p-5">
             <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
               <span class="font-bold uppercase">{kindLabel(lang, item.kind)}</span>
               <span aria-hidden="true">·</span>
@@ -47,7 +48,7 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
       </ul>
 
       {eventsHref && (
-        <p class="mt-2 border-t border-white/10">
+        <p class="mt-6">
           <a href={eventsHref} class="font-sans font-semibold text-accent text-base underline underline-offset-2 inline-flex items-center min-h-[48px] hover:no-underline">
             {t(lang, 'awards.eventsLink')}
           </a>

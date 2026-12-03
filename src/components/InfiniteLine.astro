@@ -24,14 +24,20 @@ const { width = '280px', class: className = '' } = Astro.props;
   .infinite-line-path {
     transition: stroke-dashoffset 1.4s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  /* Ascunsă doar după ce motion-system.ts a pus html.js-motion: fără JS sau cu reduced-motion linia e desenată (offset implicit 0).
+  /* Ascunsă doar după ce motion-system.ts a pus html.js-motion, pe ecran: fără JS, la tipărire sau cu reduced-motion linia e desenată (offset implicit 0).
      Fără tranziție până la .revealed, ca linia să nu fie vizibilă o clipă și apoi retrasă. */
-  :global(html.js-motion) .infinite-line-svg:not(.revealed) .infinite-line-path {
-    stroke-dashoffset: 100;
-    transition: none;
+  @media screen and (prefers-reduced-motion: no-preference) {
+    :global(html.js-motion) .infinite-line-svg:not(.revealed) .infinite-line-path {
+      stroke-dashoffset: 100;
+      transition: none;
+    }
   }
   .infinite-line-svg.revealed .infinite-line-path {
     stroke-dashoffset: 0;
+  }
+  /* Pauza globală (MotionToggle): linia nu se mai desenează în tranziție, apare direct completă. */
+  :global(html.motion-paused) .infinite-line-path {
+    transition: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .infinite-line-path {

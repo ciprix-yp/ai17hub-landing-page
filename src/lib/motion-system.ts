@@ -3,43 +3,52 @@
 //
 // Atribute:
 //   data-reveal                 un element care apare când intră în viewport.
-//   data-reveal-stagger[="s"]   un container; copiii cu [data-reveal-item] (sau, dacă nu există, copiii direcți)
-//                               apar cu decalaj între ei (implicit REVEAL.stagger, sau "s" secunde). Elementele care
-//                               intră în viewport împreună (un rând de carduri) apar împreună, decalat.
+//   data-reveal-stagger[="s"]   un container; copiii cu [data-reveal-item] (sau, dacă nu există, copiii direcți) apar cu
+//                               decalaj între ei (implicit REVEAL.stagger, sau "s" secunde). Elementele care intră în
+//                               viewport împreună (un rând de carduri) apar împreună, decalat.
 //   data-reveal-y="px"          distanța de urcare, pe element sau pe containerul stagger (implicit REVEAL.y).
 //
-// Valorile standard sunt cele din secțiunile paginii principale (FourVerticals, Spaces, JournalSection, Timeline1906).
-// Starea ascunsă (opacity: 0) se aplică în CSS DOAR sub html.js-motion, pusă de acest script după ce GSAP s-a încărcat:
-// fără JS, cu prefers-reduced-motion sau dacă scriptul nu rulează, tot conținutul e vizibil.
-// La final se curăță transform/opacity inline (clearProps) și se pune clasa is-revealed, ca :hover CSS (.card-lift)
-// să poată muta elementul. Pauza globală (MotionToggle) finalizează instant aparițiile în curs și pe cele viitoare.
+// Standardul pentru pagini noi este REVEAL (y 28, 0,65 s, power3.out, start „top 88%”, stagger 0,08 s). FourVerticals îl
+// folosește cu y 36; celelalte secțiuni ale paginii principale (Spaces, Timeline1906, WhatIsAI17, JournalSection,
+// MassStudio) își păstrează propriile valori, scrise local.
+// Starea ascunsă (opacity: 0) se aplică în CSS DOAR sub html.js-motion, pusă de acest script după ce GSAP s-a încărcat,
+// doar pe ecran și fără prefers-reduced-motion: fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează,
+// tot conținutul e vizibil. Elementele deja în viewport la inițializare (sau deasupra lui) rămân vizibile, fără
+// animație, ca să nu dispară și să reapară. Fiecare element primește `is-revealed` în același moment în care îi sunt
+// curățate transform/opacity inline (clearProps), ca :hover din CSS (.card-lift) să poată muta elementul.
+// Pauza globală (MotionToggle) finalizează aparițiile în curs și pe cele viitoare.
 
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { isPaused, onMotionPause } from './motion-pause.js';
 
-/** Valorile standard ale aparițiilor (cele din secțiunile paginii principale). */
+/** Valorile standard ale aparițiilor pe paginile noi. */
 export const REVEAL = {
   y: 28,
   duration: 0.65,
   ease: 'power3.out',
   start: 'top 88%',
+  /** Fracțiunea din înălțimea viewportului la care „start” se declanșează (88%). */
+  startRatio: 0.88,
   stagger: 0.08,
 } as const;
 
 export const MOTION_CLASS = 'js-motion';
 export const REVEALED_CLASS = 'is-revealed';
+/** Clasa pusă de InfiniteLine.astro pe SVG când linia e desenată. */
+const LINE_DRAWN_CLASS = 'revealed';
 
 const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function offsetFor(el: HTMLElement): number {
   const raw = el.dataset.revealY ?? el.closest<HTMLElement>('[data-reveal-stagger]')?.dataset.revealY;
-  const parsed = raw === undefined ? NaN : Number(raw);
+  const parsed = raw === undefined ? Number.NaN : Number(raw);
   return Number.isFinite(parsed) ? parsed : REVEAL.y;
 }
 
-function markRevealed(els: readonly HTMLElement[]): void {
-  els.forEach((el) => el.classList.add(REVEALED_CLASS));
+/** Elementul e în viewport sau deasupra lui (ancoră, scroll restaurat): nu mai are de ce să aștepte. */
+function alreadyReached(el: HTMLElement): boolean {
+  return el.getBoundingClientRect().top < window.innerHeight * REVEAL.startRatio;
 }
 
 export function initMotion(): void {
@@ -49,46 +58,64 @@ export function initMotion(): void {
   const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-stagger]')).map((group) => {
     const explicit = Array.from(group.querySelectorAll<HTMLElement>('[data-reveal-item]'));
     const items = explicit.length > 0 ? explicit : Array.from(group.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
-    items.forEach((item) => item.setAttribute('data-reveal-item', ''));
+    items.forEach((item) => {
+      item.dataset.revealItem = '';
+    });
     const parsed = Number(group.dataset.revealStagger);
     const stagger = group.dataset.revealStagger !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : REVEAL.stagger;
     return { items, stagger };
   });
-  const hasLines = document.querySelector('.infinite-line-wrapper') !== null;
-  if (!hasLines && singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
+  const lines = Array.from(document.querySelectorAll<HTMLElement>('.infinite-line-wrapper'));
+  if (lines.length === 0 && singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
+
+  // Ce e deja în viewport rămâne vizibil: se marchează ÎNAINTE de js-motion, deci nu trece niciodată prin opacity 0.
+  const settled = (el: HTMLElement): boolean => {
+    if (!alreadyReached(el)) return false;
+    el.classList.add(REVEALED_CLASS);
+    return true;
+  };
+  lines.forEach((wrapper) => {
+    if (alreadyReached(wrapper)) wrapper.querySelector('.infinite-line-svg')?.classList.add(LINE_DRAWN_CLASS);
+  });
+  const pendingSingles = singles.filter((el) => !settled(el));
+  const pendingGroups = groups.map(({ items, stagger }) => ({ items: items.filter((el) => !settled(el)), stagger }));
 
   gsap.registerPlugin(ScrollTrigger);
   const running = new Set<gsap.core.Tween>();
 
   function reveal(els: HTMLElement[], stagger: number): void {
-    if (isPaused()) {
-      markRevealed(els);
-      return;
-    }
-    const tween = gsap.fromTo(
-      els,
-      { opacity: 0, y: (_i: number, el: HTMLElement) => offsetFor(el) },
-      {
-        opacity: 1,
-        y: 0,
-        duration: REVEAL.duration,
-        ease: REVEAL.ease,
-        stagger,
-        // Fără transform inline după apariție: altfel :hover din CSS nu mai poate ridica cardul.
-        clearProps: 'opacity,transform',
-        onComplete: () => {
-          running.delete(tween);
-          markRevealed(els);
+    els.forEach((el, i) => {
+      if (isPaused()) {
+        el.classList.add(REVEALED_CLASS);
+        return;
+      }
+      // Un tween per element (nu un singur tween cu stagger): fiecare primește is-revealed exact când i se curăță
+      // proprietățile inline, deci nu apare un gol în care regula CSS l-ar ascunde din nou.
+      const tween = gsap.fromTo(
+        el,
+        { opacity: 0, y: offsetFor(el) },
+        {
+          opacity: 1,
+          y: 0,
+          duration: REVEAL.duration,
+          ease: REVEAL.ease,
+          delay: i * stagger,
+          // Fără transform inline după apariție: altfel :hover din CSS nu mai poate ridica cardul.
+          clearProps: 'opacity,transform',
+          onComplete: () => {
+            running.delete(tween);
+            el.classList.add(REVEALED_CLASS);
+          },
         },
-      },
-    );
-    running.add(tween);
+      );
+      running.add(tween);
+    });
   }
 
-  singles.forEach((el) => {
+  pendingSingles.forEach((el) => {
     ScrollTrigger.create({ trigger: el, start: REVEAL.start, once: true, onEnter: () => reveal([el], 0) });
   });
-  groups.forEach(({ items, stagger }) => {
+  pendingGroups.forEach(({ items, stagger }) => {
     if (items.length === 0) return;
     ScrollTrigger.batch(items, {
       start: REVEAL.start,

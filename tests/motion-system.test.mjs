@@ -27,6 +27,16 @@ test('valorile standard sunt cele din secțiunile paginii principale', () => {
   assert.match(LIB, /once: true/);
 });
 
+test('fiecare element primește is-revealed la terminarea tween-ului lui (fără gol de lot); ce e deja în viewport rămâne vizibil', () => {
+  // un tween per element, nu un tween cu stagger al cărui onComplete vine după clearProps-ul copiilor
+  assert.match(LIB, /delay: i \* stagger/);
+  assert.match(LIB, /onComplete: \(\) => \{\s*running\.delete\(tween\);\s*el\.classList\.add\(REVEALED_CLASS\);/);
+  assert.doesNotMatch(LIB, /\n\s*stagger,\n/);
+  // marcarea celor din viewport se face ÎNAINTE de js-motion
+  assert.ok(LIB.indexOf('pendingSingles = singles.filter') < LIB.indexOf('classList.add(MOTION_CLASS)'));
+  assert.match(LIB, /alreadyReached/);
+});
+
 test('după apariție nu rămâne transform inline (hover CSS poate ridica cardul)', () => {
   assert.match(LIB, /clearProps: 'opacity,transform'/);
   assert.match(LIB, /REVEALED_CLASS = 'is-revealed'/);
@@ -40,8 +50,9 @@ test('clasa js-motion se pune din script și doar fără prefers-reduced-motion'
 });
 
 test('starea ascunsă există doar sub html.js-motion și în no-preference (fără JS totul e vizibil)', () => {
-  const m = CSS.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}\n/);
-  assert.ok(m, 'blocul no-preference lipsește');
+  // „screen and”: la tipărire (Salvează ca PDF) nimic nu rămâne ascuns
+  const m = CSS.match(/@media screen and \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}\n/);
+  assert.ok(m, 'blocul screen + no-preference lipsește');
   assert.match(m[1], /html\.js-motion \[data-reveal\]:not\(\.is-revealed\)/);
   assert.match(m[1], /html\.js-motion \[data-reveal-item\]:not\(\.is-revealed\)/);
   assert.match(m[1], /opacity: 0;/);
@@ -62,13 +73,26 @@ test('.card-lift: ridicare la hover doar pe dispozitive cu hover; fără ridicar
   const hover = CSS.match(/@media \(hover: hover\) \{\s*\.card-lift:hover \{([\s\S]*?)\n    \}/);
   assert.ok(hover, '.card-lift:hover în @media (hover: hover)');
   assert.match(hover[1], /transform: translateY\(-7px\) scale\(1\.007\)/);
-  assert.match(CSS, /prefers-reduced-motion: reduce\) \{\s*\.card-surface \{\s*transition: none;\s*\}\s*\.card-lift:hover \{\s*transform: none;/);
+  assert.match(CSS, /prefers-reduced-motion: reduce\) \{\s*\.card-surface \{\s*transition: none;\s*\}\s*\.card-lift:hover,\s*\.card-hover:hover \{\s*transform: none;/);
+});
+
+test('.card-hover: variantă neutră (fără verde, fără scale) pentru carduri neclicabile', () => {
+  const m = CSS.match(/\.card-hover:hover \{([\s\S]*?)\n    \}/);
+  assert.ok(m, '.card-hover:hover lipsește');
+  assert.match(m[1], /transform: translateY\(-4px\);/);
+  assert.doesNotMatch(m[1], /scale|0, 230, 118/);
+  assert.match(m[1], /border-color: rgba\(255, 255, 255, 0\.16\)/);
+  // hit-area sub card, ca ridicarea să nu producă săltare la marginea de jos
+  assert.match(CSS, /\.card-lift::after,\s*\.card-hover::after \{[^}]*top: 100%;/);
 });
 
 test('BaseLayout: un singur script de mișcare, fără JS inline nou, MotionToggle implicit activ', () => {
   assert.match(LAYOUT, /import \{ initMotion \} from '\.\.\/lib\/motion-system'/);
-  assert.match(LAYOUT, /motion = true,/);
-  assert.match(LAYOUT, /\{motion && <MotionToggle lang=\{lang\} \/>\}/);
+  // MotionToggle e pe toate paginile (fără prop-ul `motion`); `whatsapp` doar îl ridică deasupra butonului WhatsApp pe telefon
+  assert.doesNotMatch(LAYOUT, /\bmotion\??: boolean|motion = (true|false),/);
+  assert.match(LAYOUT, /<MotionToggle lang=\{lang\} aboveWhatsapp=\{whatsapp\} \/>/);
+  assert.match(read('src/components/MotionToggle.astro'), /\.motion-toggle\[data-lowered\] \{\s*bottom: 1\.5rem;/);
+  assert.match(read('src/components/HomePage.astro'), /<BaseLayout whatsapp /);
   assert.equal(LAYOUT.match(/^ *<script>$/gm).length, 3, 'Lenis, mișcare, rotator: toate pachetate, fără is:inline');
   assert.doesNotMatch(LAYOUT, /is:inline/);
 });
@@ -112,13 +136,14 @@ test('textul de intrare (page-enter) are mereu și hero-enter, exclus din regula
       for (const m of read(f).matchAll(/class="[^"]*\bpage-enter\b[^"]*"/g)) assert.match(m[0], /\bhero-enter\b/, `${f}: ${m[0]}`);
     }
   }
-  assert.match(CSS, /\.page-enter \{\s*animation: pageEnter [^;]*cubic-bezier\(0\.215, 0\.61, 0\.355, 1\)[^;]*both;/);
+  assert.match(CSS, /\.page-enter \{\s*animation: pageEnter [^;]*cubic-bezier\(0\.215, 0\.61, 0\.355, 1\)[^;]*backwards;/);
   assert.match(CSS, /prefers-reduced-motion: reduce\) \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
 });
 
-test('cardurile de arhivă și premii: card-surface + card-lift, listele cu data-reveal-stagger', () => {
-  assert.match(read('src/components/ArchiveCard.astro'), /<article class="card-surface card-lift /);
-  assert.match(read('src/components/AwardsSection.astro'), /<li class="card-surface card-lift /);
+test('cardurile de arhivă și premii (neclicabile): card-surface + card-hover neutru, listele cu data-reveal-stagger', () => {
+  assert.match(read('src/components/ArchiveCard.astro'), /<article class="card-surface card-hover /);
+  assert.match(read('src/components/AwardsSection.astro'), /<li class="card-surface card-hover /);
+  assert.doesNotMatch(read('src/components/AwardsSection.astro') + read('src/components/ArchiveCard.astro'), /card-lift/);
   assert.match(read('src/components/AwardsSection.astro'), /data-reveal-stagger/);
   assert.equal(read('src/components/EventsPage.astro').match(/data-reveal-stagger/g).length, 2);
 });
@@ -132,7 +157,8 @@ test('paragrafele legale nu se animă individual: data-reveal doar pe secțiuni 
 test('InfiniteLine: starea ascunsă doar sub html.js-motion; fără atribut stroke-dashoffset pe path', () => {
   const line = read('src/components/InfiniteLine.astro');
   assert.doesNotMatch(line, /stroke-dashoffset="/);
-  assert.match(line, /:global\(html\.js-motion\) \.infinite-line-svg:not\(\.revealed\) \.infinite-line-path \{\s*stroke-dashoffset: 100;/);
+  assert.match(line, /@media screen and \(prefers-reduced-motion: no-preference\) \{\s*:global\(html\.js-motion\) \.infinite-line-svg:not\(\.revealed\) \.infinite-line-path \{\s*stroke-dashoffset: 100;/);
+  assert.match(line, /:global\(html\.motion-paused\) \.infinite-line-path \{\s*transition: none;/);
   assert.match(LIB, /\.infinite-line-wrapper/);
 });
 

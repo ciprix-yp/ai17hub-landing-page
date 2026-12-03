@@ -242,6 +242,24 @@ section[id] {
       border-color 0.25s;
   }
 
+  /* Zonă de hover în plus sub card (cât ridicarea): când cardul urcă, cursorul rămas la marginea de jos nu iese din el,
+     deci nu apare săltare (urcă-coboară) la cardurile înalte. */
+  .card-lift,
+  .card-hover {
+    position: relative;
+  }
+  .card-lift::after,
+  .card-hover::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 8px;
+  }
+
+  /* Variantă neutră pentru carduri care nu sunt clicabile în sine (premii, arhivă): ridicare mică, fără verde
+     (verdele e rezervat CTA-urilor și linkurilor active). */
   @media (hover: hover) {
     .card-lift:hover {
       transform: translateY(-7px) scale(1.007);
@@ -251,27 +269,36 @@ section[id] {
         0 0 0 1px rgba(0, 230, 118, 0.2);
       border-color: rgba(0, 230, 118, 0.22);
     }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        0 3px 10px rgba(0, 0, 0, 0.5);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .card-surface {
       transition: none;
     }
-    .card-lift:hover {
+    .card-lift:hover,
+    .card-hover:hover {
       transform: none;
     }
   }
 
   /* Intrarea textului pe paginile fără hero (Evenimente, legale, 404): aceleași valori ca la hero-ul paginii principale
      (ease cubic-bezier(0.215, 0.61, 0.355, 1), y 8/16/24 px, 0,6-0,7 s), cu întârzieri mai scurte (un singur titlu, nu
-     trei linii). Animație CSS: rulează fără JS, doar transform și opacity. Se folosește împreună cu `hero-enter`, clasa
+     trei linii). Animație CSS: rulează fără JS, doar transform și opacity. Fill-mode `backwards` (nu `both`): după
+     animație elementul revine la starea naturală, deci un :hover cu transform (ex. .btn-primary) nu e bătut de keyframe. Se folosește împreună cu `hero-enter`, clasa
      pe care regula de pauză o exclude (durează sub 2 s). Variante: `enter-eyebrow` (y 8), `enter-title` (y 24), `enter-body`. */
   @keyframes pageEnter {
     from { opacity: 0; transform: translateY(var(--enter-y, 16px)); }
     to { opacity: 1; transform: translateY(0); }
   }
   .page-enter {
-    animation: pageEnter var(--enter-dur, 0.7s) cubic-bezier(0.215, 0.61, 0.355, 1) var(--enter-delay, 0s) both;
+    animation: pageEnter var(--enter-dur, 0.7s) cubic-bezier(0.215, 0.61, 0.355, 1) var(--enter-delay, 0s) backwards;
   }
   .enter-eyebrow { --enter-y: 8px; --enter-dur: 0.6s; --enter-delay: 0.2s; }
   .enter-title { --enter-y: 24px; --enter-delay: 0.4s; }
@@ -326,10 +353,11 @@ section[id] {
   }
 }
 
-/* Aparițiile la scroll (src/lib/motion-system.ts): starea ascunsă există DOAR după ce scriptul a pus html.js-motion
-   și doar fără prefers-reduced-motion; fără JS tot conținutul e vizibil. Până la is-revealed nu rulează nicio
-   tranziție CSS pe element, ca să nu se adune cu animația GSAP. În afara layer-elor: trebuie să bată utilitarele Tailwind. */
-@media (prefers-reduced-motion: no-preference) {
+/* Aparițiile la scroll (src/lib/motion-system.ts): starea ascunsă există DOAR după ce scriptul a pus html.js-motion,
+   doar pe ecran (nu la tipărire) și doar fără prefers-reduced-motion; fără JS tot conținutul e vizibil. Până la
+   is-revealed nu rulează nicio tranziție CSS pe element, ca să nu se adune cu animația GSAP. În afara layer-elor:
+   trebuie să bată utilitarele Tailwind. */
+@media screen and (prefers-reduced-motion: no-preference) {
   html.js-motion [data-reveal]:not(.is-revealed),
   html.js-motion [data-reveal-item]:not(.is-revealed) {
     opacity: 0;
