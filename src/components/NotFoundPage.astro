@@ -11,6 +11,7 @@ const { lang } = Astro.props;
 ---
 
 <BaseLayout
+  motion={false}
   lang={lang}
   title={t(lang, 'notFound.metaTitle')}
   description={t(lang, 'notFound.metaDescription')}

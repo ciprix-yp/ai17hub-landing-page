@@ -22,7 +22,7 @@ interface Props {
 const { doc } = Astro.props;
 ---
 
-<BaseLayout lang="en" title={doc.title} description={doc.description}>
+<BaseLayout motion={false} lang="en" title={doc.title} description={doc.description}>
   <main id="main-content" style="background: #1C1C1C; padding-top: 100px; padding-bottom: 80px;">
     <div class="section-container">
       <div class="max-w-2xl mx-auto" style="color: #E8DDD0;">

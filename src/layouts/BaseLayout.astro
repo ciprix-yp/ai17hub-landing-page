@@ -12,7 +12,7 @@ interface Props {
   ogImage?: string;
   /** Pagini care nu trebuie indexate (ex. 404). */
   noindex?: boolean;
-  /** Pagina are mișcare automată (slideshow, rotator); doar atunci apare butonul de pauză. */
+  /** Butonul de pauză pentru mișcarea automată (WCAG 2.2.2). Implicit true; `motion={false}` îl scoate (pagini fără mișcare). */
   motion?: boolean;
   /** Noduri JSON-LD în plus față de LocalBusiness (ex. BreadcrumbList), fiecare într-un <script> propriu. */
   jsonLd?: readonly JsonLdNode[];
@@ -23,7 +23,7 @@ interface Props {
 const {
   lang = 'ro',
   noindex = false,
-  motion = false,
+  motion = true,
   jsonLd: extraJsonLd = [],
   awards = [],
   title = t(lang, 'meta.title'),
@@ -129,6 +129,13 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
         // Expune lenis global pentru componente GSAP
         (window as unknown as Record<string, unknown>)['lenis'] = lenis;
       }
+    </script>
+
+    <!-- Sistemul comun de mișcare: apariții la scroll prin atribute data-reveal / data-reveal-stagger -->
+    <script>
+      import { initMotion } from '../lib/motion-system';
+
+      initMotion();
     </script>
 
     <!-- ── Global dynamic image rotator ──────────────────────────────────── -->
