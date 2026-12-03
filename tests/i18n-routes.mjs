@@ -172,7 +172,7 @@ test('EN deschis: pagina 404 engleză e fișierul en/404.html (nu en/404/index.h
   assert.match(html, /<meta name="robots" content="noindex"/);
   assert.ok(!html.includes('rel="alternate"'), 'fără <link rel="alternate"> (hreflang din linkurile legale e altceva)');
   assert.equal(decode(html.match(/<title>([^<]*)<\/title>/)[1]), EN['notFound.metaTitle']);
-  assert.match(html, /<a href="\/en\/" class="btn-primary">/);
+  assert.match(html, /<a href="\/en\/" class="btn-primary[^"]*">/);
   const ro404 = read(dir, '404.html');
   assert.match(ro404, /<html lang="ro">/);
   assert.ok(!ro404.includes('rel="alternate"'));

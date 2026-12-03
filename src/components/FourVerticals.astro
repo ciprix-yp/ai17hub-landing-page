@@ -56,26 +56,29 @@ const cards = [
   <div class="section-container">
 
     <div class="mb-14 text-center">
-      <p class="eyebrow reveal-v mb-4">{t(lang, 'verticals.eyebrow')}</p>
+      <div data-reveal-stagger data-reveal-y="36">
+      <p class="eyebrow mb-4" data-reveal-item>{t(lang, 'verticals.eyebrow')}</p>
       <h2
         id="verticals-title"
-        class="font-editorial text-sand reveal-v"
+        class="font-editorial text-sand"
+        data-reveal-item
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
         {t(lang, 'verticals.title')}
       </h2>
+      </div>
       <InfiniteLine width="200px" class="mx-auto mt-5" />
     </div>
 
     <!-- Grid 2x2 — carduri separate cu floating effect -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6" role="list">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6" role="list" data-reveal-stagger data-reveal-y="36">
       {cards.map((card) => (
         <article
-          class="vertical-card reveal-v flex flex-col"
+          class:list={['card-surface flex flex-col', card.href && 'card-lift']}
           data-interest={card.interest}
           data-has-link={card.href ? '' : undefined}
           role="listitem"
-          style="background: #1C1C1C; border: 1px solid rgba(255,255,255,0.08); min-height: 360px;"
+          style="background: #1C1C1C; min-height: 360px;"
         >
           <!-- Body card -->
           <div class="p-8 md:p-10 flex-1">
@@ -113,7 +116,7 @@ const cards = [
     </div>
 
     <!-- CTA unic la finalul secțiunii -->
-    <div class="mt-14 text-center reveal-v">
+    <div class="mt-14 text-center" data-reveal data-reveal-y="36">
       <p class="font-sans text-grey-light mb-6" style="font-size: 1rem; line-height: 1.7;">
         <RichText lang={lang} k="verticals.closing" brClass="hidden md:block" />
       </p>
@@ -130,63 +133,7 @@ const cards = [
   </div>
 </section>
 
-<style>
-  .vertical-card {
-    box-shadow:
-      0 4px 16px rgba(0, 0, 0, 0.45),
-      0 1px 4px rgba(0, 0, 0, 0.6);
-    transform: translateY(0) scale(1);
-    transition:
-      transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-      border-color 0.25s;
-  }
-
-  /* Ridicarea la hover sugerează că cardul e clicabil: doar cardul cu link (data-has-link) o primește. */
-  .vertical-card[data-has-link]:hover {
-    transform: translateY(-7px) scale(1.007);
-    box-shadow:
-      0 20px 48px rgba(0, 0, 0, 0.55),
-      0 4px 12px rgba(0, 0, 0, 0.5),
-      0 0 0 1px rgba(0, 230, 118, 0.2);
-    border-color: rgba(0, 230, 118, 0.22) !important;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .vertical-card {
-      transition: none;
-      transform: none !important;
-    }
-  }
-</style>
-
 <script>
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  gsap.registerPlugin(ScrollTrigger);
-
-  // Reveal animație la scroll
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    gsap.utils.toArray<HTMLElement>('#verticale .reveal-v').forEach((el, i) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 36 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.65,
-          ease: 'power3.out',
-          delay: (i % 2) * 0.08,
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        }
-      );
-    });
-  } else {
-    document.querySelectorAll<HTMLElement>('#verticale .reveal-v').forEach((el) => {
-      el.style.opacity = '1';
-    });
-  }
-
   // Pre-selectează interesul în formular la click pe CTA
   document.querySelectorAll<HTMLAnchorElement>('.card-cta-link').forEach((link) => {
     link.addEventListener('click', () => {
