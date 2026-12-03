@@ -2,12 +2,16 @@
 import RichText from './RichText.astro';
 import InfiniteLine from './InfiniteLine.astro';
 import { t, type Lang } from '../lib/i18n';
+import { pathFor, isLive } from '../i18n/routes.ts';
 
 interface Props {
   lang?: Lang;
 }
 
 const { lang = 'ro' } = Astro.props;
+
+// Doar cardul Evenimente duce la o pagină proprie (doar dacă ruta e live, ca în NavBar); celelalte trei nu au pagină.
+const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 
 // Textele cardurilor: src/i18n/*.json (chei verticals.*); aici rămân doar `interest` și iconul.
 const cards = [
@@ -33,6 +37,8 @@ const cards = [
     title: t(lang, 'verticals.eventTitle'),
     body: t(lang, 'verticals.eventBody'),
     accent: t(lang, 'verticals.eventAccent'),
+    href: eventsHref,
+    linkText: t(lang, 'verticals.eventLink'),
     icon: '◇',
   },
   {
@@ -67,6 +73,7 @@ const cards = [
         <article
           class="vertical-card reveal-v flex flex-col"
           data-interest={card.interest}
+          data-has-link={card.href ? '' : undefined}
           role="listitem"
           style="background: #1C1C1C; border: 1px solid rgba(255,255,255,0.08); min-height: 360px;"
         >
@@ -90,6 +97,15 @@ const cards = [
                 {card.accent}
               </span>
             </div>
+            {card.href && (
+              <a
+                href={card.href}
+                class="mt-4 -mb-3 inline-flex items-center min-h-[44px] font-sans font-semibold text-accent underline underline-offset-2 hover:no-underline"
+                style="font-size: 0.9375rem;"
+              >
+                {card.linkText}
+              </a>
+            )}
           </div>
 
         </article>
@@ -126,17 +142,14 @@ const cards = [
       border-color 0.25s;
   }
 
-  .vertical-card:hover {
+  /* Ridicarea la hover sugerează că cardul e clicabil: doar cardul cu link (data-has-link) o primește. */
+  .vertical-card[data-has-link]:hover {
     transform: translateY(-7px) scale(1.007);
     box-shadow:
       0 20px 48px rgba(0, 0, 0, 0.55),
       0 4px 12px rgba(0, 0, 0, 0.5),
       0 0 0 1px rgba(0, 230, 118, 0.2);
     border-color: rgba(0, 230, 118, 0.22) !important;
-  }
-
-  .vertical-card:hover .cta-arrow {
-    transform: translateX(5px);
   }
 
   @media (prefers-reduced-motion: reduce) {

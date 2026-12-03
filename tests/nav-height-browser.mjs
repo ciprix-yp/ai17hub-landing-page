@@ -22,8 +22,15 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = process.env.AI17_DIST || join(ROOT, 'dist');
 
 const PAGES = ['/', '/en/', '/evenimente/', '/en/events/'];
-const WIDTHS = [320, 375, 390, 639, 640, 768, 1440];
+const WIDTHS = [320, 375, 390, 414, 480, 600, 639, 640, 700, 768, 1024, 1440];
 const HEIGHT = 900;
+/** Breakpoint-ul de la care linkul „Evenimente” e în antet (Tailwind `sm`). Măsurat: cu linkul forțat vizibil, logo-ul de 200 px rămâne întreg de la ~520 px;
+ *  sub 480 px s-ar strânge sub 170 px (la 390 px: 76-110 px), deci sub 640 px linkul e ascuns. */
+const EVENTS_MIN = 640;
+/** Un rând: antetul real are 69-70 px (sub 640 px) și 85-86 px (de la 640 px); un al doilea rând l-ar ridica la ≥ 110 px. */
+const ONE_ROW_MAX = 90;
+/** Logo-ul nu coboară sub această lățime la lățimile uzuale de telefon (≥ 375 px), ca să rămână lizibil. */
+const MIN_LOGO = 140;
 /** Cât poate depăși `--nav-h` înălțimea măsurată (sub asta valoarea e „reală”, nu o presupunere largă). */
 const MAX_SLACK = 6;
 
@@ -177,7 +184,25 @@ const MEASURE = `(() => {
   const navH = probe.getBoundingClientRect().height;
   probe.remove();
   const r = h.getBoundingClientRect();
-  return { height: r.height, top: r.top, navH };
+  // Elementele din rândul antetului: dacă sunt toate pe o singură linie, au același centru vertical (orice rând 2 le-ar rupe).
+  const nav = h.querySelector('nav');
+  const kids = [...nav.children].filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.getBoundingClientRect());
+  const centers = kids.map((k) => k.top + k.height / 2);
+  const ev = nav.querySelector('.nav-events');
+  const logo = nav.querySelector('.nav-logo').getBoundingClientRect();
+  const lang = nav.querySelector('.nav-lang').getBoundingClientRect();
+  const evr = ev ? ev.getBoundingClientRect() : null;
+  return {
+    height: r.height, top: r.top, navH,
+    visibleCount: kids.length,
+    centerSpread: centers.length ? Math.max(...centers) - Math.min(...centers) : 0,
+    maxKidBottom: kids.length ? Math.max(...kids.map((k) => k.bottom)) : 0,
+    logoW: logo.width,
+    eventsDisplay: ev ? getComputedStyle(ev).display : null,
+    eventsLeft: evr ? evr.left : null, eventsRight: evr ? evr.right : null, eventsW: evr ? evr.width : null,
+    langLeft: lang.left, logoRight: logo.right,
+    eventsHasBoxes: ev ? ev.getClientRects().length > 0 : null,
+  };
 })()`;
 
 async function measure(path, width) {
@@ -201,14 +226,40 @@ test('antetul real nu depășește --nav-h (și nici nu lasă un gol mare), la m
   for (const path of PAGES) {
     for (const width of WIDTHS) {
       const { atTop, afterScroll } = await measure(path, width);
-      rows.push({ path, width, navH: atTop.navH, height: atTop.height, afterScroll: afterScroll.height });
+      rows.push({ path, width, navH: atTop.navH, height: atTop.height, afterScroll: afterScroll.height, top: atTop });
     }
   }
-  if (process.env.NAV_H_REPORT) console.table(rows);
+  if (process.env.NAV_H_REPORT) console.table(rows.map(({ top: t, ...r }) => ({ ...r, logoW: t.logoW, evDisp: t.eventsDisplay, evW: t.eventsW, evL: t.eventsLeft, logoR: t.logoRight, spread: t.centerSpread })));
   for (const r of rows) {
     const where = `${r.path} la ${r.width}px`;
     assert.ok(r.height <= r.navH, `${where}: antetul are ${r.height}px, peste --nav-h (${r.navH}px)`);
     assert.ok(r.afterScroll <= r.navH, `${where}: după scroll antetul are ${r.afterScroll}px, peste --nav-h (${r.navH}px)`);
     assert.ok(r.navH - r.height <= MAX_SLACK, `${where}: --nav-h (${r.navH}px) e cu ${r.navH - r.height}px peste antetul real (${r.height}px); coboară valoarea din global.css`);
+  }
+});
+
+test('antetul are un singur rând: toate elementele pe aceeași linie, linkul „Evenimente” ascuns sub 640 px (display: none) și vizibil, fără înghesuială, de la 640 px', { timeout: 180_000 }, async () => {
+  for (const path of PAGES) {
+    for (const width of WIDTHS) {
+      const { atTop, afterScroll } = await measure(path, width);
+      const where = `${path} la ${width}px`;
+      for (const m of [atTop, afterScroll]) {
+        assert.ok(m.height < ONE_ROW_MAX, `${where}: antetul are ${m.height}px (≥ ${ONE_ROW_MAX}px = două rânduri)`);
+        assert.ok(m.centerSpread <= 1, `${where}: elementele antetului nu sunt pe aceeași linie (diferență de centre ${m.centerSpread}px)`);
+        assert.ok(m.maxKidBottom <= m.height, `${where}: un element iese din antet`);
+      }
+      if (width >= 375) assert.ok(atTop.logoW >= MIN_LOGO, `${where}: logo-ul s-a strâns la ${atTop.logoW}px (minim ${MIN_LOGO}px)`);
+      assert.ok(atTop.langLeft >= atTop.logoRight, `${where}: comutatorul de limbă se suprapune peste logo`);
+      if (width < EVENTS_MIN) {
+        assert.equal(atTop.eventsDisplay, 'none', `${where}: linkul „Evenimente” trebuie să fie display: none`);
+        assert.equal(atTop.eventsHasBoxes, false, `${where}: linkul „Evenimente” nu trebuie să aibă casete de randare`);
+        assert.equal(atTop.visibleCount, 3, `${where}: sub ${EVENTS_MIN}px sunt vizibile exact logo, comutator, buton`);
+      } else {
+        assert.notEqual(atTop.eventsDisplay, 'none', `${where}: linkul „Evenimente” trebuie vizibil`);
+        assert.equal(atTop.visibleCount, 4, `${where}: logo, Evenimente, comutator, buton`);
+        assert.ok(atTop.eventsLeft >= atTop.logoRight + 16, `${where}: linkul „Evenimente” e înghesuit lângă logo (${atTop.eventsLeft - atTop.logoRight}px)`);
+        assert.ok(atTop.eventsRight <= atTop.langLeft, `${where}: linkul „Evenimente” se suprapune peste comutator`);
+      }
+    }
   }
 });

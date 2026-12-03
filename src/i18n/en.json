@@ -73,6 +73,7 @@
   "verticals.eventTitle": "Event rooms for 65–100 people in the center of Constanța.",
   "verticals.eventBody": "Two multipurpose rooms and a lobby for conferences, workshops, launches, and performances. Contact us to plan your event.",
   "verticals.eventAccent": "65–100 seats",
+  "verticals.eventLink": "See events →",
   "verticals.labTag": "DIGITAL LAB",
   "verticals.labTitle": "BIM, LiDAR, urban intelligence, and energy efficiency.",
   "verticals.labBody": "The Digital Lab provides technical services for large-scale projects, with the latest equipment and SAS Group’s broad expertise in projects across Romania.",
@@ -239,5 +240,7 @@
   "events.ctaTitle": "Have a question or want to know more?",
   "events.ctaText": "Write to us and we will get back to you.",
   "events.ctaButton": "Write to us",
-  "awards.viewAll": "View all"
+  "awards.eventsLink": "Events & awards →",
+  "events.backHome": "Back to home",
+  "events.contactLead": "Or reach us directly:"
 }

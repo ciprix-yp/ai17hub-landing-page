@@ -109,8 +109,7 @@ test('Evenimente: link în antet cu adresa din hartă; aria-current doar pe pagi
     const html = read(dir, p.file);
     const link = html.match(new RegExp(`<a href="${p.path}"[^>]*aria-current="page"[^>]*>\\s*${p.dict['nav.events']}\\s*</a>`));
     assert.ok(link, `${lang}: link „${p.dict['nav.events']}” cu aria-current`);
-    assert.doesNotMatch(link[0], /(?:^|[\s"])(?:\w+:)?hidden(?=[\s"])/, 'linkul nu e ascuns la nicio lățime');
-    assert.match(link[0], /nav-events /, 'plasat prin grid-template-areas (rând propriu sub 640 px)');
+    assert.match(link[0], /class="nav-events hidden sm:inline-flex /, 'ascuns (display: none, și din arborele de accesibilitate) sub 640 px, vizibil de la `sm`');
     assert.doesNotMatch(link[0], /\border-/, 'fără `order`: ordinea DOM = ordinea vizuală (WCAG 2.4.3)');
     assert.match(link[0], /min-h-\[44px\]/, 'țintă de atingere de cel puțin 44 px');
     // În antet (înainte de <main>): linkul, comutatorul RO/EN și butonul „Aplică” rămân toate în markup.
@@ -148,13 +147,13 @@ test('Evenimente: CTA spre formularul de pe pagina principală, în ambele limbi
 /** Antetul unei pagini (de la `<header id="navbar"` la `</header>`). */
 const headerOf = (html) => html.slice(html.indexOf('<header id="navbar"'), html.indexOf('</header>'));
 
-test('Antet: ordinea în markup = ordinea vizuală (logo, comutator, buton, Evenimente), în ambele limbi', () => {
+test('Antet: ordinea în markup = ordinea vizuală (logo, Evenimente, comutator, buton), în ambele limbi', () => {
   const dir = openBuild();
   for (const [lang, p] of Object.entries(PAGES)) {
     for (const file of [p.file, p.home.replace(/^\//, '') + 'index.html']) {
       const header = headerOf(read(dir, file));
       const at = (needle) => header.indexOf(needle);
-      const order = [`href="${p.home}" aria-label`, 'role="group"', 'class="nav-cta btn-primary', `href="${p.path}"`].map(at);
+      const order = [`href="${p.home}" aria-label`, `href="${p.path}"`, 'role="group"', 'class="nav-cta btn-primary'].map(at);
       assert.ok(order.every((i) => i > -1), `${file}: elementele antetului`);
       assert.deepEqual([...order].sort((a, b) => a - b), order, `${lang} ${file}: ordinea DOM`);
     }
@@ -190,9 +189,10 @@ test('Evenimente: titlul și descrierea (meta, og, twitter) nu promit premii (su
   }
 });
 
-test('Antet: grid cu exact două rânduri sub 640 px și un rând de la 640 px (contract CSS)', () => {
+test('Antet: un singur rând la toate lățimile (flex fără wrap), linkul „Evenimente” doar de la 640 px (contract CSS)', () => {
   const src = readFileSync(join(ROOT, 'src/components/NavBar.astro'), 'utf8');
-  assert.match(src, /grid-template-columns: minmax\(0, 1fr\) auto auto;\s*grid-template-areas: "home lang cta" "events events events";/);
-  assert.match(src, /@media \(min-width: 640px\) \{\s*\.nav-grid \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto auto;\s*grid-template-areas: "home lang cta events";/);
-  assert.ok(!/flex-wrap/.test(src), 'fără flex-wrap (logo-ul trebuie să se micșoreze, nu să împingă elemente pe alt rând)');
+  assert.match(src, /\.nav-row \{\s*display: flex;\s*align-items: center;/);
+  assert.match(src, /\.nav-home \{ flex: 1 1 0; \}/);
+  assert.ok(!/flex-wrap|grid-template-areas/.test(src), 'fără flex-wrap și fără grid cu al doilea rând (logo-ul se micșorează, nimic nu cade pe rând nou)');
+  assert.ok(!/\.nav-grid/.test(src), 'clasa veche .nav-grid nu mai există');
 });
