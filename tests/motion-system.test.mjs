@@ -79,14 +79,61 @@ test('pauza globală: aparițiile în curs se finalizează, cele viitoare apar i
   assert.match(LIB, /progress\(1\)/);
 });
 
-test('HomePage nu mai depinde de prop-ul motion; paginile fără mișcare o scot explicit', () => {
+// Toate tipurile de pagină: au mișcare (data-reveal*, intrare de text sau carduri), butonul de pauză (motion implicit),
+// fără style= inline nou și fără transition-all.
+const PAGES = {
+  home: ['src/components/HomePage.astro', 'src/components/FourVerticals.astro', 'src/components/AwardsSection.astro'],
+  evenimente: ['src/components/EventsPage.astro', 'src/components/ArchiveCard.astro'],
+  'legal RO': readdirSync(new URL('../src/pages/legal', import.meta.url)).map((f) => `src/pages/legal/${f}`),
+  'legal EN': ['src/components/LegalDoc.astro'],
+  404: ['src/components/NotFoundPage.astro'],
+};
+
+test('paginile nu opresc butonul de pauză: niciun motion={false} și HomePage fără prop-ul motion', () => {
+  for (const files of Object.values(PAGES)) for (const f of files) assert.doesNotMatch(read(f), /motion=\{false\}/, f);
   assert.doesNotMatch(read('src/components/HomePage.astro'), /<BaseLayout motion/);
-  for (const f of ['src/components/EventsPage.astro', 'src/components/NotFoundPage.astro', 'src/components/LegalDoc.astro']) {
-    assert.match(read(f), /motion=\{false\}/, f);
+});
+
+test('pe fiecare tip de pagină există mișcare comună (data-reveal*, page-enter sau card-lift) și fără transition-all', () => {
+  for (const [name, files] of Object.entries(PAGES)) {
+    const src = files.map(read).join('\n');
+    assert.match(src, /data-reveal|page-enter|card-lift/, name);
+    assert.doesNotMatch(src, /transition-all|transition: *all/, name);
   }
-  for (const f of readdirSync(new URL('../src/pages/legal', import.meta.url))) {
-    assert.match(read(`src/pages/legal/${f}`), /motion=\{false\}/, f);
+  for (const name of ['evenimente', 'legal RO', 'legal EN']) {
+    assert.match(PAGES[name].map(read).join('\n'), /data-reveal/, name);
+    assert.match(PAGES[name].map(read).join('\n'), /<InfiniteLine/, name);
   }
+});
+
+test('textul de intrare (page-enter) are mereu și hero-enter, exclus din regula de pauză', () => {
+  for (const files of Object.values(PAGES)) {
+    for (const f of files) {
+      for (const m of read(f).matchAll(/class="[^"]*\bpage-enter\b[^"]*"/g)) assert.match(m[0], /\bhero-enter\b/, `${f}: ${m[0]}`);
+    }
+  }
+  assert.match(CSS, /\.page-enter \{\s*animation: pageEnter [^;]*cubic-bezier\(0\.215, 0\.61, 0\.355, 1\)[^;]*both;/);
+  assert.match(CSS, /prefers-reduced-motion: reduce\) \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
+});
+
+test('cardurile de arhivă și premii: card-surface + card-lift, listele cu data-reveal-stagger', () => {
+  assert.match(read('src/components/ArchiveCard.astro'), /<article class="card-surface card-lift /);
+  assert.match(read('src/components/AwardsSection.astro'), /<li class="card-surface card-lift /);
+  assert.match(read('src/components/AwardsSection.astro'), /data-reveal-stagger/);
+  assert.equal(read('src/components/EventsPage.astro').match(/data-reveal-stagger/g).length, 2);
+});
+
+test('paragrafele legale nu se animă individual: data-reveal doar pe secțiuni și pe blocul final', () => {
+  for (const f of [...PAGES['legal RO'], ...PAGES['legal EN']]) {
+    for (const m of read(f).matchAll(/<[a-z0-9]+ [^>]*data-reveal[^>]*>/g)) assert.match(m[0], /^<(section|div) /, `${f}: ${m[0]}`);
+  }
+});
+
+test('InfiniteLine: starea ascunsă doar sub html.js-motion; fără atribut stroke-dashoffset pe path', () => {
+  const line = read('src/components/InfiniteLine.astro');
+  assert.doesNotMatch(line, /stroke-dashoffset="/);
+  assert.match(line, /:global\(html\.js-motion\) \.infinite-line-svg:not\(\.revealed\) \.infinite-line-path \{\s*stroke-dashoffset: 100;/);
+  assert.match(LIB, /\.infinite-line-wrapper/);
 });
 
 test('FourVerticals folosește mecanismul și clasele comune, fără style inline nou', () => {

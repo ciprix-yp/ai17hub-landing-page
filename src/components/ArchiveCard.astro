@@ -32,7 +32,7 @@ const photoCount = data.photos.length;
 const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.photos[0]!.image.width;
 ---
 
-<article class="bg-charcoal p-6 md:p-8">
+<article class="card-surface card-lift bg-charcoal p-6 md:p-8">
   <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
     <span class="font-bold uppercase">{kindLabel(lang, data.kind)}</span>
     <span aria-hidden="true">·</span>

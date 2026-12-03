@@ -1,13 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Footer from '../../components/Footer.astro';
+import InfiniteLine from '../../components/InfiniteLine.astro';
 import { firm, DATA_PUBLICARII_RO } from '../../lib/firm.js';
 
 const lastUpdated = DATA_PUBLICARII_RO;
 ---
 
 <BaseLayout
-  motion={false}
   title="Termeni și condiții · AI17 HUB"
   description="Termenii și condițiile de utilizare a platformei ai17hub.ro."
 >
@@ -15,17 +15,18 @@ const lastUpdated = DATA_PUBLICARII_RO;
     <div class="section-container">
       <div class="max-w-2xl mx-auto" style="color: #E8DDD0;">
 
-        <p class="eyebrow mb-4">LEGAL</p>
-        <h1 class="font-editorial text-sand mb-2" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
+        <p class="eyebrow page-enter hero-enter enter-eyebrow mb-4">LEGAL</p>
+        <h1 class="page-enter hero-enter enter-title font-editorial text-sand mb-2" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
           Termeni și condiții
         </h1>
-        <p class="font-sans text-grey mb-12" style="font-size: 0.875rem;">
+        <InfiniteLine width="200px" class="mb-2" />
+        <p class="page-enter hero-enter enter-body font-sans text-grey mb-12" style="font-size: 0.875rem;">
           Ultima actualizare: {lastUpdated}
         </p>
 
         <div class="font-sans text-grey space-y-8" style="font-size: 1rem; line-height: 1.8;">
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">1. Acceptarea termenilor</h2>
             <p>
               Prin accesarea și utilizarea site-ului <strong class="text-sand">ai17hub.ro</strong>,
@@ -39,7 +40,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">2. Scopul site-ului</h2>
             <p>
               Ai17hub.ro este un site de prezentare și colectare de lead-uri pentru
@@ -49,7 +50,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. Proprietate intelectuală</h2>
             <p>
               Toate conținuturile de pe acest site (texte, imagini, randări arhitecturale, logo-uri,
@@ -58,7 +59,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">4. Formulare și comunicări</h2>
             <p>
               Prin completarea formularului de contact de pe site, îți exprimi interesul față de
@@ -71,7 +72,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Limitarea răspunderii</h2>
             <p>
               Depunem eforturi pentru acuratețea informațiilor de pe site,
@@ -84,7 +85,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">6. Link-uri externe</h2>
             <p>
               Site-ul poate conține link-uri către platforme externe (LinkedIn, Instagram, etc.).
@@ -93,7 +94,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">7. Legislație aplicabilă</h2>
             <p>
               Acești termeni sunt guvernați de legislația română. Orice litigiu va fi soluționat
@@ -101,7 +102,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">8. Contact</h2>
             <p>
               Pentru orice întrebare privind acești termeni:
@@ -112,7 +113,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
 
         </div>
 
-        <div class="mt-14 pt-8" style="border-top: 1px solid rgba(255,255,255,0.08);">
+        <div class="mt-14 pt-8" data-reveal style="border-top: 1px solid rgba(255,255,255,0.08);">
           <a href="/" class="font-sans text-accent text-sm underline underline-offset-2 hover:no-underline inline-flex items-center min-h-[44px]">← Înapoi la AI17 HUB</a>
         </div>
       </div>

@@ -262,6 +262,29 @@ section[id] {
     }
   }
 
+  /* Intrarea textului pe paginile fără hero (Evenimente, legale, 404): aceleași valori ca la hero-ul paginii principale
+     (ease cubic-bezier(0.215, 0.61, 0.355, 1), y 8/16/24 px, 0,6-0,7 s), cu întârzieri mai scurte (un singur titlu, nu
+     trei linii). Animație CSS: rulează fără JS, doar transform și opacity. Se folosește împreună cu `hero-enter`, clasa
+     pe care regula de pauză o exclude (durează sub 2 s). Variante: `enter-eyebrow` (y 8), `enter-title` (y 24), `enter-body`. */
+  @keyframes pageEnter {
+    from { opacity: 0; transform: translateY(var(--enter-y, 16px)); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .page-enter {
+    animation: pageEnter var(--enter-dur, 0.7s) cubic-bezier(0.215, 0.61, 0.355, 1) var(--enter-delay, 0s) both;
+  }
+  .enter-eyebrow { --enter-y: 8px; --enter-dur: 0.6s; --enter-delay: 0.2s; }
+  .enter-title { --enter-y: 24px; --enter-delay: 0.4s; }
+  .enter-body { --enter-dur: 0.6s; --enter-delay: 0.6s; }
+  .enter-cta { --enter-dur: 0.5s; --enter-delay: 0.8s; }
+  @media (prefers-reduced-motion: reduce) {
+    .page-enter {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   .eyebrow {
     font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
     font-weight: 700;

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Footer from '../../components/Footer.astro';
+import InfiniteLine from '../../components/InfiniteLine.astro';
 import { DATA_PUBLICARII_RO } from '../../lib/firm.js';
 
 // Textul e cel aprobat de client (RO). Data = DATA_PUBLICARII din src/lib/firm.js.
@@ -8,7 +9,6 @@ const lastUpdated = DATA_PUBLICARII_RO;
 ---
 
 <BaseLayout
-  motion={false}
   title="Politica de cookies · AI17 HUB"
   description="Informații despre utilizarea cookie-urilor pe ai17hub.ro."
 >
@@ -16,17 +16,18 @@ const lastUpdated = DATA_PUBLICARII_RO;
     <div class="section-container">
       <div class="max-w-2xl mx-auto" style="color: #E8DDD0;">
 
-        <p class="eyebrow mb-4">LEGAL</p>
-        <h1 class="font-editorial text-sand mb-2" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
+        <p class="eyebrow page-enter hero-enter enter-eyebrow mb-4">LEGAL</p>
+        <h1 class="page-enter hero-enter enter-title font-editorial text-sand mb-2" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
           Politica de cookies
         </h1>
-        <p class="font-sans text-grey mb-12" style="font-size: 0.875rem;">
+        <InfiniteLine width="200px" class="mb-2" />
+        <p class="page-enter hero-enter enter-body font-sans text-grey mb-12" style="font-size: 0.875rem;">
           Ultima actualizare: {lastUpdated}
         </p>
 
         <div class="font-sans text-grey space-y-8" style="font-size: 1rem; line-height: 1.8;">
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">1. Ce sunt cookie-urile</h2>
             <p>
               Cookie-urile sunt fișiere text de mici dimensiuni stocate în browserul tău atunci
@@ -35,7 +36,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">2. Ce folosim</h2>
             <p>
               Codul site-ului nu setează cookie-uri și nu păstrează preferințe în browserul tău. Nu ai nimic de
@@ -48,7 +49,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">3. Verificarea anti-spam a formularului (Cloudflare Turnstile)</h2>
             <p>
               Scriptul Cloudflare Turnstile se încarcă doar când trimiți formularul de contact și este necesar ca să îl
@@ -59,7 +60,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">4. Parametri UTM</h2>
             <p>
               Dacă adresa paginii conține parametri UTM (sursa linkului pe care ai intrat), îi citim doar când trimiți
@@ -67,7 +68,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">5. Ce nu folosim</h2>
             <ul class="mt-3 space-y-1.5 ml-4">
               <li style="list-style: disc;">Nu folosim în paginile site-ului scripturi de analiză a traficului</li>
@@ -77,7 +78,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </ul>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">6. Datele rămase în browser</h2>
             <p>
               Versiunea anterioară a site-ului reținea în browser răspunsul la bannerul de cookies. Site-ul nu îl mai
@@ -85,7 +86,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
             </p>
           </section>
 
-          <section>
+          <section data-reveal>
             <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">7. Contact</h2>
             <p>
               Pentru întrebări privind utilizarea cookie-urilor, ne poți contacta la
@@ -95,7 +96,7 @@ const lastUpdated = DATA_PUBLICARII_RO;
 
         </div>
 
-        <div class="mt-14 pt-8" style="border-top: 1px solid rgba(255,255,255,0.08);">
+        <div class="mt-14 pt-8" data-reveal style="border-top: 1px solid rgba(255,255,255,0.08);">
           <a href="/" class="font-sans text-accent text-sm underline underline-offset-2 hover:no-underline inline-flex items-center min-h-[44px]">← Înapoi la AI17 HUB</a>
         </div>
       </div>

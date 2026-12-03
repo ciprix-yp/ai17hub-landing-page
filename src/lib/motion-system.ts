@@ -54,7 +54,8 @@ export function initMotion(): void {
     const stagger = group.dataset.revealStagger !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : REVEAL.stagger;
     return { items, stagger };
   });
-  if (singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
+  const hasLines = document.querySelector('.infinite-line-wrapper') !== null;
+  if (!hasLines && singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
 
   gsap.registerPlugin(ScrollTrigger);
   const running = new Set<gsap.core.Tween>();
