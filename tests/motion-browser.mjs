@@ -36,7 +36,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 
 /** Eșantionor injectat înainte de orice script al paginii: la fiecare cadru măsoară opacity-ul elementelor cu apariție și liniile. */
 const SAMPLER = `(() => {
-  const state = { dips: [], regress: [], midAnimation: 0, frames: 0 };
+  const state = { dips: [], regress: [], earlyLines: [], midAnimation: 0, frames: 0 };
   window.__motion = state;
   const seen = new WeakMap();
   const describe = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + String(el.className).slice(0, 40);
@@ -47,7 +47,7 @@ const SAMPLER = `(() => {
       let s = seen.get(el);
       if (!s) {
         const r = el.getBoundingClientRect();
-        s = { inView: r.top < innerHeight * 0.88, belowOne: false, backToOne: false };
+        s = { inView: r.top < innerHeight, belowOne: false, backToOne: false };
         seen.set(el, s);
       }
       if (s.inView && o < 0.999) state.dips.push(describe(el) + ' o=' + o.toFixed(2));
@@ -57,9 +57,16 @@ const SAMPLER = `(() => {
     }
     for (const w of document.querySelectorAll('.infinite-line-wrapper')) {
       let s = seen.get(w);
-      if (!s) { s = { inView: w.getBoundingClientRect().top < innerHeight * 0.88 }; seen.set(w, s); }
+      if (!s) { s = { inView: w.getBoundingClientRect().top < innerHeight, parent: w.closest('[data-reveal]') }; seen.set(w, s); }
       const off = getComputedStyle(w.querySelector('.infinite-line-path')).strokeDashoffset;
       if (s.inView && off !== '0px') state.dips.push('linie ' + off);
+      // O linie dintr-un container [data-reveal] ascuns nu se desenează înainte ca containerul să apară.
+      if (s.parent && document.documentElement.classList.contains('js-motion') && !s.parent.classList.contains('is-revealed') && w.querySelector('.infinite-line-svg.revealed')) state.earlyLines.push('linie desenată în container ascuns');
+    }
+    // Textul de intrare (page-enter) nu pornește niciodată de la opacity 0: nu întârzie LCP.
+    for (const el of document.querySelectorAll('.page-enter')) {
+      const o = Number(getComputedStyle(el).opacity);
+      if (o < 0.999) state.dips.push('page-enter ' + describe(el) + ' o=' + o.toFixed(2));
     }
     requestAnimationFrame(frame);
   }
@@ -259,6 +266,31 @@ test('c. ce e în viewport la încărcare nu trece prin opacity 0 (inclusiv anco
       const m = await evaluate('window.__motion');
       assert.deepEqual(m.dips, [], `${path} @${w}: elemente din viewport care au scăzut sub opacity 1 (sau linii retrase)`);
     }
+  }
+});
+
+// Banda 88-100% din ecran: un element care la încărcare e vizibil acolo (între start-ul de 88% și marginea de jos) se
+// vede la prima desenare, deci nu are voie să treacă prin opacity 0. Viewportul se alege astfel încât primul element
+// de apariție de sub hero să cadă la 94% din înălțime.
+test('c3. element în banda 88-100% la încărcare: nu trece prin opacity 0', { timeout: 120_000 }, async () => {
+  for (const path of ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/']) {
+    await open(path, 1440, 900);
+    const top = await evaluate(`(() => {
+      const els = [...document.querySelectorAll('${ALL_REVEAL}')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 300);
+      return els.length ? Math.min(...els) : null;
+    })()`);
+    assert.ok(top !== null, `${path}: există un element de apariție sub 300 px`);
+    const height = Math.ceil(top / 0.94);
+    await open(path, 1440, height);
+    await sleep(1500);
+    const band = await evaluate(`(() => {
+      const t = [...document.querySelectorAll('${ALL_REVEAL}')].map((e) => e.getBoundingClientRect().top).filter((x) => x > innerHeight * 0.88 && x < innerHeight);
+      return t.length;
+    })()`);
+    assert.ok(band >= 1, `${path}: cel puțin un element în banda 88-100% (viewport ${height})`);
+    const m = await evaluate('window.__motion');
+    assert.deepEqual(m.dips, [], `${path}: elemente din banda 88-100% (sau text de intrare) care au scăzut sub opacity 1`);
+    assert.deepEqual(m.earlyLines, [], `${path}: linii desenate înaintea containerului`);
   }
 });
 

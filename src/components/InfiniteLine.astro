@@ -48,14 +48,33 @@ const { width = '280px', class: className = '' } = Astro.props;
 </style>
 
 <script>
+  // O linie dintr-un container [data-reveal] încă ascuns (html.js-motion, fără is-revealed) nu se desenează înainte ca
+  // containerul să apară: așteaptă schimbarea clasei lui și se desenează abia atunci.
+  const waitingParent = (el: Element): Element | null =>
+    document.documentElement.classList.contains('js-motion') ? el.closest('[data-reveal]:not(.is-revealed)') : null;
+
+  const draw = (wrapper: Element): void => {
+    const svg = wrapper.querySelector('.infinite-line-svg');
+    if (svg) svg.classList.add('revealed');
+    observer.unobserve(wrapper);
+  };
+
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const svg = entry.target.querySelector('.infinite-line-svg');
-          if (svg) svg.classList.add('revealed');
-          observer.unobserve(entry.target);
+        if (!entry.isIntersecting) return;
+        const parent = waitingParent(entry.target);
+        if (parent === null) {
+          draw(entry.target);
+          return;
         }
+        observer.unobserve(entry.target);
+        const watcher = new MutationObserver(() => {
+          if (waitingParent(entry.target) !== null) return;
+          watcher.disconnect();
+          draw(entry.target);
+        });
+        watcher.observe(parent, { attributes: true, attributeFilter: ['class'] });
       });
     },
     { threshold: 0.5 }

@@ -154,6 +154,30 @@ test('paragrafele legale nu se animă individual: data-reveal doar pe secțiuni 
   }
 });
 
+test('alreadyReached: tot ce e în viewport (inclusiv banda 88-100%) rămâne vizibil; 88% doar pentru start', () => {
+  assert.match(LIB, /function alreadyReached\(el: HTMLElement\): boolean \{\s*return el\.getBoundingClientRect\(\)\.top < window\.innerHeight;/);
+  assert.doesNotMatch(LIB, /innerHeight \* REVEAL\.startRatio/);
+});
+
+test('page-enter: doar transform, fără opacity în keyframes și fără întârziere (LCP neafectat); linia de sub H1 intră odată cu titlul', () => {
+  const kf = CSS.match(/@keyframes pageEnter \{([\s\S]*?)\n  \}/)[1];
+  assert.doesNotMatch(kf, /opacity/);
+  const rules = CSS.match(/\.page-enter \{[^}]*\}|\.enter-[a-z]+ \{[^}]*\}/g).join('\n');
+  assert.doesNotMatch(rules, /delay/);
+  assert.match(rules, /--enter-y: 12px/);
+  assert.match(CSS, /var\(--enter-y, 16px\)/);
+  for (const f of ['src/components/EventsPage.astro', 'src/components/NotFoundPage.astro', 'src/components/LegalDoc.astro', ...PAGES['legal RO']]) {
+    assert.match(read(f), /<InfiniteLine width="200px" class="page-enter hero-enter enter-title /, `${f}: linia de sub H1`);
+  }
+});
+
+test('InfiniteLine: linia dintr-un [data-reveal] încă ascuns așteaptă apariția containerului', () => {
+  const line = read('src/components/InfiniteLine.astro');
+  assert.match(line, /closest\('\[data-reveal\]:not\(\.is-revealed\)'\)/);
+  assert.match(line, /classList\.contains\('js-motion'\)/);
+  assert.match(line, /new MutationObserver/);
+});
+
 test('InfiniteLine: starea ascunsă doar sub html.js-motion; fără atribut stroke-dashoffset pe path', () => {
   const line = read('src/components/InfiniteLine.astro');
   assert.doesNotMatch(line, /stroke-dashoffset="/);

@@ -258,8 +258,6 @@ section[id] {
     height: 8px;
   }
 
-  /* Variantă neutră pentru carduri care nu sunt clicabile în sine (premii, arhivă): ridicare mică, fără verde
-     (verdele e rezervat CTA-urilor și linkurilor active). */
   @media (hover: hover) {
     .card-lift:hover {
       transform: translateY(-7px) scale(1.007);
@@ -269,6 +267,8 @@ section[id] {
         0 0 0 1px rgba(0, 230, 118, 0.2);
       border-color: rgba(0, 230, 118, 0.22);
     }
+    /* Variantă neutră pentru carduri care nu sunt clicabile în sine (premii, arhivă): ridicare mică, fără verde
+       (verdele e rezervat CTA-urilor și linkurilor active). */
     .card-hover:hover {
       transform: translateY(-4px);
       box-shadow:
@@ -288,22 +288,21 @@ section[id] {
     }
   }
 
-  /* Intrarea textului pe paginile fără hero (Evenimente, legale, 404): aceleași valori ca la hero-ul paginii principale
-     (ease cubic-bezier(0.215, 0.61, 0.355, 1), y 8/16/24 px, 0,6-0,7 s), cu întârzieri mai scurte (un singur titlu, nu
-     trei linii). Animație CSS: rulează fără JS, doar transform și opacity. Fill-mode `backwards` (nu `both`): după
-     animație elementul revine la starea naturală, deci un :hover cu transform (ex. .btn-primary) nu e bătut de keyframe. Se folosește împreună cu `hero-enter`, clasa
-     pe care regula de pauză o exclude (durează sub 2 s). Variante: `enter-eyebrow` (y 8), `enter-title` (y 24), `enter-body`. */
+  /* Intrarea textului pe paginile fără hero (Evenimente, legale, 404): doar transform (translateY 12-16 px → 0,
+     0,5-0,6 s, curba hero-ului, fără întârziere), opacitatea rămâne 1 de la prima randare: nimic de deasupra pliului
+     nu pornește invizibil, deci LCP nu e întârziat. Titlul, linia de sub el, introul apar împreună. Animație CSS:
+     rulează fără JS. Fill-mode `backwards` (nu `both`): după animație elementul revine la starea naturală, deci un
+     :hover cu transform (ex. .btn-primary) nu e bătut de keyframe. Se folosește împreună cu `hero-enter`, clasa pe
+     care regula de pauză o exclude (durează sub 1 s). Variante: `enter-eyebrow` (y 12), `enter-title`, `enter-body`, `enter-cta`. */
   @keyframes pageEnter {
-    from { opacity: 0; transform: translateY(var(--enter-y, 16px)); }
-    to { opacity: 1; transform: translateY(0); }
+    from { transform: translateY(var(--enter-y, 16px)); }
+    to { transform: translateY(0); }
   }
   .page-enter {
-    animation: pageEnter var(--enter-dur, 0.7s) cubic-bezier(0.215, 0.61, 0.355, 1) var(--enter-delay, 0s) backwards;
+    animation: pageEnter var(--enter-dur, 0.6s) cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
   }
-  .enter-eyebrow { --enter-y: 8px; --enter-dur: 0.6s; --enter-delay: 0.2s; }
-  .enter-title { --enter-y: 24px; --enter-delay: 0.4s; }
-  .enter-body { --enter-dur: 0.6s; --enter-delay: 0.6s; }
-  .enter-cta { --enter-dur: 0.5s; --enter-delay: 0.8s; }
+  .enter-eyebrow { --enter-y: 12px; --enter-dur: 0.5s; }
+  .enter-cta { --enter-dur: 0.5s; }
   @media (prefers-reduced-motion: reduce) {
     .page-enter {
       animation: none;

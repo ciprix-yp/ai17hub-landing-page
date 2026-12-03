@@ -28,7 +28,7 @@ export const REVEAL = {
   duration: 0.65,
   ease: 'power3.out',
   start: 'top 88%',
-  /** Fracțiunea din înălțimea viewportului la care „start” se declanșează (88%). */
+  /** Fracțiunea din înălțimea viewportului la care „start” se declanșează (88%); nu se folosește la „deja vizibil”. */
   startRatio: 0.88,
   stagger: 0.08,
 } as const;
@@ -46,9 +46,13 @@ function offsetFor(el: HTMLElement): number {
   return Number.isFinite(parsed) ? parsed : REVEAL.y;
 }
 
-/** Elementul e în viewport sau deasupra lui (ancoră, scroll restaurat): nu mai are de ce să aștepte. */
+/**
+ * Elementul e vizibil acum (oriunde în viewport, inclusiv banda 88-100% de jos) sau deasupra lui (ancoră, scroll
+ * restaurat): se vede deja la prima desenare, deci nu are voie să fie ascuns. `startRatio` (88%) rămâne doar pentru
+ * momentul declanșării aparițiilor la scroll.
+ */
 function alreadyReached(el: HTMLElement): boolean {
-  return el.getBoundingClientRect().top < window.innerHeight * REVEAL.startRatio;
+  return el.getBoundingClientRect().top < window.innerHeight;
 }
 
 export function initMotion(): void {
