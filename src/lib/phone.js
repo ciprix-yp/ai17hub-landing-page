@@ -52,7 +52,9 @@ function normalize(text) {
  */
 export function assumedRomanianPrefix(input) {
   const text = input.trim();
-  return !text.startsWith('+') && /^0\d{9}$/.test(text.replace(/\D/g, ''));
+  const digits = text.replace(/\D/g, '');
+  // `00…` merge pe ramura 00 -> `+`, nu primește +40 implicit.
+  return !text.startsWith('+') && !digits.startsWith('00') && /^0\d{9}$/.test(digits);
 }
 
 /**

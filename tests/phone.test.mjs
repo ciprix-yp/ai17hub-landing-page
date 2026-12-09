@@ -104,6 +104,9 @@ test('notificarea: textul introdus apare doar când normalizarea a presupus +40;
   assert.equal(line(noteFor('+44 20 7946 0958')), 'Telefon: +442079460958');
   assert.equal(line(noteFor('0040 722 123 456')), 'Telefon: +40722123456');
   assert.equal(line(noteFor('+40 0722 123 456')), 'Telefon: +40722123456');
+  // 10 cifre care încep cu 00: ramura 00 -> +, fără +40 implicit, deci fără „introdus”.
+  assert.equal(line(noteFor('00 1234 5678')), 'Telefon: +12345678');
+  assert.equal(line(noteFor('0044207946')), 'Telefon: +44207946');
   assert.equal(line(noteFor(undefined)), 'Telefon: -');
   for (const mail of [fr, noteFor('0722 123 456')]) assert.ok(!/\d{4}/.test(mail.subject), mail.subject);
 });
