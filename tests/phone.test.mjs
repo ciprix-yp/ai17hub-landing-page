@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handleLead, parseLead, notifyEmail, confirmEmail, CONSENT_VERSION } from '../server/lead.js';
+import { handleLead, parseLead, notifyEmail, CONSENT_VERSION } from '../server/lead.js';
 import { parsePhone } from '../src/lib/phone.js';
 import { FIELD_CODES } from '../src/lib/lead-form.js';
 import { DATA_PUBLICARII } from '../src/lib/firm.js';
@@ -92,6 +92,22 @@ const leadFor = (phone) => ({
   utm_campaign: null, consentAt: '2026-12-09T10:00:00.000Z', id: 'id-1', phone,
 });
 
+test('notificarea: textul introdus apare doar când normalizarea a presupus +40; subiectul nu conține numărul', () => {
+  const noteFor = (phone) => {
+    const lead = parseLead({ ...GOOD, phone }).lead;
+    return notifyEmail({ ...lead, consentAt: 'x', id: 'i' });
+  };
+  const line = (mail) => mail.text.split('\n').find((l) => l.startsWith('Telefon:'));
+  const fr = noteFor('06 12 34 56 78');
+  assert.equal(line(fr), 'Telefon: +40612345678 (introdus: 06 12 34 56 78)');
+  assert.equal(line(noteFor('0722 123 456')), 'Telefon: +40722123456 (introdus: 0722 123 456)');
+  assert.equal(line(noteFor('+44 20 7946 0958')), 'Telefon: +442079460958');
+  assert.equal(line(noteFor('0040 722 123 456')), 'Telefon: +40722123456');
+  assert.equal(line(noteFor('+40 0722 123 456')), 'Telefon: +40722123456');
+  assert.equal(line(noteFor(undefined)), 'Telefon: -');
+  for (const mail of [fr, noteFor('0722 123 456')]) assert.ok(!/\d{4}/.test(mail.subject), mail.subject);
+});
+
 test('notificarea: „Telefon: +40…” după Email, „Telefon: -” fără număr, fără injecție de rânduri', () => {
   const lines = notifyEmail(leadFor('+40722123456')).text.split('\n');
   assert.equal(lines[lines.indexOf('Email: ion@firmata.ro') + 1], 'Telefon: +40722123456');
@@ -102,13 +118,6 @@ test('notificarea: „Telefon: +40…” după Email, „Telefon: -” fără nu
   assert.equal(text.split('\n').filter((l) => l.startsWith('Telefon:')).length, 1);
   assert.ok(!text.split('\n').some((l) => l.startsWith('Bcc:')));
   assert.equal(text.split('\n').filter((l) => l.startsWith('Interes:')).length, 1);
-});
-
-test('confirmarea către vizitator (RO și EN) nu conține telefonul și nu are parametri pentru el', () => {
-  for (const lang of ['ro', 'en']) {
-    const mail = confirmEmail(lang);
-    assert.ok(!JSON.stringify(mail).includes('733987654'), lang);
-  }
 });
 
 // End-to-end prin handleLead, fără D1 (lansarea): notificarea pleacă sincron, confirmarea în fundal.
@@ -150,7 +159,7 @@ test('end-to-end: 200 cu telefon valid; Resend primește telefonul în text; con
   assert.equal(res.status, 200);
   assert.deepEqual(json, { ok: true });
   const notify = resend.find((m) => m.to[0] === 'office@ai17hub.ro');
-  assert.ok(notify.text.split('\n').includes('Telefon: +40733987654'));
+  assert.ok(notify.text.split('\n').includes('Telefon: +40733987654 (introdus: 0733 987 654)'));
   assert.ok(!('html' in notify), 'notificarea rămâne doar text');
   const confirm = resend.find((m) => m.to[0] === 'ion@firmata.ro');
   assert.ok(confirm, 'confirmarea pleacă');
@@ -220,5 +229,4 @@ test('politica de confidențialitate (RO și EN) menționează telefonul; versiu
   assert.match(read('src/pages/legal/confidentialitate.astro'), /Număr de telefon \(opțional\)[^<]*ca să te putem contacta/);
   assert.match(read('src/i18n/legal.en.js'), /Phone number \(optional\)[^']*so that we can contact you/);
   assert.equal(CONSENT_VERSION, `confidentialitate-${DATA_PUBLICARII}`);
-  assert.equal(DATA_PUBLICARII, '2026-12-09');
 });

@@ -26,13 +26,22 @@ test('prefix 00: cifrele rămase după 00 contează (6..15), nu cele de dinainte
   assert.deepEqual(parsePhone(`00${'1'.repeat(6)}`), { ok: true, value: `+${'1'.repeat(6)}` }); // 6 după 00
   assert.deepEqual(parsePhone(`00${'1'.repeat(5)}`), { ok: false }); // 5 după 00 (7 cifre în total, dar prea puține)
   assert.deepEqual(parsePhone('000000'), { ok: false });
-  assert.deepEqual(parsePhone('+00 40 722 123 456').ok, true); // + urmat de 00: se păstrează `+`, fără rescriere
+  assert.deepEqual(parsePhone('+00 40 722 123 456'), { ok: false }); // + urmat de 0: prefix de țară invalid
 });
 
 test('`+` dublu sau în afara poziției 0, inclusiv după spații sau paranteze, pică', () => {
   for (const bad of ['++40722123456', '+ +40722123456', '(+40) 722 123 456', '40+722123456', '+40722123456+', '+4 0+722123456']) {
     assert.deepEqual(parsePhone(bad), { ok: false }, bad);
   }
+});
+
+test('prefix de țară care începe cu 0 e respins; 0-urile de după +40 se elimină toate (idempotent)', () => {
+  for (const bad of ['0000000000', '+0000000', '00 0722 123 456', '+0722 123 456']) {
+    assert.deepEqual(parsePhone(bad), { ok: false }, bad);
+  }
+  assert.deepEqual(parsePhone('+40 00722123456'), { ok: true, value: '+40722123456' });
+  const once = parsePhone('+40 00722123456');
+  assert.deepEqual(parsePhone(once.value), once);
 });
 
 test('„+40 0722 …” (prefixul țării urmat de 0-ul național): 0-ul se elimină, doar pentru +40', () => {

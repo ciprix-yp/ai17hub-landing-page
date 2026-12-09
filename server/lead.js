@@ -3,7 +3,7 @@
 // Tot ce tine de runtime (fetch, D1, ceas, waitUntil) intra prin parametri, ca sa poata fi inlocuit in teste.
 
 import { isValidEmail } from '../src/lib/email.js';
-import { parsePhone } from '../src/lib/phone.js';
+import { parsePhone, assumedRomanianPrefix } from '../src/lib/phone.js';
 import { buildConfirmEmail, confirmIdempotencyKey, CONFIRM_REPLY_TO } from './confirm-email.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
@@ -197,6 +197,9 @@ export function parseLead(payload) {
   // non-string => 'phone'. Valoarea e normalizata (+40..., cifre). Nu se stocheaza (D1 dezactivat): ajunge doar in notificare.
   const parsedPhone = parsePhone(payload.phone);
   if (!parsedPhone.ok) return { ok: false, error: 'phone' };
+  // Când normalizarea a adăugat +40 (0 + 9 cifre), păstrăm și textul introdus (doar [0-9 +().-], max 30, un rând):
+  // un număr străin în format național (06 12 34 56 78) nu se pierde. Ajunge doar în rândul „Telefon” al notificării.
+  const phoneInput = parsedPhone.value !== null && assumedRomanianPrefix(payload.phone) ? payload.phone.trim() : null;
   if (typeof payload.interest !== 'string' || !INTERESTS.includes(payload.interest)) return { ok: false, error: 'interest' };
   if (payload.gdpr !== true) return { ok: false, error: 'gdpr' };
 
@@ -220,6 +223,7 @@ export function parseLead(payload) {
       name,
       email,
       phone: parsedPhone.value,
+      phoneInput,
       interest: payload.interest,
       company,
       lang,
@@ -234,12 +238,15 @@ export function parseLead(payload) {
 export function notifyEmail(lead) {
   // Previewul nu trimite niciodata email (poarta din sendEmail), deci nu exista variante de test.
   const subject = oneLine(`[ai17hub] Lead nou (${lead.interest}): ${lead.name}`).slice(0, 180);
+  // Telefon normalizat; dacă normalizarea a presupus +40, și textul introdus (un număr străin în format național nu se pierde).
+  const introdus = lead.phone && lead.phoneInput ? ` (introdus: ${oneLine(lead.phoneInput)})` : '';
+  const phoneLine = lead.phone ? `${oneLine(lead.phone)}${introdus}` : '-';
   const lines = [
     'Lead nou de pe site',
     '',
     `Nume: ${oneLine(lead.name)}`,
     `Email: ${oneLine(lead.email)}`,
-    `Telefon: ${lead.phone ? oneLine(lead.phone) : '-'}`,
+    `Telefon: ${phoneLine}`,
     `Companie: ${lead.company ? oneLine(lead.company) : '-'}`,
     `Interes: ${lead.interest}`,
     `UTM: ${[lead.utm_source, lead.utm_medium, lead.utm_campaign].map((v) => v ?? '-').join(' / ')}`,

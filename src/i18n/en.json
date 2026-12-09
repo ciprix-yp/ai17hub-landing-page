@@ -136,7 +136,7 @@
   "form.emailLabel": "Work email",
   "form.emailPlaceholder": "name@company.com",
   "form.phoneLabel": "Phone",
-  "form.phoneHelp": "e.g. +44 20 7946 0958 or 0722 123 456",
+  "form.phoneHelp": "e.g. +44 20 7946 0958 (international, with + and country code) or 0722 123 456 (Romanian)",
   "form.interestLabel": "I’m interested in",
   "form.interestIncubare": "Incubation – I’m looking for workspace",
   "form.interestPartener": "B2B partnership – we represent a company",

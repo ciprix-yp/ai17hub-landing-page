@@ -4,6 +4,8 @@
 // Reguli: după trim, cel mult 30 de caractere; doar cifre ASCII [0-9], spații și `+ - ( ) .`; `+` doar la început;
 // între 6 și 15 cifre (după normalizare, fără prefixul `00`). Lista albă de caractere exclude de la sine caracterele
 // de control, zero-width/bidi și cifrele non-ASCII (de ex. cele arabo-indice).
+//
+// Valoarea întoarsă e „normalizată pentru afișare”, nu E.164 garantat; nu se folosește drept cheie (deduplicare etc.).
 
 export const MAX_PHONE_LENGTH = 30;
 export const MIN_PHONE_DIGITS = 6;
@@ -32,10 +34,25 @@ function normalize(text) {
     // Orice altceva (fără `+`, fără 0/00 la început sau altă lungime): doar cifrele, fără să inventăm un prefix de țară.
     result = digits;
   }
-  // +40 urmat de 0-ul național rămas (`+40 0722…`, `0040 0722…`): 0-ul se elimină. Doar pentru prefixul +40.
-  if (result.startsWith('+400')) result = `+40${result.slice(4)}`;
+  // +40 urmat de 0-ul (sau 0-urile) naționale rămase (`+40 0722…`, `0040 0722…`): se elimină. Doar pentru prefixul +40.
+  // Idempotent: `+40 00722123456` dă `+40722123456`.
+  result = result.replace(/^\+400+/, '+40');
+  // Un prefix de țară nu începe cu 0 (`0000000000`, `+0000000`, `00 0722…`): respins.
+  if (result.startsWith('+0')) return null;
   const count = result.replace(/\D/g, '').length;
   return count >= MIN_PHONE_DIGITS && count <= MAX_PHONE_DIGITS ? result : null;
+}
+
+/**
+ * Normalizarea a ADĂUGAT prefixul implicit +40 (intrarea nu începea cu `+` sau `00`, ci era 0 + 9 cifre)? Pentru numere
+ * străine în format național (ex. `06 12 34 56 78`, Franța) rezultatul `+40…` e greșit: notificarea păstrează și textul
+ * introdus, ca echipa să nu piardă numărul. Se apelează cu intrarea deja validată de `parsePhone`.
+ * @param {string} input
+ * @returns {boolean}
+ */
+export function assumedRomanianPrefix(input) {
+  const text = input.trim();
+  return !text.startsWith('+') && /^0\d{9}$/.test(text.replace(/\D/g, ''));
 }
 
 /**
