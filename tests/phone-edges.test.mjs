@@ -35,10 +35,11 @@ test('`+` dublu sau în afara poziției 0, inclusiv după spații sau paranteze,
   }
 });
 
-test('„+40 0722 …” (prefixul țării urmat de 0-ul național) e acceptat ca număr cu +, nu e rescris', () => {
-  const r = parsePhone('+40 0722 123 456');
-  assert.equal(r.ok, true);
-  assert.equal(r.value, '+400722123456'); // comportament curent: fără corecție a lui 0; ajunge în notificare exact așa
+test('„+40 0722 …” (prefixul țării urmat de 0-ul național): 0-ul se elimină, doar pentru +40', () => {
+  assert.deepEqual(parsePhone('+40 0722 123 456'), { ok: true, value: '+40722123456' });
+  assert.deepEqual(parsePhone('0040 0722 123 456'), { ok: true, value: '+40722123456' });
+  assert.deepEqual(parsePhone('+40 722 123 456'), { ok: true, value: '+40722123456' });
+  assert.deepEqual(parsePhone('+44 0 20 7946 0958'), { ok: true, value: '+4402079460958' }); // alte țări: neatinse
 });
 
 test('spații Unicode: NBSP/NNBSP la margini se taie (trim), în interior pică; bidi/zero-width la margini pică', () => {

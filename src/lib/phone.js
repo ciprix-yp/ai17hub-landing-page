@@ -32,6 +32,8 @@ function normalize(text) {
     // Orice altceva (fără `+`, fără 0/00 la început sau altă lungime): doar cifrele, fără să inventăm un prefix de țară.
     result = digits;
   }
+  // +40 urmat de 0-ul național rămas (`+40 0722…`, `0040 0722…`): 0-ul se elimină. Doar pentru prefixul +40.
+  if (result.startsWith('+400')) result = `+40${result.slice(4)}`;
   const count = result.replace(/\D/g, '').length;
   return count >= MIN_PHONE_DIGITS && count <= MAX_PHONE_DIGITS ? result : null;
 }
