@@ -72,6 +72,7 @@ Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
 Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpurile, verifică Cloudflare Turnstile
 și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
 Corpul cererii poate avea `lang` (`"ro"` sau `"en"`, implicit `ro` dacă lipsește sau e `null`; orice altă valoare dă 400 `invalid` înainte de Turnstile): formularul de pe `/en/` trimite `en`, iar notificarea către echipă rămâne în română și adaugă rândul „Limba formularului”.
+Câmpul `phone` e opțional (`src/lib/phone.js`, aceleași reguli la client și la server): lipsă, `null` sau gol înseamnă fără telefon; un format greșit sau un tip non-string dă 400 `phone`. Serverul îl normalizează (`0722 123 456` devine `+40722123456`, `00…` devine `+…`) și îl trece doar în notificarea către echipă (rândul „Telefon”, text simplu); nu se stochează și nu apare în confirmarea către vizitator.
 La lansare D1 e dezactivat (`LEADS_DB` comentat): dacă notificarea cade, cererea eșuează (500) și formularul arată
 contactele. Cu D1 activ se adaugă jurnalul lead-urilor (detalii și praguri: runbook-ul intern).
 **Confirmarea către vizitator** (RO/EN după `lang`, text fix, fără câmpurile lui; `server/confirm-email.js`) pleacă doar în

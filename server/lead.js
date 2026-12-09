@@ -3,6 +3,7 @@
 // Tot ce tine de runtime (fetch, D1, ceas, waitUntil) intra prin parametri, ca sa poata fi inlocuit in teste.
 
 import { isValidEmail } from '../src/lib/email.js';
+import { parsePhone } from '../src/lib/phone.js';
 import { buildConfirmEmail, confirmIdempotencyKey, CONFIRM_REPLY_TO } from './confirm-email.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
@@ -184,7 +185,7 @@ function trimmed(value) {
 /**
  * Valideaza corpul cererii si intoarce doar campurile cunoscute; orice altceva trimis de browser se ignora
  * (gdpr_timestamp, source, consent_version le pune serverul).
- * @returns {{ ok: true, lead: object } | { ok: false, error: 'name'|'email'|'interest'|'gdpr'|'invalid' }}
+ * @returns {{ ok: true, lead: object } | { ok: false, error: 'name'|'email'|'phone'|'interest'|'gdpr'|'invalid' }}
  */
 export function parseLead(payload) {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return { ok: false, error: 'invalid' };
@@ -192,6 +193,10 @@ export function parseLead(payload) {
   if (name.length < 1 || name.length > 120 || CONTROL_OR_BIDI.test(name)) return { ok: false, error: 'name' };
   const email = trimmed(payload.email);
   if (!isValidEmail(email)) return { ok: false, error: 'email' };
+  // Telefon optional (src/lib/phone.js, aceleasi reguli ca la client): lipsa/null/gol => null; format gresit sau
+  // non-string => 'phone'. Valoarea e normalizata (+40..., cifre). Nu se stocheaza (D1 dezactivat): ajunge doar in notificare.
+  const parsedPhone = parsePhone(payload.phone);
+  if (!parsedPhone.ok) return { ok: false, error: 'phone' };
   if (typeof payload.interest !== 'string' || !INTERESTS.includes(payload.interest)) return { ok: false, error: 'interest' };
   if (payload.gdpr !== true) return { ok: false, error: 'gdpr' };
 
@@ -214,6 +219,7 @@ export function parseLead(payload) {
     lead: {
       name,
       email,
+      phone: parsedPhone.value,
       interest: payload.interest,
       company,
       lang,
@@ -233,6 +239,7 @@ export function notifyEmail(lead) {
     '',
     `Nume: ${oneLine(lead.name)}`,
     `Email: ${oneLine(lead.email)}`,
+    `Telefon: ${lead.phone ? oneLine(lead.phone) : '-'}`,
     `Companie: ${lead.company ? oneLine(lead.company) : '-'}`,
     `Interes: ${lead.interest}`,
     `UTM: ${[lead.utm_source, lead.utm_medium, lead.utm_campaign].map((v) => v ?? '-').join(' / ')}`,
