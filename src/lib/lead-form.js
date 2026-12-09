@@ -2,7 +2,7 @@
 // Tot ce ține de browser (fetch, timere, tokenul Turnstile, butonul) intră prin parametri.
 
 /** Codurile de câmp pe care serverul le poate întoarce (server/lead.js, parseLead); orice alt cod => mesajul tehnic. */
-export const FIELD_CODES = ['name', 'email', 'interest', 'gdpr'];
+export const FIELD_CODES = ['name', 'email', 'phone', 'interest', 'gdpr'];
 
 export const TOKEN_TIMEOUT_MS = 60_000;
 export const SCRIPT_LOAD_TIMEOUT_MS = 12_000;

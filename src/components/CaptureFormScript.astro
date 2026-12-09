@@ -20,6 +20,7 @@ const texts = {
   previewNothingSent: t(lang, 'form.previewNothingSent'),
   errorName: t(lang, 'form.errorName'),
   errorEmail: t(lang, 'form.errorEmail'),
+  errorPhone: t(lang, 'form.errorPhone'),
   errorInterest: t(lang, 'form.errorInterest'),
   errorGdpr: t(lang, 'form.errorGdpr'),
   // Șabloane cu {mail}, {tel}, {wa}: scriptul le transformă în text + linkuri (createElement, fără innerHTML).
@@ -35,6 +36,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
 <script>
   import { submitLead, guardScriptLoad, turnstileFailure, createSubmitButton, clearConsentErrorOnCheck } from '../lib/lead-form.js';
   import { isValidEmail } from '../lib/email.js';
+  import { parsePhone } from '../lib/phone.js';
 
   const form = document.getElementById('capture-form') as HTMLFormElement | null;
   const successDiv = document.getElementById('form-success') as HTMLElement | null;
@@ -60,6 +62,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
       previewNothingSent: string;
       errorName: string;
       errorEmail: string;
+      errorPhone: string;
       errorInterest: string;
       errorGdpr: string;
       errorRate: string;
@@ -115,12 +118,13 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
     const FIELD_MESSAGES: Record<string, string> = {
       name: TEXT.errorName,
       email: TEXT.errorEmail,
+      phone: TEXT.errorPhone,
       interest: TEXT.errorInterest,
       gdpr: TEXT.errorGdpr,
     };
 
     // Câmpul care primește focusul când e respins (interest are radio-uri: primul din grup).
-    const FIELD_IDS: Record<string, string> = { name: 'field-name', email: 'field-email', gdpr: 'field-gdpr' };
+    const FIELD_IDS: Record<string, string> = { name: 'field-name', email: 'field-email', phone: 'field-phone', gdpr: 'field-gdpr' };
     function fieldFor(code: string): HTMLElement | null {
       if (code === 'interest') return document.querySelector<HTMLInputElement>('input[name="interest"]');
       const fieldId = FIELD_IDS[code];
@@ -277,7 +281,9 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
         // aria-invalid nu e suportat pe radio individual: la grupul de radio-uri se pune pe containerul radiogroup.
         const invalid = field.closest('[role="radiogroup"]') ?? field;
         invalid.setAttribute('aria-invalid', 'true');
-        invalid.setAttribute('aria-describedby', 'form-error');
+        // Câmpul cu text de ajutor (data-help-id) păstrează și ajutorul în aria-describedby.
+        const helpId = invalid.getAttribute('data-help-id');
+        invalid.setAttribute('aria-describedby', helpId ? `${helpId} form-error` : 'form-error');
         if (field.classList.contains('form-input')) field.classList.add('error');
         field.focus();
       } else {
@@ -293,7 +299,9 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
       submitBtn.before(errorDiv);
       form.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach((el) => {
         el.removeAttribute('aria-invalid');
-        if (el.getAttribute('aria-describedby') === 'form-error') el.removeAttribute('aria-describedby');
+        const helpId = el.getAttribute('data-help-id');
+        if (helpId) el.setAttribute('aria-describedby', helpId);
+        else if (el.getAttribute('aria-describedby') === 'form-error') el.removeAttribute('aria-describedby');
         el.classList.remove('error');
       });
     }
@@ -309,6 +317,8 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
       const data = new FormData(form);
       const name = (data.get('name') as string)?.trim();
       const email = (data.get('email') as string)?.trim();
+      // Telefon opțional: gol => nu se trimite; altfel aceleași reguli ca serverul (src/lib/phone.js), serverul normalizează.
+      const phone = ((data.get('phone') as string | null) ?? '').trim();
       const interest = data.get('interest') as string;
       const company = (data.get('company') as string)?.trim() || null;
       const gdpr = data.get('gdpr') === 'on';
@@ -316,6 +326,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
       // Validare client-side
       if (!name) return showError(FIELD_MESSAGES.name, fieldFor('name'));
       if (!email || !isValidEmail(email)) return showError(FIELD_MESSAGES.email, fieldFor('email'));
+      if (phone && !parsePhone(phone).ok) return showError(FIELD_MESSAGES.phone, fieldFor('phone'));
       if (!interest) return showError(FIELD_MESSAGES.interest, fieldFor('interest'));
       if (!gdpr) return showError(FIELD_MESSAGES.gdpr, fieldFor('gdpr'));
 
@@ -327,6 +338,7 @@ const textsJson = JSON.stringify(texts).replace(/</g, '\\u003c');
         payload: {
           name,
           email,
+          ...(phone ? { phone } : {}),
           interest,
           company,
           gdpr: true,
