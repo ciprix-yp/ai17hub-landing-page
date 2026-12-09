@@ -5,3 +5,5 @@ minimumReleaseAge: 10080
 overrides:
   # GHSA-w5p7-h5w8-2hfq (ReDoS in trim <0.0.3), tranzitiv prin decap-cms > remark-parse / mdast-util-to-hast.
   trim: 0.0.3
+  # GHSA-3924-r96c-gp9w (minimatch 11.0.9, Low), tranzitiv prin decap-cms > decap-cms-backend-bitbucket / decap-cms-backend-git-gateway.
+  minimatch: 11.0.10
