@@ -3,7 +3,7 @@
 // Textele de interfață vin din i18n; conținutul din colecția `archive` (src/content/archive).
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
-import { formatArchiveDate, photoSizes } from '../lib/archive';
+import { formatArchiveDate, photoSizes, PORTRAIT_PHOTO_SIZES } from '../lib/archive';
 import { kindLabel } from '../lib/archive-text';
 import { t, tf, type Lang } from '../lib/i18n';
 
@@ -28,9 +28,11 @@ const gridCols: Record<number, string> = {
   5: 'grid-cols-2 md:grid-cols-3',
 };
 const photoCount = data.photos.length;
+// O singură poză portret (ex. diplome): raport nativ 3:4, fără decupare, lățime max. 384 px. Altfel grila 4:3 de mai sus.
+const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.photos[0]!.image.width;
 ---
 
-<article class="bg-charcoal p-6 md:p-8">
+<article class="card-surface card-hover bg-charcoal p-6 md:p-8">
   <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
     <span class="font-bold uppercase">{kindLabel(lang, data.kind)}</span>
     <span aria-hidden="true">·</span>
@@ -62,22 +64,38 @@ const photoCount = data.photos.length;
   )}
 
   {photoCount > 0 && (
-    <ul class={`grid gap-3 mt-6 ${gridCols[photoCount]}`} aria-label={tf(lang, 'events.photosAria', { title: data.title })}>
+    <ul class={`grid gap-3 mt-6 ${portraitSingle ? 'grid-cols-1 sm:max-w-sm' : gridCols[photoCount]}`} aria-label={tf(lang, 'events.photosAria', { title: data.title })}>
       {data.photos.map((photo) => (
         <li>
-          <Image
-            src={photo.image}
-            alt={photo.alt}
-            width={640}
-            height={480}
-            widths={[320, 640, 960]}
-            sizes={photoSizes(photoCount)}
-            format="webp"
-            quality={75}
-            loading="lazy"
-            decoding="async"
-            class="w-full h-auto aspect-[4/3] object-cover"
-          />
+          {portraitSingle ? (
+            <Image
+              src={photo.image}
+              alt={photo.alt}
+              width={480}
+              height={640}
+              widths={[240, 480, 768]}
+              sizes={PORTRAIT_PHOTO_SIZES}
+              format="webp"
+              quality={75}
+              loading="lazy"
+              decoding="async"
+              class="w-full h-auto aspect-[3/4] object-cover"
+            />
+          ) : (
+            <Image
+              src={photo.image}
+              alt={photo.alt}
+              width={640}
+              height={480}
+              widths={[320, 640, 960]}
+              sizes={photoSizes(photoCount)}
+              format="webp"
+              quality={75}
+              loading="lazy"
+              decoding="async"
+              class="w-full h-auto aspect-[4/3] object-cover"
+            />
+          )}
         </li>
       ))}
     </ul>

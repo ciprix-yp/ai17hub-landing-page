@@ -6,6 +6,22 @@ Decizia și rezultatele spike-ului: [ADR 0002](adr/0002-cms.md).
 
 Editorul Decap CMS, într-un **sandbox**: există doar în build-urile branch-ului `cms-sandbox` (etapa `preview`), pe proiectul Pages `ai17hub-landing-page`. Nimic din el nu ajunge pe `ai17hub.ro`.
 
+## Stare la 12.12.2026
+
+**Ce merge în sandbox** (sursele: PR #22, #24, #27 și testele automate; autentificarea în browser real: Chrome):
+
+- `/admin/` se încarcă sub CSP-ul de pe `/admin/*`; autentificarea prin GitHub App în Chrome se încheie și editorul primește tokenul.
+- Fluxul editorial: salvare → branch `cms/*` și PR spre `cms-sandbox` → check-uri → „Publish” = merge.
+- Pe producție, `/admin` și `/api/cms/*` răspund 404.
+
+**Limite cunoscute (deschise):**
+
+1. **Safari/WebKit.** Popup-ul de autentificare rămâne deschis, iar editorul pe ecranul de login. Cauza: pagina de succes din `server/cms-oauth.js` cere `event.source === window.opener`, iar în WebKit `source` e popup-ul însuși. Reparația e în PR #28 (handshake după `event.origin` și conținut), cu check-urile verzi pe `e26264e`, neîmbinat la 12.12. Nu s-a testat în Safari real, nici pe HTTPS în WebKit; după îmbinare, testul se face în Safari pe sandbox.
+2. **Check-urile pe PR-urile create din editor.** Pe PR-ul de probă #29 (`cms/pages/proba-editor`), rulările apar în GitHub cu ~17 minute după commit (commit 16:38Z, rulări 16:55Z, 2.12), iar `ci` și `security` au eșuat. Dacă pornesc de la sine la fiecare salvare din Decap, și de ce au întârziat, nu s-a lămurit. Până atunci, un PR din editor nu trebuie considerat verificat fără să se vadă toate check-urile obligatorii.
+3. **Validarea EN.** Decap nu validează câmpurile obligatorii din limba non-implicită (issue decap-cms #5112). O pagină EN fără `description` se salvează și cade abia la build (schema zod). Validarea proprie înainte de salvare nu există încă.
+4. **Protecții pentru editori.** Rămân de făcut înainte de orice editor cu drept de scriere (vezi „Protecții” și „Riscuri cunoscute”): restricția de actualizare pe branch-urile non-`cms/**`, controlul deploy-urilor pe branch (sau proiect Pages separat) și revocarea tokenurilor de utilizator emise în teste.
+5. **PR-ul de probă #29** e deschis și trebuie închis fără merge.
+
 ## Variabile și etapă
 
 Cu `pages_build_output_dir` în `wrangler.toml`, fișierul e sursa de adevăr: variabilele plain din dashboard (`PUBLIC_SITE_STAGE`, `GITHUB_OAUTH_CLIENT_ID`) nu ajung la build și nu se mai iau în seamă. De aceea etapa nu depinde de ele.

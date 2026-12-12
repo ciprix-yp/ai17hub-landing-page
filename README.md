@@ -6,6 +6,16 @@
 
 ---
 
+## Stare (12.12.2026)
+
+- **Live pe ai17hub.ro:** landing în RO și EN, formular de contact (Turnstile, Resend, câmp opțional de telefon), pagina Evenimente cu arhivă și premii, politica de confidențialitate din 9 decembrie 2026. Corespunde lui `main` la commit-ul `7de76dd`. Publicarea se face printr-un proces separat de merge: un merge în `main` nu publică domeniul.
+- **În `main`, nepublicat ca pagini noi:** fundația site-ului complet (harta de rute, JSON-LD, colecții de conținut, jobul CI `test`, garda `content-guard`) și editorul Decap, activ doar pe un sandbox. Pe producție, `/admin` și `/api/cms/*` răspund 404.
+- **Lead-uri:** formularul trimite pe email; salvarea în D1 nu e activată (binding-ul e comentat în `wrangler.toml`).
+- **Editor (limite cunoscute):** autentificarea nu se încheie în Safari până la îmbinarea PR #28; check-urile CI pe PR-urile create din editor nu sunt lămurite; Decap nu validează câmpurile obligatorii din limba EN. Detalii în [`docs/cms.md`](docs/cms.md).
+- **Arhitectură și decizii:** [`docs/arhitectura.md`](docs/arhitectura.md), [`docs/adr/`](docs/adr/).
+
+---
+
 ## Setup local
 
 ```bash
@@ -33,6 +43,14 @@ node --test tests/*.test.mjs
 #     node tests/events-build.mjs                   # pagina Evenimente: H1, hreflang, breadcrumb, sitemap, antet, CTA (structural)
 #     node --test tests/awards-presence-build.mjs   # prezența ȘI absența premiilor: copie temporară a proiectului cu arhivă controlată,
 #                                                   # fără să atingă src/content/ sau node_modules/.astro (~13 s)
+#     pnpm build && node --test tests/nav-height-browser.mjs
+#                                                   # în browser real (Chrome/Chromium, CDP, fără dependențe noi; CHROME_PATH dacă nu e găsit):
+#                                                   # antetul real nu depășește --nav-h la 320–1440 px, pe /, /en/, /evenimente/, /en/events/.
+#                                                   # NU intră în `node --test tests/*.test.mjs` (cere dist/ și browser); NAV_H_REPORT=1 afișează tabelul
+#     pnpm build && node --test tests/recognition-browser.mjs
+#                                                   # în browser real (aceeași cerință: dist/ și Chrome/Chromium): secțiunea de premii de pe / și /en/ e vizibilă
+#                                                   # după un singur scroll pe telefon, e unică și duce la pagina Evenimente. Depinde de conținutul real din
+#                                                   # src/content/archive: cere cel puțin un premiu sau o nominalizare (fără ele secțiunea nu se randează)
 
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
 #    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)
@@ -64,6 +82,7 @@ Formularul (`src/components/CaptureForm.astro`) trimite JSON la `POST /api/lead`
 Serverul verifică hostul și Origin, honeypot-ul (`hp_x7`), validează câmpurile, verifică Cloudflare Turnstile
 și trimite prin Resend o notificare către echipă (cu o singură reîncercare la timeout, eroare de rețea sau 5xx).
 Corpul cererii poate avea `lang` (`"ro"` sau `"en"`, implicit `ro` dacă lipsește sau e `null`; orice altă valoare dă 400 `invalid` înainte de Turnstile): formularul de pe `/en/` trimite `en`, iar notificarea către echipă rămâne în română și adaugă rândul „Limba formularului”.
+Câmpul `phone` e opțional (`src/lib/phone.js`, aceleași reguli la client și la server): lipsă, `null` sau gol înseamnă fără telefon; un format greșit sau un tip non-string dă 400 `phone`. Serverul îl normalizează (`0722 123 456` devine `+40722123456`, `00…` devine `+…`) și îl trece doar în notificarea către echipă (rândul „Telefon”, text simplu); nu se stochează și nu apare în confirmarea către vizitator.
 La lansare D1 e dezactivat (`LEADS_DB` comentat): dacă notificarea cade, cererea eșuează (500) și formularul arată
 contactele. Cu D1 activ se adaugă jurnalul lead-urilor (detalii și praguri: runbook-ul intern).
 **Confirmarea către vizitator** (RO/EN după `lang`, text fix, fără câmpurile lui; `server/confirm-email.js`) pleacă doar în

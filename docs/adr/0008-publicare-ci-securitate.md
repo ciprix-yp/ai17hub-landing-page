@@ -1,6 +1,6 @@
 # ADR 0008 — Publicare, CI, securitate
 
-**Stare:** Propus. Lipsește spike-ul (vezi mai jos).
+**Stare (12.12.2026):** Propus. Spike-ul de mutare a domeniului nu s-a făcut: domeniul rămâne pe proiectul Pages cu upload direct, iar un merge în `main` nu îl publică. Job-ul CI `test` și garda `content-guard` există și sunt check-uri obligatorii pe `main` și pe `cms-sandbox`.
 
 ## Context
 
@@ -10,7 +10,7 @@ Domeniul `ai17hub.ro` se publică acum manual pe proiectul Pages `ai17hub`, făr
 
 - Domeniul mutat pe proiectul Pages legat de git (probă pe subdomeniu, `ai17hub` păstrat 30 de zile ca rollback).
 - Job de test obligatoriu, preview pe PR protejat cu Access, smoke după deploy, rollback din Pages + `git revert`.
-- Niciun secret configurat de noi în GitHub Actions (acțiunile primesc doar tokenul implicit, cu permisiuni minime: citire, plus `security-events: write` doar pe jobul CodeQL). Niciun workflow nu folosește `pull_request_target`; `ci.yml` rulează pe `pull_request` și pe push în `main` (și `workflow_dispatch`).
+- Niciun secret configurat de noi în GitHub Actions (acțiunile primesc doar tokenul implicit, cu permisiuni minime: citire, plus `security-events: write` doar pe jobul CodeQL). Singurul workflow cu `pull_request_target` este `content-guard.yml` (vezi ADR 0002); GitHub restricționează implicit acest eveniment pe repo-urile publice (din 2.12.2026), deci politica Actions a repo-ului îl permite doar pentru `content-guard` și trebuie refăcută dacă repo-ul se mută. `ci.yml` rulează pe `pull_request` și pe push în `main` (și `workflow_dispatch`).
 - CSP pe zone:
   - public: `'self'` + Turnstile;
   - harta ca imagine statică + link OSM;

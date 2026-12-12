@@ -73,6 +73,7 @@
   "verticals.eventTitle": "Săli pentru 65–100 de persoane în centrul Constanței.",
   "verticals.eventBody": "Săli multifuncționale · Lobby. Conferințe, workshop-uri, lansări, spectacole. Scrie-ne ca să-ți planifici evenimentul.",
   "verticals.eventAccent": "65–100 locuri",
+  "verticals.eventLink": "Vezi evenimentele →",
   "verticals.labTag": "LAB CLIENT",
   "verticals.labTitle": "BIM · LIDAR · Urban Intelligence · Eficiență Energetică.",
   "verticals.labBody": "Servicii tehnice pentru proiecte de anvergură. Echipamente de ultimă generație. Expertiză complexă SAS cu proiecte naționale.",
@@ -134,6 +135,8 @@
   "form.namePlaceholder": "Ion Popescu",
   "form.emailLabel": "Email profesional",
   "form.emailPlaceholder": "ion@firmata.ro",
+  "form.phoneLabel": "Telefon",
+  "form.phoneHelp": "ex. 0722 123 456 sau +44 20 7946 0958",
   "form.interestLabel": "Mă interesează",
   "form.interestIncubare": "Incubare — vreau spațiu de lucru",
   "form.interestPartener": "Parteneriat B2B — reprezentăm o firmă",
@@ -152,6 +155,7 @@
   "form.previewNothingSent": "TEST: nimic nu a fost trimis.",
   "form.errorName": "Te rugăm să completezi numele.",
   "form.errorEmail": "Te rugăm să introduci un email valid.",
+  "form.errorPhone": "Numărul de telefon nu pare valid. Folosește 6–15 cifre, cu prefix internațional dacă nu e număr românesc (ex. +44 20 7946 0958), sau lasă câmpul gol.",
   "form.errorInterest": "Te rugăm să selectezi un domeniu de interes.",
   "form.errorGdpr": "Este necesar acordul pentru prelucrarea datelor.",
   "form.errorRate": "Am primit deja mai multe cereri de pe această rețea. Te rugăm să încerci din nou peste puțin timp sau să ne scrii la {mail}.",
@@ -239,5 +243,7 @@
   "events.ctaTitle": "Ai o întrebare sau vrei să afli mai multe?",
   "events.ctaText": "Scrie-ne și îți răspundem.",
   "events.ctaButton": "Scrie-ne",
-  "awards.viewAll": "Vezi toate"
+  "awards.eventsLink": "Evenimente și premii →",
+  "events.backHome": "Înapoi la pagina principală",
+  "events.contactLead": "Sau contactează-ne direct:"
 }

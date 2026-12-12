@@ -36,6 +36,7 @@ export const PRIVACY_EN = {
         [
           'First name and surname',
           'Email address',
+          'Phone number (optional) — so that we can contact you about your request',
           'Company / business name (optional)',
           'Selected area of interest',
           'The language you used to complete the form',
@@ -98,7 +99,7 @@ export const PRIVACY_EN = {
     {
       heading: '8. Are you required to give us the data? Automated decisions',
       blocks: [
-        'The data is not required by law or by contract. Without your name, email, interest and consent, the form cannot be submitted; the company name is optional.',
+        'The data is not required by law or by contract. Without your name, email, interest and consent, the form cannot be submitted; the company name and phone number are optional.',
         `We do not make decisions based solely on automated processing that produce legal effects concerning you or similarly affect you (Art. 22 GDPR). Turnstile may automatically block a submission; in that case, you can write to us at ${MAIL}.`,
       ],
     },

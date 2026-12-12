@@ -60,5 +60,5 @@ test('EN: fara ortografie britanica in en.json, legal.en.js, llms.txt si emailul
 
 test('EN: „recognized” (fost „recognised”) in politica de confidentialitate; data politicii neschimbata', () => {
   assert.ok(SOURCES['src/i18n/legal.en.js'].includes('EU-US Data Privacy Framework, recognized by an adequacy decision'));
-  assert.equal(DATA_PUBLICARII_EN, '2 December 2026');
+  assert.equal(DATA_PUBLICARII_EN, '9 December 2026');
 });

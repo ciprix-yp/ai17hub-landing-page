@@ -142,7 +142,7 @@ test('hero pe telefon: eyebrow în flux deasupra H1, hint de scroll doar de la l
   assert.match(HERO_HTML, /hero-ctas hero-enter flex flex-wrap gap-3 md:gap-4/);
   assert.match(HERO_STYLE, /#hero \{ min-height: max\(100svh, 680px\); \}/);
   assert.match(HERO_STYLE, /\.hero-content \{[^}]*padding-top: 90px; padding-bottom: 88px;/);
-  // Antetul are două rânduri sub 640 px (linkul „Evenimente” pe rând propriu): conținutul hero-ului coboară sub el.
+  // Antetul are un singur rând (70 px sub 640 px, vezi --nav-h): conținutul hero-ului coboară sub el.
   assert.match(HERO_STYLE, /@media \(max-width: 639\.98px\) \{\s*\.hero-content \{ padding-top: calc\(var\(--nav-h\) \+ 20px\); \}/);
   assert.match(HERO_STYLE, /@media \(min-width: 768px\) \{[^}]*#hero \{ height: 100svh; min-height: 600px; \}/s);
   const toggle = readFileSync(new URL('../src/components/MotionToggle.astro', import.meta.url), 'utf8');
@@ -159,8 +159,8 @@ test('voalul hero e clasa .hero-overlay din global.css (fara background inline);
 });
 
 test('înălțimea antetului: o singură variabilă (--nav-h), folosită de hero și de scroll-margin al erorii din formular', () => {
-  // Valorile sunt cele măsurate în browser: 112 px sub 640 px (două rânduri), 84 px de la 640 px (un rând).
-  assert.match(CSS, /:root \{\s*--nav-h: 112px;\s*\}\s*@media \(min-width: 640px\) \{\s*:root \{\s*--nav-h: 84px;/);
+  // Valorile sunt cele măsurate în browser: 70 px sub 640 px, 86 px de la 640 px (ambele pe un singur rând), cu linia și bordura de 1 px (tests/nav-height-browser.mjs).
+  assert.match(CSS, /:root \{\s*--nav-h: 70px;\s*\}\s*@media \(min-width: 640px\) \{\s*:root \{\s*--nav-h: 86px;/);
   const form = readFileSync(new URL('../src/components/CaptureForm.astro', import.meta.url), 'utf8');
   assert.match(form, /id="form-error"[^>]*scroll-margin-top: calc\(var\(--nav-h\) \+ 12px\);/);
   assert.doesNotMatch(form, /scroll-margin-top: \d+px/, 'fără valori fixe calibrate pe un antet vechi');

@@ -14,6 +14,7 @@ Through the contact form on the website we collect:
 
 - First name and surname
 - Email address
+- Phone number (optional) — so that we can contact you about your request
 - Company / business name (optional)
 - Selected area of interest
 - The language you used to complete the form
@@ -67,7 +68,7 @@ If you contact us on WhatsApp, by email or by phone, we use the data you give us
 
 ### 8. Are you required to give us the data? Automated decisions
 
-The data is not required by law or by contract. Without your name, email, interest and consent, the form cannot be submitted; the company name is optional.
+The data is not required by law or by contract. Without your name, email, interest and consent, the form cannot be submitted; the company name and phone number are optional.
 
 We do not make decisions based solely on automated processing that produce legal effects concerning you or similarly affect you (Art. 22 GDPR). Turnstile may automatically block a submission; in that case, you can write to us at office@ai17hub.ro.
 

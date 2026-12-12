@@ -12,8 +12,8 @@ interface Props {
   ogImage?: string;
   /** Pagini care nu trebuie indexate (ex. 404). */
   noindex?: boolean;
-  /** Pagina are mișcare automată (slideshow, rotator); doar atunci apare butonul de pauză. */
-  motion?: boolean;
+  /** Pagina are butonul WhatsApp (dreapta-jos): butonul de pauză (WCAG 2.2.2, mereu prezent) se ridică deasupra lui pe telefon. */
+  whatsapp?: boolean;
   /** Noduri JSON-LD în plus față de LocalBusiness (ex. BreadcrumbList), fiecare într-un <script> propriu. */
   jsonLd?: readonly JsonLdNode[];
   /** Premiile câștigate (`awardsForJsonLd`), pentru `award` pe nodul LocalBusiness; doar pagina principală și Evenimente. */
@@ -23,7 +23,7 @@ interface Props {
 const {
   lang = 'ro',
   noindex = false,
-  motion = false,
+  whatsapp = false,
   jsonLd: extraJsonLd = [],
   awards = [],
   title = t(lang, 'meta.title'),
@@ -101,7 +101,7 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
   <body>
     <a href="#main-content" class="skip-link">{t(lang, 'nav.skipLink')}</a>
     <slot />
-    {motion && <MotionToggle lang={lang} />}
+    <MotionToggle lang={lang} aboveWhatsapp={whatsapp} />
 
     <!-- Lenis smooth scroll — inițializat global -->
     <script>
@@ -129,6 +129,13 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
         // Expune lenis global pentru componente GSAP
         (window as unknown as Record<string, unknown>)['lenis'] = lenis;
       }
+    </script>
+
+    <!-- Sistemul comun de mișcare: apariții la scroll prin atribute data-reveal / data-reveal-stagger -->
+    <script>
+      import { initMotion } from '../lib/motion-system';
+
+      initMotion();
     </script>
 
     <!-- ── Global dynamic image rotator ──────────────────────────────────── -->

@@ -1,6 +1,6 @@
 # ADR 0004 — Lead-uri: o singură intrare cu mai multe surse
 
-**Stare:** Propus.
+**Stare (12.12.2026):** Propus, neimplementat în întregime. Live: formularul pe email (Turnstile, Resend), cu câmpul opțional de telefon din 9.12. D1 nu e activat: binding-ul e comentat în `wrangler.toml`; outbox și conectarea la CRM nu există. Lead-urile ajung deocamdată doar pe email.
 
 ## Context
 
