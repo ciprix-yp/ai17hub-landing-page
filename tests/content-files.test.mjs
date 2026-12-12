@@ -22,7 +22,7 @@ const BODY_REQUIRED = new Set(['pages']);
 /** Data ca `AAAA-LL-ZZ` (YAML nequotat produce `Date`), restul ca text; identic cu paritatea de la build. */
 const asText = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
 
-/** Câmpul cu problema dintr-o eroare zod: primul segment al căii (`photos.0.alt` -> `photos.0.alt`). */
+/** Câmpul cu problema dintr-o eroare zod: calea întreagă, cu puncte (ex. `photos.0.alt`); `(obiectul)` la erori pe obiect. */
 const fieldOf = (issue) => (issue.path.length > 0 ? issue.path.join('.') : '(obiectul)');
 
 /**
@@ -34,6 +34,8 @@ export function contentProblems(root) {
   const entries = [];
   /** Fișierele cu YAML stricat: lipsesc din `entries`, deci „lipsește perechea” ar dubla mesajul real. */
   const unreadable = [];
+  /** Fișierele la care zod a raportat deja `slug`: `validateContent` ar repeta „slug invalid”. */
+  const slugReported = [];
   for (const collection of COLLECTIONS) {
     let names;
     try {
@@ -66,7 +68,9 @@ export function contentProblems(root) {
       if (!result.success) {
         for (const issue of result.error.issues) {
           const top = issue.path[0];
-          const missing = typeof top === 'string' && data[top] === undefined && issue.path.length === 1;
+          const value = typeof top === 'string' && issue.path.length === 1 ? data[top] : 0;
+          const missing = value === undefined || value === null || value === '';
+          if (top === 'slug') slugReported.push(`${collection}/${name}`);
           problems.push(`${file} — ${LANG} — câmpul „${fieldOf(issue)}”: ${missing ? 'câmp obligatoriu, lipsește' : issue.message}`);
         }
       }
@@ -85,7 +89,10 @@ export function contentProblems(root) {
   }
   // Perechea ro/en, slug-uri duplicate, slug-ul din harta de rute, câmpuri identice între limbi (la `archive`).
   for (const message of validateContent(entries)) {
-    if (!unreadable.some((file) => message.startsWith(`${file}:`))) problems.push(`src/content/${message}`);
+    const skip =
+      unreadable.some((file) => message.startsWith(`${file}:`)) ||
+      slugReported.some((file) => message.startsWith(`${file}: slug „`) && message.includes('” invalid'));
+    if (!skip) problems.push(`src/content/${message}`);
   }
   return problems;
 }
@@ -184,4 +191,18 @@ test('QA: același slug în două pagini diferite, în aceeași limbă, e prins;
   assert.match(duplicat[0], /^src\/content\/pages\/b\.ro\.md: slug „acelasi” duplicat, folosit și de pages\/a\.ro\.md/);
   const cuIntre = withContent({ 'pages/a.ro.md': page('acelasi'), 'pages/a.en.md': page('acelasi') }, contentProblems);
   assert.deepEqual(cuIntre, []);
+});
+
+test('`null` sau șir gol la câmp obligatoriu = același mesaj ca la câmp lipsă; slug invalid raportat o singură dată', () => {
+  const problems = withContent(
+    {
+      'pages/a.ro.md': '---\nslug: a\ntitle: A\ndescription: D\n---\nText.\n',
+      'pages/a.en.md': '---\nslug: Slug Rău\ntitle: ""\ndescription:\n---\nText.\n',
+    },
+    contentProblems,
+  );
+  const en = problems.filter((p) => p.includes('a.en.md'));
+  assert.ok(en.includes('src/content/pages/a.en.md — EN — câmpul „description”: câmp obligatoriu, lipsește'), en.join('\n'));
+  assert.ok(en.includes('src/content/pages/a.en.md — EN — câmpul „title”: câmp obligatoriu, lipsește'), en.join('\n'));
+  assert.equal(problems.filter((p) => p.includes('slug')).length, 1, problems.join('\n'));
 });

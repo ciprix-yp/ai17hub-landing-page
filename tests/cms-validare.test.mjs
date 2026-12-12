@@ -182,3 +182,38 @@ test('paritate schema zod `pages`: aceleasi campuri obligatorii, aceleasi verdic
     }
   }
 });
+
+test('abatere intenționată: o valoare doar din spații e respinsă de editor, deși zod o acceptă (editorul e mai strict)', () => {
+  const schema = makeSchemas(() => z.string()).pages;
+  const baza = { slug: 'despre-noi', title: 'Titlu', description: 'Descriere.', body: 'Text.' };
+  for (const name of ['title', 'description']) {
+    const gol = { ...baza, [name]: '   ' };
+    assert.equal(preSave(entryOf(gol, EN)).error?.message.endsWith('RO: câmp obligatoriu'), true, name);
+  }
+  assert.equal(schema.safeParse({ ...baza, title: '   ' }).success, true, 'zod acceptă un titlu din spații');
+  assert.equal(schema.safeParse({ ...baza, description: '   ' }).success, true, 'zod acceptă o descriere din spații');
+});
+
+test('înregistrarea eșuată (API Decap dispărut) se anunță cu console.error, fără a arunca', () => {
+  const erori = [];
+  const console = { error: (...args) => erori.push(args) };
+  for (const window of [{ CMS: {} }, { CMS: { registerEventListener: () => { throw new Error('nu mai există'); } } }, {}]) {
+    erori.length = 0;
+    runInNewContext(SOURCE, { window, console, Error, String, RegExp, Object, Array, Map });
+    assert.equal(erori.length, 1);
+    assert.match(String(erori[0][0]), /preSave/);
+  }
+});
+
+// --- contract cu bundle-ul REAL Decap: pică zgomotos dacă mecanismul `preSave` dispare la un upgrade ----------------------
+const BUNDLE = readFileSync(new URL('../node_modules/decap-cms/dist/decap-cms.js', import.meta.url), 'utf8');
+const LA_UPGRADE = 'La upgrade de Decap se reverifică mecanismul preSave (decap-cms/dist/decap-cms.js); vezi docs/cms.md, „Validarea din editor”.';
+
+test('bundle Decap: `preSave` e în lista evenimentelor permise', () => {
+  assert.match(BUNDLE, /\["prePublish","postPublish","preUnpublish","postUnpublish","preSave","postSave"\]/, LA_UPGRADE);
+});
+
+test('bundle Decap: `persistEntry` rulează `invokePreSaveEvent` înaintea oricărei scrieri, iar acesta invocă „preSave”', () => {
+  assert.match(BUNDLE, /async persistEntry\(\{[^}]*\}\)\{const \w+=await this\.invokePreSaveEvent\(/, LA_UPGRADE);
+  assert.match(BUNDLE, /async invokePreSaveEvent\(\w+\)\{return await this\.invokeEventWithEntry\("preSave",\w+\)\}/, LA_UPGRADE);
+});

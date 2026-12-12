@@ -1,5 +1,7 @@
-// Validare proprie inainte de salvare, pentru toate limbile (ro si en). Decap valideaza campurile obligatorii si `pattern`
-// doar in limba implicita (issue decap-cms #5112), deci o pagina EN fara `description` s-ar salva si ar pica abia la build (zod).
+// Validare proprie inainte de salvare, pentru toate limbile (ro si en). Decap nu valideaza campurile obligatorii din limba
+// non-implicita (issue decap-cms #5112) si nici `pattern` pe `description` (widget custom `ai-text`); aplica totusi `pattern`
+// pe `slug` EN (widget string, valoare nevida), cu eroare inline. O pagina EN fara `description` s-ar salva si ar pica abia la
+// build (zod).
 //
 // Mecanism: `CMS.registerEventListener({ name: 'preSave' })`. In Decap 3.21 (nucleul din decap-cms 3.18.0), `preSave` ruleaza
 // in `backend.persistEntry` (decap-cms-core/src/backend.ts), inaintea oricarei scrieri; o exceptie opreste salvarea, atat la
@@ -55,13 +57,17 @@ function problemsOf(entry) {
   return problems;
 }
 
-window.CMS.registerEventListener({
-  name: 'preSave',
-  handler({ entry }) {
-    const problems = problemsOf(typeof entry?.toJS === 'function' ? entry.toJS() : entry);
-    if (problems.length === 0) return undefined; // fara valoare returnata, Decap pastreaza intrarea neschimbata
-    const error = new Error(problems.join('; '));
-    error.name = '';
-    throw error;
-  },
-});
+function preSave({ entry }) {
+  const problems = problemsOf(typeof entry?.toJS === 'function' ? entry.toJS() : entry);
+  if (problems.length === 0) return undefined; // fara valoare returnata, Decap pastreaza intrarea neschimbata
+  const error = new Error(problems.join('; '));
+  error.name = '';
+  throw error;
+}
+
+// Daca mecanismul dispare la un upgrade Decap, editorul ramane functional, dar fara validare: eroarea trebuie sa fie vizibila.
+try {
+  window.CMS.registerEventListener({ name: 'preSave', handler: preSave });
+} catch (error) {
+  console.error('validare.js: nu s-a putut inregistra listenerul preSave; salvarea NU mai e validata pentru EN (vezi docs/cms.md).', error);
+}
