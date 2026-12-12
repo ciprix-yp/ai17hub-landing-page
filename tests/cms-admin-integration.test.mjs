@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, exist
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cmsAdminIntegration, resolveDecapDist } from '../scripts/cms-admin-integration.mjs';
+import { cmsAdminIntegration, resolveDecapDist, writeNoindex } from '../scripts/cms-admin-integration.mjs';
 
 /** Sandbox cu un `src` (sursa editorului) si un `out` (outDir al build-ului). */
 function sandbox(t) {
@@ -136,4 +136,11 @@ test('production: _headers si robots.txt raman neatinse (fara X-Robots-Tag)', as
   await done(cmsAdminIntegration('production', { sourceDir: src }), dir);
   assert.equal(readFileSync(join(out, '_headers'), 'utf8'), PUBLIC_HEADERS);
   assert.equal(readFileSync(join(out, 'robots.txt'), 'utf8'), PUBLIC_ROBOTS);
+});
+
+test('writeNoindex: _headers care nu se poate citi (director, nu ENOENT) => arunca, fara sa scrie nimic', async (t) => {
+  const { out } = sandbox(t);
+  mkdirSync(join(out, '_headers'));
+  await assert.rejects(writeNoindex(out), (error) => error.code === 'EISDIR');
+  assert.deepEqual(readdirSync(join(out, '_headers')), []);
 });

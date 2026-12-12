@@ -30,7 +30,12 @@ export const NOINDEX_HEADERS_BLOCK = '/*\n  X-Robots-Tag: noindex, nofollow\n';
 /** Adauga blocul noindex la sfarsitul dist/_headers (il creeaza daca lipseste); idempotent: nu-l adauga a doua oara. */
 export async function writeNoindex(distDir) {
   const headersPath = join(distDir, '_headers');
-  const existing = existsSync(headersPath) ? await readFile(headersPath, 'utf8') : '';
+  // Citire directa, fara verificare prealabila de existenta (evita o conditie de cursa): lipsa fisierului (ENOENT) = gol,
+  // orice alta eroare (de ex. EISDIR) se arunca mai departe.
+  const existing = await readFile(headersPath, 'utf8').catch((error) => {
+    if (error?.code === 'ENOENT') return '';
+    throw error;
+  });
   if (existing.includes(NOINDEX_HEADERS_BLOCK)) return;
   const separator = existing === '' ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
   await writeFile(headersPath, `${existing}${separator}# Sandbox CMS: nu se indexeaza (vezi scripts/cms-admin-integration.mjs).\n${NOINDEX_HEADERS_BLOCK}`);
