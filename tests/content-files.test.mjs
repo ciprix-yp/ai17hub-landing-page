@@ -146,3 +146,42 @@ test('frontmatter cu liste și obiecte (arhiva) se parsează corect; YAML strica
   assert.equal(problems.length, 1, problems.join('\n'));
   assert.match(problems[0], /^src\/content\/archive\/b\.ro\.md — RO — frontmatter YAML invalid/);
 });
+
+// --- cazuri-limită adăugate la verificarea independentă (QA) ---------------------------------------------------------------
+
+const RO_OK = PAGE('description: Descriere.\n');
+const withEn = (en) => withContent({ 'pages/proba.ro.md': RO_OK, 'pages/proba.en.md': en }, contentProblems);
+
+test('QA: descrierea are limita la 300 de caractere (300 trece, 301 pică, cu limba EN)', () => {
+  const page = (n) => PAGE(`description: ${'a'.repeat(n)}\n`).replace('slug: proba', 'slug: proba-en');
+  assert.deepEqual(withEn(page(300)), []);
+  const problems = withEn(page(301));
+  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.match(problems[0], /^src\/content\/pages\/proba\.en\.md — EN — câmpul „description”: /);
+});
+
+test('QA: `noindex` care nu e boolean („da”) e prins, cu fișier, limbă și câmp', () => {
+  const problems = withEn(PAGE('description: D\nnoindex: "da"\n').replace('slug: proba', 'slug: proba-en'));
+  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.match(problems[0], /^src\/content\/pages\/proba\.en\.md — EN — câmpul „noindex”: /);
+  assert.deepEqual(withEn(PAGE('description: D\nnoindex: true\n').replace('slug: proba', 'slug: proba-en')), []);
+});
+
+test('QA: fișier fără frontmatter: lipsesc câmpurile obligatorii, numite pe fișier și limbă', () => {
+  const text = withEn('Doar text, fără frontmatter.\n').join('\n');
+  for (const field of ['slug', 'title', 'description']) {
+    assert.match(text, new RegExp(`pages/proba\\.en\\.md — EN — câmpul „${field}”: câmp obligatoriu, lipsește`), field);
+  }
+});
+
+test('QA: același slug în două pagini diferite, în aceeași limbă, e prins; același slug în ro și en nu', () => {
+  const page = (slug) => PAGE('description: D\n').replace('slug: proba', `slug: ${slug}`);
+  const duplicat = withContent(
+    { 'pages/a.ro.md': page('acelasi'), 'pages/a.en.md': page('a-en'), 'pages/b.ro.md': page('acelasi'), 'pages/b.en.md': page('b-en') },
+    contentProblems,
+  );
+  assert.equal(duplicat.length, 1, duplicat.join('\n'));
+  assert.match(duplicat[0], /^src\/content\/pages\/b\.ro\.md: slug „acelasi” duplicat, folosit și de pages\/a\.ro\.md/);
+  const cuIntre = withContent({ 'pages/a.ro.md': page('acelasi'), 'pages/a.en.md': page('acelasi') }, contentProblems);
+  assert.deepEqual(cuIntre, []);
+});
