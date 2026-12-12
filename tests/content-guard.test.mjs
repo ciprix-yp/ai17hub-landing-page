@@ -45,6 +45,13 @@ test('isRestricted: autor x branch', () => {
   assert.equal(isRestricted('ciprix-yp', 'CMS/x'), true, 'cms/ case-insensitive');
   assert.equal(isRestricted('ciprix-yp', 'cmsx/y'), false);
   assert.equal(isRestricted('ciprix-yp', 'feat/cms/x'), false, 'doar prefixul');
+  assert.equal(isRestricted('ciprix-yp', 'cms-sandbox'), true, 'cms-sandbox pe mentenant');
+  assert.equal(isRestricted('ciprix-yp', 'CMS-Sandbox'), true, 'cms-sandbox case-insensitive');
+  assert.equal(isRestricted('dependabot[bot]', 'cms-sandbox'), true);
+  assert.equal(isRestricted('ciprix-yp', 'cms-sandbox-x'), false, 'nume exact, nu prefix');
+  assert.equal(isRestricted('ciprix-yp', 'xcms-sandbox'), false);
+  assert.equal(isRestricted('ciprix-yp', 'feat/cms-sandbox'), false);
+  assert.equal(isRestricted('alt-om', 'cms-sandbox-x'), true, 'non-mentenant ramane restrictionat');
   assert.equal(isRestricted('alt-om', 'feat/x'), true);
   assert.equal(isRestricted('ciprix-yp2', 'feat/x'), true);
   assert.equal(isMaintainer('dependabot'), false);
@@ -54,8 +61,8 @@ test('parseRawDiff: forma corecta si erori', () => {
   const sha = 'a'.repeat(40);
   const rec = (status, path, mode = '100644') => `:100644 ${mode} ${sha} ${sha} ${status}\0${path}\0`;
   assert.deepEqual(parseRawDiff(rec('M', 'a b') + rec('D', 'c', '000000')), [
-    { newMode: '100644', status: 'M', path: 'a b' },
-    { newMode: '000000', status: 'D', path: 'c' },
+    { newMode: '100644', newSha: sha, status: 'M', path: 'a b' },
+    { newMode: '000000', newSha: sha, status: 'D', path: 'c' },
   ]);
   assert.deepEqual(parseRawDiff(''), []);
   assert.throws(() => parseRawDiff('garbage\0x\0'));
@@ -139,6 +146,110 @@ test('repo real: redenumirea unui .md din src/content in afara pica (A la calea 
   const r = check((d) => git(d, 'mv', 'src/content/pages/a.md', 'docs-a.md'));
   assert.equal(r.code, 1);
   assert.match(r.lines.join('\n'), /"docs-a\.md"/);
+});
+
+test('repo real: mentenant pe head cms-sandbox care atinge cod pica; pe cms-sandbox-x trece', () => {
+  const touch = (d) => put(d, 'package.json', '{"x":1}\n');
+  for (const ref of ['cms-sandbox', 'CMS-SANDBOX']) {
+    const r = check(touch, { author: 'ciprix-yp', ref });
+    assert.equal(r.code, 1, ref);
+    assert.match(r.lines.join('\n'), /"package\.json"/);
+  }
+  assert.equal(check(touch, { author: 'ciprix-yp', ref: 'cms-sandbox-x' }).code, 0);
+  assert.equal(check(touch, { author: 'ciprix-yp', ref: 'xcms-sandbox' }).code, 0);
+  assert.equal(check((d) => put(d, 'src/content/pages/a.md', 'n\n'), { author: 'ciprix-yp', ref: 'cms-sandbox' }).code, 0, 'continut trece');
+});
+
+const MB5 = 5 * 1024 * 1024;
+
+test('imagini: exact 5 MB trece, 5 MB + 1 octet pica (adaugare si modificare)', () => {
+  assert.equal(check((d) => put(d, 'src/assets/uploads/n.png', 'x'.repeat(MB5))).code, 0);
+  const add = check((d) => put(d, 'src/assets/uploads/n.png', 'x'.repeat(MB5 + 1)));
+  assert.equal(add.code, 1);
+  assert.match(add.lines.join('\n'), /"src\/assets\/uploads\/n\.png"/);
+  assert.ok(add.lines.some((l) => l.startsWith('::error::')));
+  assert.equal(check((d) => put(d, 'src/assets/uploads/u.png', 'y'.repeat(MB5 + 1))).code, 1, 'modificare');
+  assert.equal(check((d) => put(d, 'src/assets/uploads/u.png', 'y'.repeat(MB5))).code, 0);
+});
+
+test('imagini: redenumirea unei imagini mari (D + A) pica; stergerea nu se masoara', () => {
+  const dir = pr((d) => put(d, 'src/assets/uploads/big.png', 'x'.repeat(MB5 + 1)));
+  try {
+    // al doilea PR: redenumeste imaginea mare existenta in baza
+    git(dir.dir, 'switch', '-q', '-c', 'pr2');
+    const base = git(dir.dir, 'rev-parse', 'HEAD');
+    git(dir.dir, 'mv', 'src/assets/uploads/big.png', 'src/assets/uploads/renamed.png');
+    git(dir.dir, 'commit', '-q', '-m', 'mv');
+    const head = git(dir.dir, 'rev-parse', 'HEAD');
+    const r = runGuard({ ...dir.env, GUARD_BASE_SHA: base, GUARD_HEAD_SHA: head }, { cwd: dir.dir });
+    assert.equal(r.code, 1, r.lines.join('\n'));
+    assert.match(r.lines.join('\n'), /"src\/assets\/uploads\/renamed\.png"/);
+    // stergerea imaginii mari: trece
+    git(dir.dir, 'rm', '-q', 'src/assets/uploads/renamed.png');
+    git(dir.dir, 'commit', '-q', '-m', 'rm');
+    const head2 = git(dir.dir, 'rev-parse', 'HEAD');
+    assert.equal(runGuard({ ...dir.env, GUARD_BASE_SHA: head, GUARD_HEAD_SHA: head2 }, { cwd: dir.dir }).code, 0);
+  } finally {
+    rmSync(dir.dir, { recursive: true, force: true });
+  }
+});
+
+test('imagini: fail-closed cand git cat-file esueaza sau intoarce ceva neasteptat; .md nu se masoara', () => {
+  const sha = 'a'.repeat(40);
+  const env = { GUARD_AUTHOR: 'alt-om', GUARD_HEAD_REF: 'feat/x', GUARD_BASE_SHA: 'b'.repeat(40), GUARD_HEAD_SHA: 'c'.repeat(40) };
+  const diff = (path) => `:000000 100644 ${'0'.repeat(40)} ${sha} A\0${path}\0`;
+  const fake = (path, catFile) => (args) => {
+    if (args[0] === 'diff') return diff(path);
+    assert.deepEqual(args.slice(0, 2), ['cat-file', '-s']);
+    return catFile();
+  };
+  const img = 'src/assets/uploads/a.png';
+  assert.equal(runGuard(env, { git: fake(img, () => '10\n') }).code, 0);
+  assert.equal(runGuard(env, { git: fake(img, () => { throw new Error('x'); }) }).code, 1);
+  assert.equal(runGuard(env, { git: fake(img, () => 'abc') }).code, 1);
+  assert.equal(runGuard(env, { git: fake(img, () => '') }).code, 1);
+  assert.equal(runGuard(env, { git: fake(img, () => String(MB5 + 1)) }).code, 1);
+  assert.equal(runGuard(env, { git: fake('src/content/a.md', () => { throw new Error('nu se masoara'); }) }).code, 0);
+});
+
+test('imagini: SHA nou abreviat (7 caractere) in diff => refuz, fara apel cat-file', () => {
+  const env = { GUARD_AUTHOR: 'alt-om', GUARD_HEAD_REF: 'feat/x', GUARD_BASE_SHA: 'b'.repeat(40), GUARD_HEAD_SHA: 'c'.repeat(40) };
+  const catFileCalls = [];
+  const git2 = (args) => {
+    if (args[0] === 'diff') return `:000000 100644 ${'0'.repeat(7)} ${'a'.repeat(7)} A\0src/assets/uploads/a.png\0`;
+    if (args[0] === 'cat-file') catFileCalls.push(args);
+    return '10\n';
+  };
+  assert.equal(runGuard(env, { git: git2 }).code, 1);
+  assert.deepEqual(catFileCalls, [], 'cat-file nu trebuie apelat cu un SHA abreviat');
+});
+
+test('imagini: git replace (blob mare => mic) nu ocoleste limita', () => {
+  const { dir, env } = pr((d) => put(d, 'src/assets/uploads/big.png', 'x'.repeat(MB5 + 1)));
+  try {
+    const bigSha = git(dir, 'rev-parse', `${env.GUARD_HEAD_SHA}:src/assets/uploads/big.png`);
+    const smallSha = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: 'small', encoding: 'utf8', env: { ...process.env, ...GIT_ENV } }).trim();
+    git(dir, 'replace', bigSha, smallSha);
+    assert.equal(git(dir, 'cat-file', '-s', bigSha), '5', 'replace e activ fara protectie');
+    const r = runGuard(env, { cwd: dir });
+    assert.equal(r.code, 1, r.lines.join('\n'));
+    assert.match(r.lines.join('\n'), /big\.png/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI pornit printr-un symlink, cu env lipsa, iese 1 (nu 0 silentios)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'content-guard-link-'));
+  try {
+    const link = join(dir, 'guard-link.mjs');
+    symlinkSync(SCRIPT, link);
+    const r = spawnSync(process.execPath, [link], { cwd: dir, env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /fail-closed/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('repo real: redenumire in interiorul continutului trece', () => {

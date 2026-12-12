@@ -49,7 +49,7 @@ test('build cu PUBLIC_SITE_STAGE necunoscut pica, fara dist', { timeout: 300_000
 function assertAdminComplete(dir) {
   const admin = join(dir, 'admin');
   const source = join(ROOT, 'cms', 'admin');
-  for (const name of ['config.yml', 'index.html', 'widgets.js']) {
+  for (const name of ['config.yml', 'index.html', 'validare.js', 'widgets.js']) {
     assert.equal(readFileSync(join(admin, name), 'utf8'), readFileSync(join(source, name), 'utf8'), name);
   }
   assert.ok(existsSync(join(admin, 'decap', 'decap-cms.js')), 'decap-cms.js');
@@ -127,10 +127,10 @@ test('build preview: editorul complet in dist/admin, iar check:deploy pica pe el
   try {
     assert.equal(r.status, 0, r.output);
     const admin = join(r.dir, 'admin');
-    // Fisierele din cms/admin/ (index.html, config.yml, widgets.js) sunt oglindite intocmai.
+    // Fisierele din cms/admin/ (index.html, config.yml, validare.js, widgets.js) sunt oglindite intocmai.
     const source = join(ROOT, 'cms', 'admin');
     const names = readdirSync(source).sort();
-    assert.deepEqual(names, ['config.yml', 'index.html', 'widgets.js']);
+    assert.deepEqual(names, ['config.yml', 'index.html', 'validare.js', 'widgets.js']);
     for (const name of names) assert.equal(readFileSync(join(admin, name), 'utf8'), readFileSync(join(source, name), 'utf8'), name);
     // Bundle-ul Decap: intrarea, chunk-urile, fara .map; fiecare fisier sub limita Pages (25 MiB).
     const decap = join(admin, 'decap');
