@@ -6,6 +6,16 @@
 
 ---
 
+## Stare (12.12.2026)
+
+- **Live pe ai17hub.ro:** landing în RO și EN, formular de contact (Turnstile, Resend, câmp opțional de telefon), pagina Evenimente cu arhivă și premii, politica de confidențialitate din 9 decembrie 2026. Corespunde lui `main` la commit-ul `7de76dd`. Publicarea se face printr-un proces separat de merge: un merge în `main` nu publică domeniul.
+- **În `main`, nepublicat ca pagini noi:** fundația site-ului complet (harta de rute, JSON-LD, colecții de conținut, jobul CI `test`, garda `content-guard`) și editorul Decap, activ doar pe un sandbox. Pe producție, `/admin` și `/api/cms/*` răspund 404.
+- **Lead-uri:** formularul trimite pe email; salvarea în D1 nu e activată (binding-ul e comentat în `wrangler.toml`).
+- **Editor (limite cunoscute):** autentificarea nu se încheie în Safari până la îmbinarea PR #28; check-urile CI pe PR-urile create din editor nu sunt lămurite; Decap nu validează câmpurile obligatorii din limba EN. Detalii în [`docs/cms.md`](docs/cms.md).
+- **Arhitectură și decizii:** [`docs/arhitectura.md`](docs/arhitectura.md), [`docs/adr/`](docs/adr/).
+
+---
+
 ## Setup local
 
 ```bash
