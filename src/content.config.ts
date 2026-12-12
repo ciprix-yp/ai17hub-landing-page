@@ -21,4 +21,5 @@ export const collections = {
   partners: defineCollection({ loader: contentLoader('partners'), schema: ({ image }) => makeSchemas(image).partners }),
   journal: defineCollection({ loader: contentLoader('journal'), schema: ({ image }) => makeSchemas(image).journal }),
   incubatees: defineCollection({ loader: contentLoader('incubatees'), schema: ({ image }) => makeSchemas(image).incubatees }),
+  archive: defineCollection({ loader: contentLoader('archive'), schema: ({ image }) => makeSchemas(image).archive }),
 };

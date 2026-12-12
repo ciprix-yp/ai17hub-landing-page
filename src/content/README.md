@@ -1,6 +1,6 @@
 # Conținut editorial
 
-Colecții: `pages`, `spaces`, `services`, `packages`, `partners`, `journal`, `incubatees` (schemele: `src/lib/content-schemas.ts`).
+Colecții: `pages`, `spaces`, `services`, `packages`, `partners`, `journal`, `incubatees`, `archive` (schemele: `src/lib/content-schemas.ts`).
 
 - Un fișier pe limbă: `<cheie>.ro.md` și `<cheie>.en.md`. Cheia este numele fișierului fără sufixul de limbă; nu se scrie în frontmatter.
 - Fiecare cheie există în ambele limbi, în aceeași colecție.

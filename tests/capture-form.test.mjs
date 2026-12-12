@@ -89,5 +89,9 @@ test('varianta fara cheie: linkurile de contact au forma corecta, fara href="#" 
 import './legal-build.mjs';
 // Build-urile pentru versiunea engleză (rute, hreflang, sitemap, comutatorul de build), tot în serie.
 import './i18n-routes.mjs';
+// Pagina „Evenimente” (RO + EN: H1, hreflang, breadcrumb, sitemap, meniu, FOMO), tot în serie.
+import './events-build.mjs';
+// Prezența premiilor (secțiune pe pagina principală, pagina Evenimente, award în JSON-LD): build-uri pe copie temporară, tot în serie.
+import './awards-presence-build.mjs';
 // Build-urile pentru etapa PUBLIC_SITE_STAGE (productie curata, valoare invalida, preview), tot in serie.
 import './cms-stage-build.mjs';

@@ -40,7 +40,7 @@ const meta = (html, prop) => {
     .map((x) => attr(x, 'content'));
 };
 // Comutatorul de limbă: grupul cu aria-label „Select language” / „Selectează limba”.
-const SWITCH = /<div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest" role="group"[^>]*>[\s\S]*?<\/div>/;
+const SWITCH = /<div class="flex items-center gap-1 font-sans text-xs font-semibold tracking-widest[^"]*" role="group"[^>]*>[\s\S]*?<\/div>/;
 
 test('EN deschis: /en/ există, lang="en", titlul și descrierea din en.json', () => {
   const dir = openBuild();
@@ -132,6 +132,12 @@ test('llms.txt: fără {{, linkurile duc la pagini existente în dist, cifrele s
   // 1,500 m² vine din StatsBar (cifra e formatată la randare).
   assert.ok(llms.includes('1,500 m²') && enHtml.includes('1,500'), '1,500 lipsește din llms.txt sau din pagina EN');
   assert.ok(llms.includes('office@ai17hub.ro') && enHtml.includes('office@ai17hub.ro'));
+  // Pagina Evenimente: premiile și nominalizarea, cu numele exacte din arhivă; fără „Grand Award” și fără cifra fără sursă.
+  for (const name of ['Office & Mixed-Use Award', 'IMPACT AWARD – Sustainable Construction Award', 'SHARE Architecture Awards 2026']) {
+    assert.ok(llms.includes(name), `llms.txt nu pomenește „${name}”`);
+  }
+  assert.match(llms, /SHARE Architecture Awards 2026 \(finalist;/, 'SHARE apare doar ca finalist');
+  assert.ok(!/Grand Award/i.test(llms) && !/40\s*%/.test(llms), 'llms.txt: „Grand Award” sau „40%”');
 });
 
 test('EN deschis: comutatorul de limbă în ambele pagini, cu hreflang/lang/aria în limba țintă', () => {
@@ -166,7 +172,7 @@ test('EN deschis: pagina 404 engleză e fișierul en/404.html (nu en/404/index.h
   assert.match(html, /<meta name="robots" content="noindex"/);
   assert.ok(!html.includes('rel="alternate"'), 'fără <link rel="alternate"> (hreflang din linkurile legale e altceva)');
   assert.equal(decode(html.match(/<title>([^<]*)<\/title>/)[1]), EN['notFound.metaTitle']);
-  assert.match(html, /<a href="\/en\/" class="btn-primary">/);
+  assert.match(html, /<a href="\/en\/" class="btn-primary[^"]*">/);
   const ro404 = read(dir, '404.html');
   assert.match(ro404, /<html lang="ro">/);
   assert.ok(!ro404.includes('rel="alternate"'));

@@ -1,0 +1,105 @@
+---
+// Pagina „Evenimente” (arhivă: evenimente, premii, nominalizări), RO și EN. Datele vin din colecția `archive`.
+// Secțiunea „Premii și nominalizări” apare DOAR dacă există cel puțin o intrare award/nomination; la fel și arhiva
+// de evenimente. Fără calendar, înscriere sau text de înlocuire: ce nu există nu se afișează.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavBar from './NavBar.astro';
+import Footer from './Footer.astro';
+import InfiniteLine from './InfiniteLine.astro';
+import ArchiveCard from './ArchiveCard.astro';
+import { getArchive } from '../lib/content';
+import { splitArchive, awardsForJsonLd } from '../lib/archive';
+import { pageBreadcrumbs } from '../lib/seo';
+import { t, homePath, type Lang } from '../lib/i18n';
+import { CONTACT_TELEPHONE, CONTACT_EMAIL } from '../lib/contact';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+
+const items = await getArchive(lang);
+const { honors, events } = splitArchive(items);
+const awards = awardsForJsonLd(items);
+
+const homeHref = homePath(lang);
+const contactHref = `${homeHref}#aplica`;
+const telHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
+const pageName = t(lang, 'events.title');
+const breadcrumbs = pageBreadcrumbs(lang, 'events', pageName);
+---
+
+<BaseLayout
+  lang={lang}
+  title={t(lang, 'events.metaTitle')}
+  description={t(lang, 'events.metaDescription')}
+  jsonLd={[breadcrumbs]}
+  awards={awards}
+>
+  <NavBar lang={lang} />
+
+  <main id="main-content" class="bg-ink">
+
+    <!-- Hero scurt -->
+    <header class="section-container pt-[calc(var(--nav-h)+3rem)] md:pt-40 pb-12 md:pb-16">
+      <nav aria-label={t(lang, 'breadcrumb.aria')} class="mb-8">
+        <ol class="flex flex-wrap items-center gap-x-2 font-sans text-grey-light" style="font-size: 0.875rem;">
+          <li>
+            <a href={homeHref} class="inline-flex items-center min-h-[44px] underline underline-offset-2 hover:text-sand transition-colors">{t(lang, 'breadcrumb.home')}</a>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li><span aria-current="page" class="text-sand">{pageName}</span></li>
+        </ol>
+      </nav>
+      <p class="eyebrow page-enter hero-enter enter-eyebrow mb-4">{t(lang, 'events.eyebrow')}</p>
+      <h1 class="page-enter hero-enter enter-title font-editorial text-sand" style="font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.15;">{pageName}</h1>
+      <InfiniteLine width="200px" class="page-enter hero-enter enter-title mt-5" />
+      <p class="page-enter hero-enter enter-body font-sans text-grey-light mt-4 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;">{t(lang, 'events.intro')}</p>
+    </header>
+
+    {honors.length > 0 && (
+      <section class="pb-16 md:pb-20" aria-labelledby="events-honors-title">
+        <div class="section-container">
+          <h2 id="events-honors-title" class="font-editorial text-sand" data-reveal style="font-size: clamp(1.5rem, 3.4vw, 2.25rem);">{t(lang, 'events.honorsTitle')}</h2>
+          <InfiniteLine width="200px" class="mt-3 mb-6" />
+          <ul class="grid gap-6" data-reveal-stagger aria-label={t(lang, 'events.honorsListAria')}>
+            {honors.map((data) => <li><ArchiveCard lang={lang} data={data} /></li>)}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    {events.length > 0 && (
+      <section class="pb-16 md:pb-20" aria-labelledby="events-archive-title">
+        <div class="section-container">
+          <h2 id="events-archive-title" class="font-editorial text-sand" data-reveal style="font-size: clamp(1.5rem, 3.4vw, 2.25rem);">{t(lang, 'events.eventsTitle')}</h2>
+          <InfiniteLine width="200px" class="mt-3 mb-6" />
+          <ul class="grid gap-6" data-reveal-stagger aria-label={t(lang, 'events.eventsListAria')}>
+            {events.map((data) => <li><ArchiveCard lang={lang} data={data} /></li>)}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    <!-- CTA de final: formularul de contact de pe pagina principală -->
+    <section class="bg-charcoal py-16 md:py-20" aria-labelledby="events-cta-title">
+      <div class="section-container text-center" data-reveal>
+        <h2 id="events-cta-title" class="font-editorial text-sand" style="font-size: clamp(1.5rem, 3.4vw, 2.25rem);">{t(lang, 'events.ctaTitle')}</h2>
+        <InfiniteLine width="200px" class="mx-auto mt-3" />
+        <p class="font-sans text-grey-light mt-3 mb-8" style="font-size: 1rem; line-height: 1.65;">{t(lang, 'events.ctaText')}</p>
+        <a href={contactHref} class="btn-primary text-sm px-6 py-3">{t(lang, 'events.ctaButton')}</a>
+        <p class="font-sans text-grey-light mt-8" style="font-size: 0.875rem;">{t(lang, 'events.contactLead')}</p>
+        <p class="flex flex-wrap justify-center gap-x-6" style="font-size: 0.875rem;">
+          <a href={telHref} class="inline-flex items-center min-h-[44px] text-grey-light underline underline-offset-2 hover:text-sand">{CONTACT_TELEPHONE}</a>
+          <a href={`mailto:${CONTACT_EMAIL}`} class="inline-flex items-center min-h-[44px] text-grey-light underline underline-offset-2 hover:text-sand">{CONTACT_EMAIL}</a>
+        </p>
+        <p class="mt-2">
+          <a href={homeHref} class="font-sans text-sand underline underline-offset-2 hover:no-underline inline-flex items-center gap-2 min-h-[48px]" style="font-size: 0.9375rem;"><span aria-hidden="true">←</span> {t(lang, 'events.backHome')}</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <Footer lang={lang} compact />
+</BaseLayout>

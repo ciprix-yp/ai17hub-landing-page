@@ -1,6 +1,7 @@
 ---
 import LangSwitch from './LangSwitch.astro';
 import { t, alternateUrl, homePath, type Lang } from '../lib/i18n';
+import { isLive, keyForPath, pathFor } from '../i18n/routes.ts';
 
 interface Props {
   lang?: Lang;
@@ -10,13 +11,22 @@ const { lang = 'ro' } = Astro.props;
 
 // Comutatorul RO/EN apare doar când engleza e deschisă și pagina are echivalent (altfel `alternateUrl` dă null).
 const altHref = alternateUrl(lang, Astro.url.pathname);
+
+// Link „Evenimente”: adresa din harta de rute. Antetul are UN singur rând la toate lățimile (logo · [link evenimente] · RO/EN · buton principal);
+// linkul apare doar de la breakpoint-ul `sm` (640 px, măsurat în tests/nav-height-browser.mjs), unde încape lângă logo fără să-l strângă,
+// iar sub el e `display: none` (ascuns și din arborele de accesibilitate). Pagina Evenimente își arată singură pagina curentă prin H1.
+// Ordinea în DOM = ordinea vizuală. Pagina curentă: aria-current + subliniere verde.
+const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
+const onEvents = keyForPath(Astro.url.pathname)?.key === 'events';
+// Ancora formularului există doar pe pagina principală: calea ei vine din harta de rute (pe `/` e o navigare în pagină).
+const ctaHref = `${homePath(lang)}#aplica`;
 ---
 
-<header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
-  <nav class="section-container flex items-center justify-between py-5" aria-label={t(lang, 'nav.mainAria')}>
+<header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-[transform,background-color,opacity] duration-300">
+  <nav class="nav-row section-container py-3 sm:py-5" aria-label={t(lang, 'nav.mainAria')}>
 
     <!-- Logo PNG transparent — versiunea dark; sub 640 px fără tagline (clasa .nav-logo, Brand Manual §2.3) -->
-    <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="flex items-center min-w-0">
+    <a href={homePath(lang)} aria-label={t(lang, 'nav.logoAria')} class="nav-home flex items-center min-w-0">
       <img
         src="/logo.png"
         alt={t(lang, 'nav.logoAlt')}
@@ -29,18 +39,27 @@ const altHref = alternateUrl(lang, Astro.url.pathname);
       />
     </a>
 
-    <!-- CTA dreapta -->
-    <div class="flex items-center flex-shrink-0 gap-3">
-      <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
-      {altHref && <LangSwitch lang={lang} href={altHref} />}
+    {eventsHref && (
       <a
-        href="#aplica"
-        class="btn-primary text-sm px-4 sm:px-5 py-3"
-        aria-label={t(lang, 'nav.ctaAria')}
+        href={eventsHref}
+        aria-current={onEvents ? 'page' : undefined}
+        class={`nav-events hidden sm:inline-flex items-center min-h-[44px] font-sans text-sm text-sand underline-offset-[6px] decoration-2 ${onEvents ? 'font-bold underline decoration-accent' : 'font-medium hover:underline decoration-sand'}`}
       >
-        {t(lang, 'nav.cta')}
+        {t(lang, 'nav.events')}
       </a>
-    </div>
+    )}
+
+    <!-- Comutator limbă RO / EN: pe pagina curentă nu e link (aria-current), pe cealaltă duce la echivalent -->
+    {altHref && <LangSwitch lang={lang} href={altHref} class="nav-lang" />}
+
+    <!-- Butonul principal: formularul e pe pagina principală, deci de pe orice altă pagină ancora duce acolo -->
+    <a
+      href={ctaHref}
+      class="nav-cta btn-primary text-sm px-4 sm:px-5 py-3"
+      aria-label={t(lang, 'nav.ctaAria')}
+    >
+      {t(lang, 'nav.cta')}
+    </a>
   </nav>
 
   <!-- Linia infinită — apare după scroll -->
@@ -59,6 +78,18 @@ const altHref = alternateUrl(lang, Astro.url.pathname);
     </svg>
   </div>
 </header>
+
+<style>
+  /* Un singur rând la toate lățimile: logo-ul ia restul (flex: 1 + min-width: 0, se micșorează), restul elementelor au lățime proprie.
+     Fără înfășurare pe rânduri: nimic nu cade pe un al doilea rând. */
+  .nav-row {
+    display: flex;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  .nav-home { flex: 1 1 0; }
+  .nav-row > :global(.nav-lang), .nav-cta, .nav-events { flex: none; }
+</style>
 
 <script>
   const navbar = document.getElementById('navbar') as HTMLElement;
