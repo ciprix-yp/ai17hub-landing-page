@@ -4,8 +4,8 @@ pages_build_output_dir = "./dist"
 
 # ATENTIE: `name` de mai sus NU e proiectul care serveste ai17hub.ro. Cele trei proiecte Pages ale repo-ului:
 #   - `ai17hub`: domeniul public ai17hub.ro (upload direct, nu din git);
-#   - `ai17hub-landing-page`: preview-uri de dezvoltare (fara editor, fara secrete OAuth);
-#   - `ai17hub-cms`: editorul CMS (production branch `cms-sandbox`; preview-uri doar pentru `cms/*`).
+#   - `ai17hub-landing-page`: preview-uri de dezvoltare (dupa mutare: fara editor, fara secrete OAuth);
+#   - `ai17hub-cms`: editorul CMS (production branch `cms-sandbox`; preview-uri dezactivate).
 # Publicarea pe ai17hub.ro, manual si doar cu acordul proprietarului, dupa build curat din commitul de pe main si
 # `pnpm check:deploy`, din RADACINA repo-ului (acolo e functions/):
 #   wrangler pages deploy dist --project-name ai17hub --branch main
@@ -27,7 +27,7 @@ LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 # nu se mai iau in seama.
 GITHUB_OAUTH_CLIENT_ID = "Iv23lipQ1D5rji0SU0Od" # gitleaks:allow (client id GitHub App, public; nu e secret)
 
-# Mediul Preview (preview-uri de dezvoltare si branch-urile `cms/*`): fara nimic legat de OAuth.
+# Mediul Preview (preview-uri de dezvoltare): fara nimic legat de OAuth.
 # Pages NU mosteneste `[vars]` in env.preview: variabilele de lead de mai sus se repeta aici, cu aceleasi valori
 # (un test din tests/cms-oauth.test.mjs verifica ca valorile coincid).
 [env.preview.vars]

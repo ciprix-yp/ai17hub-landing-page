@@ -6,7 +6,7 @@
 
 Domeniul `ai17hub.ro` se publică acum manual pe proiectul Pages `ai17hub`, fără integrarea Git. Site-ul complet cere publicare prin git, CI și porți de securitate.
 
-Proiectele Pages ale repo-ului: `ai17hub` (domeniul public, upload direct), `ai17hub-landing-page` (preview-uri de dezvoltare, legat de git) și `ai17hub-cms` (editorul CMS, production branch `cms-sandbox`; vezi `docs/cms.md`).
+Proiectele Pages ale repo-ului: `ai17hub` (domeniul public, upload direct), `ai17hub-landing-page` (preview-uri de dezvoltare, legat de git; după mutarea editorului, fără editor și fără secrete OAuth) și `ai17hub-cms` (editorul CMS, production branch `cms-sandbox`; vezi `docs/cms.md`).
 
 ## Decizie
 

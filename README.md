@@ -145,15 +145,15 @@ Local: `.dev.vars` (nu se comite) sau `wrangler pages dev dist --binding TURNSTI
 
 `pnpm build` rulează întâi `scripts/guard-build.mjs`. Doar pe Cloudflare Pages, la producție
 (`CF_PAGES=1` și `CF_PAGES_BRANCH=main`), build-ul pică dacă `PUBLIC_TURNSTILE_SITE_KEY` lipsește sau e cheia
-de test. Local, în CI GitHub, pe preview și pe alte branch-uri nu face nimic. Pe proiectul `ai17hub-cms` e inert: acolo branch-ul de producție e `cms-sandbox`, nu `main`.
+de test. Local, în CI GitHub, pe preview și pe alte branch-uri nu face nimic. Pe proiectul `ai17hub-cms` verificările legate de `main` nu se aplică (branch-ul de producție e `cms-sandbox`); o valoare necunoscută în `PUBLIC_SITE_STAGE` oprește totuși build-ul.
 
 De setat în dashboard: Pages -> proiectul `ai17hub-landing-page` -> Settings -> Variables and Secrets ->
 variabila de **build** `PUBLIC_TURNSTILE_SITE_KEY` (cheia publică reală), la mediul **Production**.
 (`[vars]` din `wrangler.toml` sunt variabile de runtime, nu de build.) Până o setezi, build-ul de producție
 pică intenționat, iar site-ul vechi rămâne live.
 
-Atenție: variabila de build și `guard-build` au efect doar pe proiectul legat de GitHub, `ai17hub-landing-page`,
-care **nu publică domeniul** `ai17hub.ro`. Publicarea reală (secțiunea „Deploy”) se face manual, pe proiectul
+Atenție: variabila de build și verificările de producție din `guard-build` contează doar pe proiectul legat de git cu branch de producție `main` (`ai17hub-landing-page`; `ai17hub-cms` e și el legat de git, dar are `cms-sandbox`), iar acesta
+**nu publică domeniul** `ai17hub.ro`. Publicarea reală (secțiunea „Deploy”) se face manual, pe proiectul
 `ai17hub`, fără integrarea Git și deci fără `CF_PAGES`: acolo cheia Turnstile reală vine din Keychain, prin
 `secret run ai17hub-site -- pnpm build`, iar `pnpm check:deploy` cu aceeași cheie în env este singura gardă.
 
