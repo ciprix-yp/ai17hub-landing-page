@@ -8,10 +8,11 @@
 //   build-ul arunca: un preview fara editor nu are rost. `dir` vine din hook, deci merge si cu --outDir.
 // Pachetul NU se importa din cod: doar se copiaza.
 // - preview: sandbox-ul nu se indexeaza. Deploy-ul de productie al proiectului `ai17hub-cms` nu primeste
-//   `X-Robots-Tag` de la Cloudflare (doar preview-urile il primesc), iar robots.txt din public/ permite tot. Deci
-//   dist/_headers primeste, la sfarsit, un bloc `/*` cu `X-Robots-Tag: noindex, nofollow` (regulile care se
-//   potrivesc se cumuleaza; numele de antet e nou, deci nu intra in conflict cu `! Header` din regulile `/admin/*`),
-//   iar dist/robots.txt interzice tot. Productia ramane neatinsa (public/ copiat ca atare).
+//   `X-Robots-Tag` de la Cloudflare (doar preview-urile il primesc). Deci dist/_headers primeste, la sfarsit, un bloc
+//   `/*` cu `X-Robots-Tag: noindex, nofollow` (regulile care se potrivesc se cumuleaza; numele de antet e nou, deci
+//   nu intra in conflict cu `! Header` din regulile `/admin/*`). robots.txt NU se schimba: un `Disallow: /` ar
+//   impiedica crawler-ul sa citeasca pagina, deci sa vada antetul noindex (URL-ul ar putea ramane indexat fara
+//   continut). Doar antetul. Productia ramane neatinsa (public/ copiat ca atare).
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -26,16 +27,13 @@ export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Blocul adaugat la dist/_headers pe preview. */
 export const NOINDEX_HEADERS_BLOCK = '/*\n  X-Robots-Tag: noindex, nofollow\n';
 
-/** robots.txt al sandbox-ului: interzice tot. */
-export const NOINDEX_ROBOTS_TXT = '# Sandbox CMS: nu se indexeaza.\nUser-agent: *\nDisallow: /\n';
-
-/** Adauga blocul noindex la sfarsitul dist/_headers (il creeaza daca lipseste) si inlocuieste dist/robots.txt. */
+/** Adauga blocul noindex la sfarsitul dist/_headers (il creeaza daca lipseste); idempotent: nu-l adauga a doua oara. */
 export async function writeNoindex(distDir) {
   const headersPath = join(distDir, '_headers');
   const existing = existsSync(headersPath) ? await readFile(headersPath, 'utf8') : '';
+  if (existing.includes(NOINDEX_HEADERS_BLOCK)) return;
   const separator = existing === '' ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
   await writeFile(headersPath, `${existing}${separator}# Sandbox CMS: nu se indexeaza (vezi scripts/cms-admin-integration.mjs).\n${NOINDEX_HEADERS_BLOCK}`);
-  await writeFile(join(distDir, 'robots.txt'), NOINDEX_ROBOTS_TXT);
 }
 
 /** Ce din bundle serveste editorul: intrarea, chunk-urile ei, wasm-urile si licenta. */

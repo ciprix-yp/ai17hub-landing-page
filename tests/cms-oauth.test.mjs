@@ -720,16 +720,29 @@ const wranglerSection = (code, header) => {
   return values;
 };
 
-test('contract wrangler.toml: cheile de lead din [vars] se repeta in [env.preview.vars], cu aceleasi valori (Pages nu mosteneste)', () => {
+// Singura exceptie declarata: client id-ul OAuth traieste doar in [vars] (Production al proiectului `ai17hub-cms`),
+// iar preview-urile nu primesc nimic legat de OAuth. Orice alta cheie din [vars] trebuie repetata in preview, cu aceeasi valoare.
+const EXCEPT_PREVIEW = ['GITHUB_OAUTH_CLIENT_ID'];
+/** Problemele regulii „Pages nu mosteneste [vars]”, pentru doua sectiuni date. */
+const previewProblems = (base, preview) => [
+  ...Object.keys(base).filter((key) => !EXCEPT_PREVIEW.includes(key) && preview[key] !== base[key]).map((key) => `${key}: lipseste sau difera in preview`),
+  ...Object.keys(preview).filter((key) => EXCEPT_PREVIEW.includes(key) || !(key in base)).map((key) => `${key}: nu are ce cauta in preview`),
+];
+
+test('contract wrangler.toml: orice cheie din [vars] (in afara de EXCEPT_PREVIEW) se repeta in [env.preview.vars], cu aceeasi valoare (Pages nu mosteneste)', () => {
   const code = wranglerCode();
   const base = wranglerSection(code, '[vars]');
-  const preview = wranglerSection(code, '[env.preview.vars]');
-  // Singura exceptie declarata: client id-ul OAuth traieste doar in [vars] (Production al proiectului `ai17hub-cms`),
-  // iar preview-urile nu primesc nimic legat de OAuth. Orice alta cheie din [vars] trebuie repetata in preview.
-  const EXCEPT_PREVIEW = ['GITHUB_OAUTH_CLIENT_ID'];
-  assert.deepEqual(Object.keys(base).filter((key) => !EXCEPT_PREVIEW.includes(key)).sort(), ['LEAD_FROM', 'LEAD_NOTIFY_TO']);
-  for (const key of ['LEAD_FROM', 'LEAD_NOTIFY_TO']) assert.equal(preview[key], base[key], key);
-  assert.deepEqual(Object.keys(preview).sort(), ['LEAD_FROM', 'LEAD_NOTIFY_TO']);
+  assert.ok(Object.keys(base).length > 1);
+  assert.deepEqual(previewProblems(base, wranglerSection(code, '[env.preview.vars]')), []);
+});
+
+test('regula [vars] / preview: accepta o cheie noua repetata in ambele, respinge una doar in [vars] sau cu alta valoare', () => {
+  const base = { LEAD_FROM: 'a', LEAD_CONFIRM: 'off', GITHUB_OAUTH_CLIENT_ID: 'x' };
+  assert.deepEqual(previewProblems(base, { LEAD_FROM: 'a', LEAD_CONFIRM: 'off' }), []);
+  assert.equal(previewProblems(base, { LEAD_FROM: 'a' }).length, 1, 'cheie doar in [vars]');
+  assert.equal(previewProblems(base, { LEAD_FROM: 'a', LEAD_CONFIRM: 'on' }).length, 1, 'alta valoare');
+  assert.equal(previewProblems(base, { LEAD_FROM: 'a', LEAD_CONFIRM: 'off', GITHUB_OAUTH_CLIENT_ID: 'x' }).length, 1, 'client id in preview');
+  assert.equal(previewProblems(base, { LEAD_FROM: 'a', LEAD_CONFIRM: 'off', ALTA: 'y' }).length, 1, 'cheie doar in preview');
 });
 
 test('contract wrangler.toml: GITHUB_OAUTH_CLIENT_ID de 20 caractere in [vars], absent din [env.preview.vars]; fara secretul OAuth', () => {

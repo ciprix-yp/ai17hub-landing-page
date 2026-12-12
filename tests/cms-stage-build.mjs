@@ -57,14 +57,13 @@ function assertAdminComplete(dir) {
   assertNoindex(dir);
 }
 
-/** Sandbox-ul (preview) nu se indexeaza: X-Robots-Tag pe toate caile si robots.txt care interzice tot. */
+/** Sandbox-ul (preview) nu se indexeaza: X-Robots-Tag exact o data, robots.txt neschimbat (Disallow ar ascunde antetul). */
 function assertNoindex(dir) {
   const headers = readFileSync(join(dir, '_headers'), 'utf8');
   assert.match(headers, /^\/\*\n {2}X-Robots-Tag: noindex, nofollow$/m, '_headers: X-Robots-Tag noindex');
+  assert.equal(headers.match(/X-Robots-Tag/gi).length, 1, 'antetul apare exact o data');
   assert.ok(headers.startsWith(readFileSync(join(ROOT, 'public', '_headers'), 'utf8')), 'regulile din public/_headers raman intacte, blocul noindex vine la sfarsit');
-  const robots = readFileSync(join(dir, 'robots.txt'), 'utf8');
-  assert.match(robots, /^Disallow: \/$/m);
-  assert.ok(!/^Allow:/m.test(robots), 'robots.txt: fara Allow');
+  assert.equal(readFileSync(join(dir, 'robots.txt'), 'utf8'), readFileSync(join(ROOT, 'public', 'robots.txt'), 'utf8'), 'robots.txt neschimbat pe preview');
 }
 
 /** Productia si build-urile `cms/*`: _headers si robots.txt exact cele din public/, fara noindex. */
