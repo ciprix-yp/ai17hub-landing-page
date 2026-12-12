@@ -433,3 +433,37 @@ test('dist cu robots.txt care interzice tot pentru * => esec; robots.txt public 
   assert.match(bad.out, /robots\.txt/);
   assert.equal(run(files, PAGES_OK, { 'robots.txt': readFileSync(fileURLToPath(new URL('../public/robots.txt', import.meta.url)), 'utf8') }).code, 0);
 });
+
+// QA: variantele de scriere ale noindex-ului pe care un sandbox le poate produce (CRLF, comentarii, grupuri de agenti, majuscule).
+test('noindex: X-Robots-Tag cu litere mici sau fara newline final in _headers => esec', () => {
+  const files = { 'a.js': REAL_KEY };
+  assert.equal(run(files, PAGES_OK, { _headers: '/*\n  X-Frame-Options: DENY\n\n/*\n  x-robots-tag: noindex' }).code, 1);
+  assert.equal(run(files, PAGES_OK, { _headers: '/*\n  X-ROBOTS-TAG: none\n' }).code, 1);
+});
+
+test('noindex: robots.txt cu Disallow: / pentru * in forme echivalente (CRLF, comentariu, fara newline final, mai multi agenti, majuscule) => esec', () => {
+  const files = { 'a.js': REAL_KEY };
+  for (const body of [
+    'User-agent: *\r\nDisallow: /\r\n',
+    'User-agent: *\nDisallow: /',
+    'User-agent: *\nDisallow: /   # sandbox\n',
+    'User-agent: Bingbot\nUser-agent: *\nDisallow: /\n',
+    'USER-AGENT :  *  \nDISALLOW : /\n',
+    '﻿User-agent: *\nDisallow: /\n',
+  ]) {
+    const r = run(files, PAGES_OK, { 'robots.txt': body });
+    assert.equal(r.code, 1, JSON.stringify(body));
+    assert.match(r.out, /robots\.txt/);
+  }
+});
+
+test('noindex: robots.txt care interzice tot doar pentru un anumit bot, sau cu Disallow pe o cale, nu e sandbox => ok', () => {
+  const files = { 'a.js': REAL_KEY };
+  for (const body of ['User-agent: GPTBot\nDisallow: /\n', 'User-agent: *\nDisallow: /admin/\n', 'User-agent: *\nAllow: /\n']) {
+    assert.equal(run(files, PAGES_OK, { 'robots.txt': body }).code, 0, JSON.stringify(body));
+  }
+});
+
+test('noindex: fara _headers si fara robots.txt in dist => check:deploy nu se plange de noindex', () => {
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK).code, 0);
+});

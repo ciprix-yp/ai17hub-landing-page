@@ -741,3 +741,34 @@ test('contract wrangler.toml: GITHUB_OAUTH_CLIENT_ID de 20 caractere in [vars], 
   // Secretul nu apare nicaieri ca setare (nici ca asignare, nici in alta sectiune).
   assert.ok(!/GITHUB_OAUTH_CLIENT_SECRET\s*=/.test(code), 'secretul OAuth nu are ce cauta in wrangler.toml');
 });
+
+// QA: forme de origine care ar putea ocoli comparatia exacta cu originea editorului (ai17hub-cms.pages.dev).
+test('origine: host cu userinfo, backslash, fragment, alias de branch si hash de deployment => respins; port implicit si majuscule => normalizate', () => {
+  for (const url of [
+    'https://ai17hub-cms.pages.dev@evil.com/api/cms/auth',
+    'https://evil.com\\@ai17hub-cms.pages.dev/api/cms/auth',
+    'https://ai17hub-cms.pages.dev:80/api/cms/auth',
+    'https://ai17hub-cms.pages.dev:0/api/cms/auth',
+    'https://cms-sandbox.ai17hub-cms.pages.dev/api/cms/auth',
+    'https://0a1b2c3d.ai17hub-cms.pages.dev/api/cms/auth',
+    'https://cms-pages-x.ai17hub-cms.pages.dev/api/cms/auth',
+    'https://ai17hub-cms.pages.dev./api/cms/auth',
+    'https://ai17hub-cms.pages.dev%00/api/cms/auth',
+  ]) {
+    assert.equal(allowedOrigin({ url, method: 'GET', headers: new Headers() }), null, url);
+  }
+  // Portul implicit al https se normalizeaza la aceeasi origine; nu e o origine diferita.
+  assert.equal(allowedOrigin(new Request('https://ai17hub-cms.pages.dev:443/api/cms/auth'))?.origin, 'https://ai17hub-cms.pages.dev');
+});
+
+test('origine: pe aliasul de branch si pe hash de deployment, auth/callback/rewrite dau 404 identic, fara cookie si fara Location', async () => {
+  for (const origin of ['https://cms-sandbox.ai17hub-cms.pages.dev', 'https://0a1b2c3d.ai17hub-cms.pages.dev']) {
+    for (const handler of [handleAuth, handleCallback]) {
+      const r = await handler(req('/api/cms/auth?provider=github', { origin }), ENV, baseDeps());
+      assert.equal(r.status, 404, origin);
+      assert.equal(r.headers.get('Location'), null, origin);
+      assert.equal(r.headers.get('Set-Cookie'), null, origin);
+    }
+    assert.equal((await handleRewrite(rewriteReq(origin), ENV)).status, 404, origin);
+  }
+});

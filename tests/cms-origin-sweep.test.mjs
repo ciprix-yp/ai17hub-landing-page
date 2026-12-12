@@ -38,3 +38,19 @@ test('formularul de contact pe originea editorului: Origin respins (403), deci n
   const dev = 'https://abc.ai17hub-landing-page.pages.dev';
   assert.equal(isSameOrigin(new Request(`${dev}/api/lead`, { method: 'POST', headers: { Origin: dev } })), true);
 });
+
+test('docs/: vechea origine apare cel mult o data, doar in docs/cms.md, ca istoric', () => {
+  const files = execFileSync('git', ['ls-files', '-z', 'docs'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter((f) => f.endsWith('.md'));
+  const hits = [];
+  for (const file of files) {
+    const text = readFileSync(`${ROOT}${file}`, 'utf8').toLowerCase();
+    for (let i = text.indexOf(OLD_HOST); i !== -1; i = text.indexOf(OLD_HOST, i + 1)) hits.push(file);
+  }
+  assert.deepEqual(hits, ['docs/cms.md']);
+});
+
+test('wrangler.toml: fara urme ale vechii origini si fara client secret', () => {
+  const toml = readFileSync(`${ROOT}wrangler.toml`, 'utf8').toLowerCase();
+  assert.ok(!toml.includes(OLD_HOST));
+  assert.ok(!/github_oauth_client_secret\s*=/.test(toml));
+});
