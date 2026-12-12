@@ -55,7 +55,7 @@ export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE, decapDi
           throw new Error('cms-admin: lipseste decap-cms.js din pachetul decap-cms; reinstaleaza dependentele.');
         }
         if (!existsSync(sourceDir)) {
-          throw new Error('cms-admin: lipseste directorul cms/admin/ (index.html, config.yml, widgets.js); un build preview nu are rost fara editor.');
+          throw new Error('cms-admin: lipseste directorul cms/admin/ (index.html, config.yml, validare.js, widgets.js); un build preview nu are rost fara editor.');
         }
         await cp(sourceDir, target, { recursive: true });
         const decapTarget = join(target, 'decap');
