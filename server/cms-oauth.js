@@ -223,14 +223,23 @@ export function scriptSafeJson(value) {
   return JSON.stringify(value).replace(UNSAFE_IN_SCRIPT, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
-/** Pagina de succes: livreaza tokenul la Decap prin postMessage, strict catre `origin`. */
+/**
+ * Pagina de succes: livreaza tokenul la Decap prin postMessage, strict catre `origin`.
+ *
+ * Raspunsul Decap la handshake se accepta doar dupa `event.origin` (exact originea admin-ului) si continut; NU dupa
+ * `event.source`. In WebKit (Safari), raspunsul trimis de editor catre popup soseste cu `event.source` egal cu popup-ul
+ * insusi, nu cu `window.opener`, deci o verificare `source === opener` respinge handshake-ul si tokenul nu mai pleaca
+ * (popup-ul ramane deschis, editorul ramane pe ecranul de login). Nu se pierde nicio garantie: tokenul se trimite
+ * doar catre `window.opener`, cu `targetOrigin` = originea exacta (niciodata `*`), iar un expeditor cu aceeasi origine
+ * are oricum acces la tot ce are popup-ul.
+ */
 export function successPage(token, origin, nonce) {
   const data = scriptSafeJson({ token, origin, provider: 'github' });
   const script =
     `(function(){var d=${data};var o=d.origin;var w=window.opener;` +
     `if(!w){document.getElementById('msg').textContent='Autentificare reusita, dar fereastra editorului nu mai este legata. Inchide fereastra si reincearca din editor.';return;}` +
     `window.addEventListener('message',function(e){` +
-    `if(e.origin!==o||e.source!==w||e.data!=='authorizing:'+d.provider)return;` +
+    `if(e.origin!==o||e.data!=='authorizing:'+d.provider)return;` +
     `w.postMessage('authorization:'+d.provider+':success:'+JSON.stringify({token:d.token,provider:d.provider}),o);` +
     `window.close();});` +
     `w.postMessage('authorizing:'+d.provider,o);})();`;
