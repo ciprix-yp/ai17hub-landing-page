@@ -416,3 +416,34 @@ test('mutatie: fara verificarea dist/admin si a marcajelor, un dist cu CMS trece
   const r = run({ 'a.js': `${REAL_KEY} decap-cms` }, PAGES_OK, { 'admin/index.html': 'x' }, { script: mutant });
   assert.equal(r.code, 0);
 });
+
+// Sandbox-ul (noindex) nu are voie in productie: conteaza doar o LINIE de antet X-Robots-Tag din _headers.
+test('dist cu X-Robots-Tag in _headers (bloc /*) => esec; _headers obisnuit => ok', () => {
+  const files = { 'a.js': REAL_KEY };
+  const bad = run(files, PAGES_OK, { _headers: '/*\n  X-Frame-Options: DENY\n\n/*\n  X-Robots-Tag: noindex, nofollow\n' });
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /X-Robots-Tag/);
+  assert.equal(run(files, PAGES_OK, { _headers: '/*\n  X-Frame-Options: DENY\n' }).code, 0);
+});
+
+test('noindex: X-Robots-Tag cu litere mici/mari, fara newline final sau cu CRLF in _headers => esec', () => {
+  const files = { 'a.js': REAL_KEY };
+  for (const body of ['/*\n  X-Frame-Options: DENY\n\n/*\n  x-robots-tag: noindex', '/*\n  X-ROBOTS-TAG: none\n', '/*\r\n  X-Robots-Tag : noindex\r\n']) {
+    assert.equal(run(files, PAGES_OK, { _headers: body }).code, 1, JSON.stringify(body));
+  }
+});
+
+test('noindex: un comentariu care pomeneste X-Robots-Tag nu e fals pozitiv', () => {
+  const files = { 'a.js': REAL_KEY };
+  // comentariu cu doua puncte: fara ancora `^` regexul ar potrivi `X-Robots-Tag:` din interiorul liniei
+  assert.equal(run(files, PAGES_OK, { _headers: '# nu se pune X-Robots-Tag: noindex in productie\n/*\n  X-Frame-Options: DENY\n' }).code, 0);
+  assert.equal(run(files, PAGES_OK, { _headers: '# nu se pune X-Robots-Tag in productie\n/*\n  X-Frame-Options: DENY\n' }).code, 0);
+});
+
+test('noindex: robots.txt nu se verifica (Disallow: / pentru * nu opreste check:deploy)', () => {
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, { 'robots.txt': 'User-agent: *\nDisallow: /\n' }).code, 0);
+});
+
+test('noindex: fara _headers si fara robots.txt in dist => check:deploy nu se plange de noindex', () => {
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK).code, 0);
+});

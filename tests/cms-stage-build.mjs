@@ -28,6 +28,7 @@ test('build production (etapa implicita sau explicita): fara dist/admin si fara 
         const text = readFileSync(p, 'utf8');
         assert.ok(!/decap-cms|\/api\/cms|cms\/admin/.test(text), `${p}: marcaj CMS in productie`);
       }
+      assertPublicIndexing(r.dir, `stage=${JSON.stringify(stage)}`);
     } finally {
       rmSync(r.dir, { recursive: true, force: true });
     }
@@ -53,6 +54,23 @@ function assertAdminComplete(dir) {
     assert.equal(readFileSync(join(admin, name), 'utf8'), readFileSync(join(source, name), 'utf8'), name);
   }
   assert.ok(existsSync(join(admin, 'decap', 'decap-cms.js')), 'decap-cms.js');
+  assertNoindex(dir);
+}
+
+/** Sandbox-ul (preview) nu se indexeaza: X-Robots-Tag exact o data, robots.txt neschimbat (Disallow ar ascunde antetul). */
+function assertNoindex(dir) {
+  const headers = readFileSync(join(dir, '_headers'), 'utf8');
+  assert.match(headers, /^\/\*\n {2}X-Robots-Tag: noindex, nofollow$/m, '_headers: X-Robots-Tag noindex');
+  assert.equal(headers.match(/X-Robots-Tag/gi).length, 1, 'antetul apare exact o data');
+  assert.ok(headers.startsWith(readFileSync(join(ROOT, 'public', '_headers'), 'utf8')), 'regulile din public/_headers raman intacte, blocul noindex vine la sfarsit');
+  assert.equal(readFileSync(join(dir, 'robots.txt'), 'utf8'), readFileSync(join(ROOT, 'public', 'robots.txt'), 'utf8'), 'robots.txt neschimbat pe preview');
+}
+
+/** Productia si orice build care nu e pe `cms-sandbox` (de ex. `main`, `feat/x`): _headers si robots.txt exact cele din public/, fara noindex. */
+function assertPublicIndexing(dir, label) {
+  assert.equal(readFileSync(join(dir, '_headers'), 'utf8'), readFileSync(join(ROOT, 'public', '_headers'), 'utf8'), `_headers neschimbat (${label})`);
+  assert.ok(!/X-Robots-Tag/i.test(readFileSync(join(dir, '_headers'), 'utf8')), `fara X-Robots-Tag (${label})`);
+  assert.equal(readFileSync(join(dir, 'robots.txt'), 'utf8'), readFileSync(join(ROOT, 'public', 'robots.txt'), 'utf8'), `robots.txt neschimbat (${label})`);
 }
 
 /** Fara dist/admin si fara marcaje CMS in fisierele text. */
@@ -61,6 +79,7 @@ function assertNoCms(dir, label) {
   for (const p of textFiles(dir)) {
     assert.ok(!/decap-cms|\/api\/cms|cms\/admin/.test(readFileSync(p, 'utf8')), `${p}: marcaj CMS (${label})`);
   }
+  assertPublicIndexing(dir, label);
 }
 
 // Etapa dedusa din CF_PAGES_BRANCH (fara PUBLIC_SITE_STAGE), ca pe Cloudflare Pages: build() nu mosteneste
@@ -114,6 +133,7 @@ test('build production real: fara dist/admin, iar check:deploy trece', { timeout
   try {
     assert.equal(r.status, 0, r.output);
     assert.ok(!existsSync(join(r.dir, 'admin')), 'dist/admin nu trebuie sa existe in productie');
+    assertPublicIndexing(r.dir, 'production real');
     const check = checkDeploy(r.dir);
     assert.equal(check.status, 0, check.output);
     assert.match(check.output, /check:deploy: ok/);
@@ -126,6 +146,7 @@ test('build preview: editorul complet in dist/admin, iar check:deploy pica pe el
   const r = realBuild('preview');
   try {
     assert.equal(r.status, 0, r.output);
+    assertNoindex(r.dir);
     const admin = join(r.dir, 'admin');
     // Fisierele din cms/admin/ (index.html, config.yml, validare.js, widgets.js) sunt oglindite intocmai.
     const source = join(ROOT, 'cms', 'admin');

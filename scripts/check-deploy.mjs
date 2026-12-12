@@ -14,8 +14,9 @@
 // fisier config.yml) si mediul in care etapa rezolvata (resolveStage: PUBLIC_SITE_STAGE sau CF_PAGES_BRANCH=cms-sandbox)
 // nu e production: CMS-ul traieste doar pe stage `preview`. Functiile functions/api/cms/ NU se verifica aici (se
 // gardeaza la runtime, pe originea cererii si pe credentialele OAuth).
-// Fisierul `_headers` nu e scanat (nu are extensie din lista), deci regulile `/admin/*` si `/api/cms/*` din el nu
-// dau fals pozitiv; `/admin` in `_headers` este acceptat doar acolo.
+// Fisierul `_headers` nu e scanat dupa marcajele CMS (nu are extensie din lista), deci regulile `/admin/*` si
+// `/api/cms/*` din el nu dau fals pozitiv; `/admin` in `_headers` este acceptat doar acolo. Separat, o linie de antet
+// `X-Robots-Tag` in `_headers` (marca sandbox-ului noindex) opreste artefactul; comentariile nu conteaza.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { emptyFirmFields, firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
@@ -80,6 +81,12 @@ for (const file of allFiles(distDir)) {
 }
 if (cmsTraces.length > 0) {
   fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview, care vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox:\n  ${cmsTraces.join('\n  ')}`);
+}
+
+// Sandbox-ul (etapa preview) se publica `noindex`: o LINIE de antet `X-Robots-Tag` in dist/_headers (nu un comentariu)
+// nu are voie in productie, altfel ai17hub.ro ar iesi din index. robots.txt nu se verifica (sandbox-ul nu il schimba).
+if (existsSync(join(distDir, '_headers')) && /^\s*x-robots-tag\s*:/im.test(readFileSync(join(distDir, '_headers'), 'utf8'))) {
+  fail('dist/_headers contine o linie X-Robots-Tag: dist-ul e construit pentru sandbox (noindex); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.');
 }
 
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);

@@ -48,17 +48,18 @@ test('backend: GitHub App prin proxy, repo/branch/base_url/auth_endpoint exacte'
   assert.equal(scalar('repo', 2, backend), 'ciprix-yp/ai17hub-landing-page');
   assert.equal(scalar('branch', 2, backend), 'cms-sandbox');
   const base = scalar('base_url', 2, backend);
-  assert.equal(base, 'https://cms-sandbox.ai17hub-landing-page.pages.dev');
+  assert.equal(base, 'https://ai17hub-cms.pages.dev');
   // Decap compune base_url + '/' + auth_endpoint (fara slash-uri de capat).
   const endpoint = scalar('auth_endpoint', 2, backend);
   assert.equal(endpoint, 'api/cms/auth');
-  assert.equal(`${base}/${endpoint}`, 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth');
+  assert.equal(`${base}/${endpoint}`, 'https://ai17hub-cms.pages.dev/api/cms/auth');
 });
 
 test('setari globale: editorial_workflow, ro, site_url/display_url, media, i18n', () => {
   assert.equal(scalar('publish_mode'), 'editorial_workflow');
   assert.equal(scalar('locale'), 'ro');
-  assert.equal(scalar('site_url'), 'https://cms-sandbox.ai17hub-landing-page.pages.dev');
+  assert.equal(scalar('site_url'), 'https://ai17hub-cms.pages.dev');
+  assert.equal(scalar('display_url'), 'https://ai17hub-cms.pages.dev');
   assert.equal(scalar('display_url'), scalar('site_url'));
   assert.equal(scalar('media_folder'), 'src/assets/uploads');
   assert.equal(scalar('public_folder'), '../../assets/uploads');

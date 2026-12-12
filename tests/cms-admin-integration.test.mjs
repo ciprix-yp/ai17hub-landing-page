@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, exist
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cmsAdminIntegration, resolveDecapDist } from '../scripts/cms-admin-integration.mjs';
+import { cmsAdminIntegration, resolveDecapDist, writeNoindex } from '../scripts/cms-admin-integration.mjs';
 
 /** Sandbox cu un `src` (sursa editorului) si un `out` (outDir al build-ului). */
 function sandbox(t) {
@@ -91,4 +91,56 @@ test('resolveDecapDist gaseste pachetul instalat, fara cale .pnpm hardcodata', (
 
 test('calea implicita a sursei nu depinde de cwd', () => {
   assert.equal(cmsAdminIntegration('preview').name, 'cms-admin');
+});
+
+const PUBLIC_HEADERS = '/*\n  X-Frame-Options: DENY\n\n/admin/*\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src \'none\'\n';
+const PUBLIC_ROBOTS = 'User-agent: *\nAllow: /\n';
+
+test('preview: noindex in dist/_headers (bloc /* la sfarsit, regulile existente intacte); robots.txt ramane neschimbat', async (t) => {
+  const { src, out, decap, dir } = sandbox(t);
+  writeFileSync(join(out, '_headers'), PUBLIC_HEADERS);
+  writeFileSync(join(out, 'robots.txt'), PUBLIC_ROBOTS);
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+  const headers = readFileSync(join(out, '_headers'), 'utf8');
+  assert.ok(headers.startsWith(PUBLIC_HEADERS), 'regulile existente (inclusiv `! Header` din /admin/*) raman neschimbate');
+  assert.match(headers.slice(PUBLIC_HEADERS.length), /^\n# [^\n]+\n\/\*\n {2}X-Robots-Tag: noindex, nofollow\n$/);
+  assert.equal(headers.match(/X-Robots-Tag/g).length, 1);
+  assert.equal(readFileSync(join(out, 'robots.txt'), 'utf8'), PUBLIC_ROBOTS, 'robots.txt nu se schimba: Disallow ar ascunde antetul de crawler');
+});
+
+test('preview: fara _headers existent, fisierul se creeaza cu blocul noindex; fara newline final, blocul ramane separat', async (t) => {
+  const { src, out, decap, dir } = sandbox(t);
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+  assert.match(readFileSync(join(out, '_headers'), 'utf8'), /^# [^\n]+\n\/\*\n {2}X-Robots-Tag: noindex, nofollow\n$/);
+  assert.ok(!existsSync(join(out, 'robots.txt')), 'fara robots.txt creat de integrare');
+  rmSync(join(out, '_headers'));
+  writeFileSync(join(out, '_headers'), '/*\n  X-Frame-Options: DENY');
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+  assert.match(readFileSync(join(out, '_headers'), 'utf8'), /^\/\*\n {2}X-Frame-Options: DENY\n\n# [^\n]+\n\/\*\n {2}X-Robots-Tag: noindex, nofollow\n$/);
+});
+
+test('preview: writeNoindex e idempotent (a doua rulare nu mai adauga blocul)', async (t) => {
+  const { src, out, decap, dir } = sandbox(t);
+  writeFileSync(join(out, '_headers'), PUBLIC_HEADERS);
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+  const once = readFileSync(join(out, '_headers'), 'utf8');
+  await done(cmsAdminIntegration('preview', { sourceDir: src, decapDist: decap }), dir);
+  assert.equal(readFileSync(join(out, '_headers'), 'utf8'), once);
+  assert.equal(once.match(/X-Robots-Tag/g).length, 1);
+});
+
+test('production: _headers si robots.txt raman neatinse (fara X-Robots-Tag)', async (t) => {
+  const { src, out, dir } = sandbox(t);
+  writeFileSync(join(out, '_headers'), PUBLIC_HEADERS);
+  writeFileSync(join(out, 'robots.txt'), PUBLIC_ROBOTS);
+  await done(cmsAdminIntegration('production', { sourceDir: src }), dir);
+  assert.equal(readFileSync(join(out, '_headers'), 'utf8'), PUBLIC_HEADERS);
+  assert.equal(readFileSync(join(out, 'robots.txt'), 'utf8'), PUBLIC_ROBOTS);
+});
+
+test('writeNoindex: _headers care nu se poate citi (director, nu ENOENT) => arunca, fara sa scrie nimic', async (t) => {
+  const { out } = sandbox(t);
+  mkdirSync(join(out, '_headers'));
+  await assert.rejects(writeNoindex(out), (error) => error.code === 'EISDIR');
+  assert.deepEqual(readdirSync(join(out, '_headers')), []);
 });
