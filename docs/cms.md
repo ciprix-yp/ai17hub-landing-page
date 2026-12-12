@@ -18,7 +18,7 @@ Editorul Decap CMS, într-un **sandbox**: există doar în build-urile branch-ul
 
 1. **Safari/WebKit.** Popup-ul de autentificare rămâne deschis, iar editorul pe ecranul de login. Cauza: pagina de succes din `server/cms-oauth.js` cere `event.source === window.opener`, iar în WebKit `source` e popup-ul însuși. Reparația (handshake după `event.origin` și conținut) e îmbinată în `main` prin PR #28 (`280e9fc`). Verificarea în Safari real, pe HTTPS, pe sandbox, e în curs la proprietar și nu e încă confirmată: până atunci, Safari rămâne neverificat.
 2. **Check-urile pe PR-urile create din editor.** Pe PR-ul de probă #29 (`cms/pages/proba-editor`), rulările apar în GitHub cu ~17 minute după commit (commit 16:38Z, rulări 16:55Z, 2.12), iar `ci` și `security` au eșuat. Dacă pornesc de la sine la fiecare salvare din Decap, și de ce au întârziat, nu s-a lămurit. Până atunci, un PR din editor nu trebuie considerat verificat fără să se vadă toate check-urile obligatorii.
-3. **Validarea EN.** Decap nu validează câmpurile obligatorii din limba non-implicită (issue decap-cms #5112). O pagină EN fără `description` se salvează și cade abia la build (schema zod). Validarea proprie înainte de salvare nu există încă.
+3. **Validarea EN.** Decap nu validează câmpurile obligatorii din limba non-implicită (issue decap-cms #5112). Acoperită prin validarea proprie din editor (vezi „Validarea din editor”): verificată în cod și în browser, cu backend local și `test-repo`; neprobată pe sandbox cu GitHub real.
 4. **Protecții pentru editori.** Rămân de făcut înainte de orice editor cu drept de scriere (vezi „Protecții” și „Riscuri cunoscute”): restricția de actualizare pe branch-urile non-`cms/**`, controlul deploy-urilor pe branch (sau proiect Pages separat) și revocarea tokenurilor de utilizator emise în teste.
 5. **PR-ul de probă #29** e deschis și trebuie închis fără merge.
 
@@ -58,6 +58,7 @@ Pentru editare fără GitHub, cu `decap-server`:
 
 1. Într-o **copie locală** a `cms/admin/config.yml` (necomisă) adaugă `local_backend: true`.
 2. Pornește proxy-ul fără a adăuga dependențe: `pnpm dlx decap-server@3.11.6` (versiune fixată; ascultă pe `http://localhost:8081`).
+   `decap-server` oferă doar `publish_mode: simple` (răspunde `"publish_modes":["simple"]`); în copia locală a config-ului pune `publish_mode: simple`. Fluxul „Salvează” (editorial workflow) se poate proba cu `backend: { name: test-repo }`, în memorie.
 3. Servește `dist/` **fără** `_headers`: CSP-ul actual al `/admin/*` nu permite `http://localhost:8081`.
 
 Nu comite `local_backend: true`: un test din `tests/cms-config.test.mjs` pică dacă apare în config.
@@ -68,6 +69,17 @@ Nu comite `local_backend: true`: un test din `tests/cms-config.test.mjs` pică d
 2. Salvează → Decap creează branch-ul `cms/*` și un PR spre `cms-sandbox`.
 3. CI rulează porțile (secrete, semgrep, dependențe, teste, build, validare zod).
 4. „Publish” = merge, doar cu check-urile verzi.
+
+### Validarea din editor
+
+Decap nu validează câmpurile obligatorii din limba non-implicită (EN) și nici `pattern` pe `description` (widget custom `ai-text`); aplică totuși `pattern` pe `slug` EN (widget string, valoare nevidă), cu eroare inline (issue decap-cms #5112). Fără o verificare proprie, o pagină EN fără `description` se salvează și cade abia la build, cu eroarea schemei zod.
+
+- **Ce face:** `cms/admin/validare.js` înregistrează un listener `preSave` (`CMS.registerEventListener`). Decap îl rulează în `backend.persistEntry`, înaintea oricărei scrieri, atât la „Salvează” din fluxul editorial, cât și la publicare directă; o excepție oprește salvarea, iar mesajul apare în notificarea de eroare. Se verifică, în **ambele** limbi, câmpurile obligatorii `slug`, `title`, `description` și `body` (un câmp gol sau doar cu spații e lipsă; abatere intenționată: schema zod acceptă o valoare din spații, editorul nu, deci e mai strict), plus `pattern`-ul lui `slug` și limita de 1–300 de caractere a lui `description`. `image` și `noindex` rămân opționale.
+- **Mesajul:** `A eșuat persistarea intrării: <Câmp> — <LIMBĂ>: <motiv>`, cu toate problemele în același mesaj, separate prin „;”. Exemplu: `A eșuat persistarea intrării: Descriere (SEO) — EN: câmp obligatoriu`. Prefixul vine din Decap.
+- **Coerența:** regulile din `validare.js` copiază etichetele și `pattern`-urile din `config.yml`; `tests/cms-validare.test.mjs` verifică paritatea cu `config.yml` și cu schema zod `pages` (aceleași câmpuri obligatorii, aceleași verdicte pe valori-limită, cu excepția valorilor din spații, vezi mai sus). O colecție nouă în editor cere reguli noi în `validare.js` (fără ele, nu se validează nimic pe colecția respectivă).
+- **Fără build:** `tests/content-files.test.mjs` validează frontmatter-ul tuturor fișierelor din `src/content/**` (scheme zod, perechea ro/en, slug-uri) și, la eșec, numește fișierul, limba și câmpul. Rulează în `node --test tests/*.test.mjs`, deci un PR din editor cu un câmp lipsă pică într-un singur test cu cauza clară.
+- **La upgrade de Decap:** `tests/cms-validare.test.mjs` verifică în bundle-ul real (`node_modules/decap-cms/dist/decap-cms.js`) că `preSave` e eveniment permis și că `persistEntry` îl rulează înaintea scrierii; dacă forma se schimbă, testul pică cu trimitere aici. Reverifică atunci mecanismul (excepția din `preSave` oprește salvarea) cu o probă în browser. Dacă `registerEventListener` lipsește, `validare.js` scrie `console.error` și editorul rămâne fără validare.
+- **Limită:** verificarea e în browser; nu apără împotriva unui commit făcut direct în repo. Acolo rămân testul de mai sus și build-ul.
 
 ### Protecții
 
