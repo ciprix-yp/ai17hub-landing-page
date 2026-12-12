@@ -30,6 +30,11 @@ export interface ContentEntryInfo {
   readonly key: string;
   readonly lang: ContentLang;
   readonly slug: string;
+  /**
+   * Câmpuri care trebuie să fie identice în RO și EN pentru aceeași cheie (ex. `kind`, `date`, fișierele foto la `archive`).
+   * Se compară doar când ambele variante o au; altfel colecția nu are astfel de câmpuri.
+   */
+  readonly parity?: Readonly<Record<string, string>>;
 }
 
 /** Colecțiile ale căror chei pot coincide cu o cheie din harta de rute; slug-ul lor trebuie să fie cel din hartă. */
@@ -81,9 +86,22 @@ export function validateContent(entries: readonly ContentEntryInfo[]): string[] 
 
   // (a) fiecare cheie în ambele limbi, în aceeași colecție
   const langs = new Map<string, Set<ContentLang>>();
+  const byLang = new Map<string, Partial<Record<ContentLang, ContentEntryInfo>>>();
   for (const e of entries) {
     const k = `${e.collection}\0${e.key}`;
     langs.set(k, (langs.get(k) ?? new Set()).add(e.lang));
+    byLang.set(k, { ...byLang.get(k), [e.lang]: e });
+  }
+  // (d) câmpurile care trebuie să coincidă între limbi (kind, date, fotografiile la `archive`)
+  for (const pair of byLang.values()) {
+    const { ro, en } = pair;
+    if (!ro?.parity || !en?.parity) continue;
+    for (const field of new Set([...Object.keys(ro.parity), ...Object.keys(en.parity)])) {
+      const [a, b] = [ro.parity[field], en.parity[field]];
+      if (a !== b) {
+        errors.push(`${file(en)}: câmpul „${field}” diferă între RO („${a ?? 'lipsește'}”) și EN („${b ?? 'lipsește'}”) la cheia „${en.key}” din colecția „${en.collection}”; trebuie să fie identic în ambele limbi.`);
+      }
+    }
   }
   for (const [k, set] of langs) {
     const [collection, key] = k.split('\0');

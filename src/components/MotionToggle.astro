@@ -6,9 +6,11 @@ import { t, type Lang } from '../lib/i18n';
 
 interface Props {
   lang?: Lang;
+  /** Pagina are butonul WhatsApp dreapta-jos: pe telefon butonul de pauză se ridică deasupra lui. Fără WhatsApp stă jos. */
+  aboveWhatsapp?: boolean;
 }
 
-const { lang = 'ro' } = Astro.props;
+const { lang = 'ro', aboveWhatsapp = false } = Astro.props;
 ---
 
 <button
@@ -16,6 +18,7 @@ const { lang = 'ro' } = Astro.props;
   id="motion-toggle"
   class="motion-toggle fixed right-[30px] sm:right-auto sm:left-6 z-40 inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 font-sans font-semibold text-sm text-sand"
   aria-pressed="false"
+  data-lowered={aboveWhatsapp ? undefined : ''}
 >
   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <g class="icon-pause"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></g>
@@ -32,6 +35,10 @@ const { lang = 'ro' } = Astro.props;
     border: 1px solid rgba(255, 255, 255, 0.4);
     cursor: pointer;
     transition: border-color 0.2s, color 0.2s;
+  }
+  /* Pagini fără WhatsApp (Evenimente, legale, 404): jos, ca la desktop. */
+  .motion-toggle[data-lowered] {
+    bottom: 1.5rem;
   }
   .motion-toggle:hover {
     border-color: #00E676;

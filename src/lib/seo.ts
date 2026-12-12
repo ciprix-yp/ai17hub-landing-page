@@ -6,6 +6,7 @@
 import { firm } from './firm.js';
 import { CONTACT_EMAIL, CONTACT_TELEPHONE } from './contact.ts';
 import { t, EN_ENABLED, type Lang } from './i18n.ts';
+import { pathFor, type RouteKey } from '../i18n/routes.ts';
 
 export const SITE_ORIGIN = 'https://ai17hub.ro';
 export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
@@ -50,10 +51,16 @@ export function organization(lang: Lang = 'ro'): JsonLdNode {
 export interface LocalBusinessOptions {
   /** Engleza deschisă? Implicit comutatorul de build. Doar atunci `@id` e comun și limbile sunt ambele. */
   enEnabled?: boolean;
+  /** Premiile CÂȘTIGATE (`awardsForJsonLd`), ca șiruri. Cheia `award` apare doar când lista nu e goală. */
+  awards?: readonly string[];
 }
 
-/** Hub-ul (un singur obiect pe pagină). `@id` apare doar când EN e deschis: două pagini descriu aceeași entitate. */
-export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED }: LocalBusinessOptions = {}): JsonLdNode {
+/**
+ * Hub-ul (un singur obiect pe pagină). `@id` apare doar când EN e deschis: două pagini descriu aceeași entitate.
+ * `LocalBusiness` e subtip de `Organization`, deci `award` (proprietate a lui `Organization`) se pune pe acest nod; nu se
+ * emite un al doilea nod Organization (operatorul juridic rămâne `parentOrganization`, fără premii).
+ */
+export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED, awards = [] }: LocalBusinessOptions = {}): JsonLdNode {
   return {
     '@context': CONTEXT,
     '@type': 'LocalBusiness',
@@ -81,6 +88,7 @@ export function localBusiness(lang: Lang, { enEnabled = EN_ENABLED }: LocalBusin
       addressLocality: t(lang, 'meta.schemaLocality'),
       addressCountry: 'RO',
     },
+    ...(awards.length > 0 ? { award: [...awards] } : {}),
     parentOrganization: legalOperator(),
   };
 }
@@ -101,6 +109,14 @@ export function breadcrumbList(items: readonly BreadcrumbItem[]): JsonLdNode {
       return { '@type': 'ListItem', position: i + 1, name: item.name, item: item.url };
     }),
   };
+}
+
+/** Acasă → pagina curentă (`key` din harta de rute, fără `{slug}`), cu adrese absolute în limba paginii. */
+export function pageBreadcrumbs(lang: Lang, key: RouteKey, pageName: string): JsonLdNode {
+  return breadcrumbList([
+    { name: t(lang, 'breadcrumb.home'), url: `${SITE_ORIGIN}${pathFor('home', lang)}` },
+    { name: pageName, url: `${SITE_ORIGIN}${pathFor(key, lang)}` },
+  ]);
 }
 
 export type OfferUnit = 'month' | 'day' | 'hour' | 'event';

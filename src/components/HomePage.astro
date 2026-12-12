@@ -13,6 +13,9 @@ import JournalSection from './JournalSection.astro';
 import MassStudio from './MassStudio.astro';
 import Footer from './Footer.astro';
 import WhatsAppButton from './WhatsAppButton.astro';
+import AwardsSection from './AwardsSection.astro';
+import { getArchive } from '../lib/content';
+import { awardsForJsonLd } from '../lib/archive';
 import type { Lang } from '../lib/i18n';
 
 interface Props {
@@ -20,13 +23,17 @@ interface Props {
 }
 
 const { lang } = Astro.props;
+const archive = await getArchive(lang);
+const awards = awardsForJsonLd(archive);
 ---
 
-<BaseLayout motion lang={lang}>
+<BaseLayout whatsapp lang={lang} awards={awards}>
   <NavBar lang={lang} />
 
   <main id="main-content">
     <HeroSlideshow lang={lang} />
+    {/* Imediat după hero: recunoașterea (premii, nominalizări) e vizibilă după un singur scroll, pe telefon, unde linkul Evenimente nu mai încape în antet. Fără intrări, nu se randează nimic. */}
+    <AwardsSection lang={lang} items={archive} />
     <StatsBar lang={lang} />
     <WhatIsAI17 lang={lang} />
     <SectionDivider lang={lang} />

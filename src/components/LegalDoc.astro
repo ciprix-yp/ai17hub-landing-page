@@ -4,6 +4,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Footer from './Footer.astro';
 import LegalInline from './LegalInline.astro';
+import InfiniteLine from './InfiniteLine.astro';
 import { DATA_PUBLICARII_EN } from '../lib/firm.js';
 import { LEGAL_EN_UI } from '../i18n/legal.en.js';
 import { homePath } from '../lib/i18n';
@@ -27,17 +28,18 @@ const { doc } = Astro.props;
     <div class="section-container">
       <div class="max-w-2xl mx-auto" style="color: #E8DDD0;">
 
-        <p class="eyebrow mb-4">{LEGAL_EN_UI.eyebrow}</p>
-        <h1 class="font-editorial text-sand mb-2" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
+        <p class="eyebrow page-enter hero-enter enter-eyebrow mb-4">{LEGAL_EN_UI.eyebrow}</p>
+        <h1 class="page-enter hero-enter enter-title font-editorial text-sand mb-2" style="font-size: clamp(1.75rem, 4vw, 2.75rem);">
           {doc.heading}
         </h1>
-        <p class="font-sans text-grey mb-12" style="font-size: 0.875rem;">
+        <InfiniteLine width="200px" class="page-enter hero-enter enter-title mb-2" />
+        <p class="page-enter hero-enter enter-body font-sans text-grey mb-12" style="font-size: 0.875rem;">
           {LEGAL_EN_UI.updated} {DATA_PUBLICARII_EN}
         </p>
 
         <div class="font-sans text-grey space-y-8" style="font-size: 1rem; line-height: 1.8;">
           {doc.sections.map((section) => (
-            <section>
+            <section data-reveal>
               <h2 class="font-sans font-bold text-sand mb-3" style="font-size: 1.125rem;">{section.heading}</h2>
               {section.blocks.map((block, i) =>
                 typeof block === 'string' ? (
@@ -54,7 +56,7 @@ const { doc } = Astro.props;
           ))}
         </div>
 
-        <div class="mt-14 pt-8" style="border-top: 1px solid rgba(255,255,255,0.08);">
+        <div class="mt-14 pt-8" data-reveal style="border-top: 1px solid rgba(255,255,255,0.08);">
           <a href={homePath('en')} class="font-sans text-accent text-sm underline underline-offset-2 hover:no-underline inline-flex items-center min-h-[44px]">{LEGAL_EN_UI.back}</a>
         </div>
       </div>

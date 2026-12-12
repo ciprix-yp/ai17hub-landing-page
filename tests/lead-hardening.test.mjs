@@ -117,7 +117,8 @@ test('honeypot: numele e identic in server, markup si script si nu e un nume cun
   assert.match(markup, new RegExp(`name="${HONEYPOT_FIELD}"`));
   assert.match(script, new RegExp(`input\\[name="${HONEYPOT_FIELD}"\\]`));
   assert.match(script, new RegExp(`${HONEYPOT_FIELD}: honeypot\\?\\.value`));
-  for (const old of ['website', 'url', 'address', 'phone', 'fax', 'nickname']) {
+  // `phone` nu mai e în listă: e câmp real al formularului (field-phone); capcana rămâne `hp_x7`, nume neutru.
+  for (const old of ['website', 'url', 'address', 'fax', 'nickname']) {
     assert.ok(!markup.includes(`name="${old}"`), old);
     assert.ok(!script.includes(`input[name="${old}"]`), old);
   }

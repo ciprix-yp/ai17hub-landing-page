@@ -52,10 +52,10 @@ test('fiecare cod de eroare al serverului are mesaj la client (sau cade pe mesaj
 
 test('codurile cu camp vizibil primesc focus: name, email, gdpr prin id; interest prin primul radio', () => {
   const ids = recordKeys('FIELD_IDS');
-  assert.deepEqual(ids.sort(), ['email', 'gdpr', 'name']);
+  assert.deepEqual(ids.sort(), ['email', 'gdpr', 'name', 'phone']);
   assert.match(SOURCE, /code === 'interest'[\s\S]{0,120}input\[name="interest"\]/);
   // Fiecare id folosit pentru focus exista in markup.
-  for (const id of ['field-name', 'field-email', 'field-gdpr']) assert.ok(SOURCE.includes(`id="${id}"`), id);
+  for (const id of ['field-name', 'field-email', 'field-phone', 'field-gdpr']) assert.ok(SOURCE.includes(`id="${id}"`), id);
 });
 
 test('a11y si scroll: aria-invalid pe radiogroup (nu pe radio), scroll-margin pe #form-error, un singur <script> Turnstile', () => {
@@ -63,7 +63,7 @@ test('a11y si scroll: aria-invalid pe radiogroup (nu pe radio), scroll-margin pe
   assert.match(MARKUP, /id="interest-legend"/);
   assert.ok(!/role="group"/.test(MARKUP), 'radio-urile sunt in radiogroup');
   assert.match(SCRIPT, /field\.closest\('\[role="radiogroup"\]'\) \?\? field/);
-  assert.match(MARKUP, /id="form-error"[^>]*scroll-margin-top: 96px/);
+  assert.match(MARKUP, /id="form-error"[^>]*scroll-margin-top: calc\(var\(--nav-h\) \+ 12px\)/);
   // La esec/timeout scriptul vechi se scoate inainte de reincercare, cu handlerele anulate.
   assert.match(SCRIPT, /script\.onload = null;\s*script\.onerror = null;\s*script\.remove\(\);\s*turnstileLoading = null/);
 });

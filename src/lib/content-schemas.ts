@@ -4,6 +4,7 @@
 // `slug` (tradus) stă în frontmatter, pentru că așa îl scrie Decap (ADR 0002).
 // Imaginile vin prin `image()` (furnizat de `astro:content`); testele pasează un înlocuitor.
 import { z } from 'astro/zod';
+import { ARCHIVE_KINDS, isGenericAlt, isIsoDate, isPlaceholderText } from './archive.ts';
 
 /** kebab-case, litere mici ASCII, fără diacritice. */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -12,6 +13,23 @@ const slug = z.string().regex(SLUG_PATTERN, 'slug în kebab-case, litere mici, f
 
 export const PACKAGE_UNITS = ['month', 'day', 'hour', 'event'] as const;
 export const SERVICE_TYPES = ['bim', 'lidar', 'urban', 'energy'] as const;
+
+/** Text care nu poate fi gol sau placeholder (TBD, TODO, „în curând”, lorem, „...”); garda de la build pentru arhivă. */
+const realText = (max: number, min = 1) =>
+  z
+    .string()
+    .trim()
+    .min(min)
+    .max(max)
+    .refine((s) => !isPlaceholderText(s), { message: 'text gol sau placeholder (TBD, TODO, „în curând”, lorem, „...”)' });
+
+/** Data ISO `AAAA-LL-ZZ`, fără fus orar. YAML nequotat produce `Date`: îl readucem la șir (în UTC). */
+const isoDate = z.preprocess(
+  (v) => (v instanceof Date && !Number.isNaN(v.getTime()) ? v.toISOString().slice(0, 10) : v),
+  z.string().refine(isIsoDate, { message: 'dată invalidă (se cere AAAA-LL-ZZ, o zi reală)' }),
+);
+
+export const ARCHIVE_MAX_PHOTOS = 5;
 
 /** `image` = funcția `image()` din contextul schemei Astro (sau un înlocuitor în teste). */
 export function makeSchemas<I extends z.ZodType>(image: () => I) {
@@ -74,8 +92,34 @@ export function makeSchemas<I extends z.ZodType>(image: () => I) {
       field: z.string().min(1),
       image: image().optional(),
     }),
+    // Arhiva „Evenimente”: evenimente, premii, nominalizări. `award` = premiu câștigat, `nomination` = doar nominalizare
+    // (fără câmp `won`). Orice text gol sau placeholder pică build-ul; nu se completează nimic din ce sursa nu are.
+    archive: z.object({
+      slug,
+      title: realText(160),
+      description: realText(300),
+      kind: z.enum(ARCHIVE_KINDS),
+      date: isoDate,
+      /** Interzis: premiul câștigat e `kind: award`, nominalizarea e `kind: nomination`. */
+      won: z.never({ error: 'câmpul „won” nu există: folosește kind: award (câștigat) sau kind: nomination' }).optional(),
+      place: realText(120),
+      /** 2–3 rânduri. */
+      summary: realText(400, 40),
+      /** Opțional: se omite dacă sursa nu-l are. */
+      organizer: realText(120).optional(),
+      url: z.url({ protocol: /^https$/ }).optional(),
+      photos: z
+        .array(
+          z.object({
+            image: image(),
+            alt: realText(200, 10).refine((s) => !isGenericAlt(s), { message: 'alt generic (descrie ce se vede în poză)' }),
+          }),
+        )
+        .max(ARCHIVE_MAX_PHOTOS)
+        .default([]),
+    }),
   };
 }
 
-export const COLLECTIONS = ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees'] as const;
+export const COLLECTIONS = ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees', 'archive'] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];

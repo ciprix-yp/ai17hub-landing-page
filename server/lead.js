@@ -3,6 +3,7 @@
 // Tot ce tine de runtime (fetch, D1, ceas, waitUntil) intra prin parametri, ca sa poata fi inlocuit in teste.
 
 import { isValidEmail } from '../src/lib/email.js';
+import { parsePhone, assumedRomanianPrefix } from '../src/lib/phone.js';
 import { buildConfirmEmail, confirmIdempotencyKey, CONFIRM_REPLY_TO } from './confirm-email.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
@@ -11,10 +12,10 @@ export const IP_RETENTION_MS = 24 * 3_600_000;
 export const EMAIL_CONFIRM_WINDOW_MS = 24 * 3_600_000;
 /** Plafon global: peste atatea confirmari trimise in ultima ora, restul se omit (notificarea interna merge mereu). */
 export const MAX_CONFIRMATIONS_PER_HOUR = 30;
-// Data publicarii politicii de confidentialitate = DATA_PUBLICARII din src/lib/firm.js (azi 2026-12-02).
+// Data publicarii politicii de confidentialitate = DATA_PUBLICARII din src/lib/firm.js (azi 2026-12-09).
 // Se tine in pas cu ea; tests/legal-consistency.test.mjs pica daca difera. Nu importam firm.js aici: serverul
 // ruleaza in Pages Functions, separat de build-ul site-ului.
-export const CONSENT_VERSION = 'confidentialitate-2026-12-02';
+export const CONSENT_VERSION = 'confidentialitate-2026-12-09';
 export const SOURCE = 'landing-prelaunch';
 export const INTERESTS = ['incubare', 'partener', 'evenimente', 'lab', 'curios'];
 /** Limbile formularului (pagina `/` = ro, `/en/` = en). */
@@ -184,7 +185,7 @@ function trimmed(value) {
 /**
  * Valideaza corpul cererii si intoarce doar campurile cunoscute; orice altceva trimis de browser se ignora
  * (gdpr_timestamp, source, consent_version le pune serverul).
- * @returns {{ ok: true, lead: object } | { ok: false, error: 'name'|'email'|'interest'|'gdpr'|'invalid' }}
+ * @returns {{ ok: true, lead: object } | { ok: false, error: 'name'|'email'|'phone'|'interest'|'gdpr'|'invalid' }}
  */
 export function parseLead(payload) {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return { ok: false, error: 'invalid' };
@@ -192,6 +193,13 @@ export function parseLead(payload) {
   if (name.length < 1 || name.length > 120 || CONTROL_OR_BIDI.test(name)) return { ok: false, error: 'name' };
   const email = trimmed(payload.email);
   if (!isValidEmail(email)) return { ok: false, error: 'email' };
+  // Telefon optional (src/lib/phone.js, aceleasi reguli ca la client): lipsa/null/gol => null; format gresit sau
+  // non-string => 'phone'. Valoarea e normalizata (+40..., cifre). Nu se stocheaza (D1 dezactivat): ajunge doar in notificare.
+  const parsedPhone = parsePhone(payload.phone);
+  if (!parsedPhone.ok) return { ok: false, error: 'phone' };
+  // Când normalizarea a adăugat +40 (0 + 9 cifre), păstrăm și textul introdus (doar [0-9 +().-], max 30, un rând):
+  // un număr străin în format național (06 12 34 56 78) nu se pierde. Ajunge doar în rândul „Telefon” al notificării.
+  const phoneInput = parsedPhone.value !== null && assumedRomanianPrefix(payload.phone) ? payload.phone.trim() : null;
   if (typeof payload.interest !== 'string' || !INTERESTS.includes(payload.interest)) return { ok: false, error: 'interest' };
   if (payload.gdpr !== true) return { ok: false, error: 'gdpr' };
 
@@ -214,6 +222,8 @@ export function parseLead(payload) {
     lead: {
       name,
       email,
+      phone: parsedPhone.value,
+      phoneInput,
       interest: payload.interest,
       company,
       lang,
@@ -228,11 +238,15 @@ export function parseLead(payload) {
 export function notifyEmail(lead) {
   // Previewul nu trimite niciodata email (poarta din sendEmail), deci nu exista variante de test.
   const subject = oneLine(`[ai17hub] Lead nou (${lead.interest}): ${lead.name}`).slice(0, 180);
+  // Telefon normalizat; dacă normalizarea a presupus +40, și textul introdus (un număr străin în format național nu se pierde).
+  const introdus = lead.phone && lead.phoneInput ? ` (introdus: ${oneLine(lead.phoneInput)})` : '';
+  const phoneLine = lead.phone ? `${oneLine(lead.phone)}${introdus}` : '-';
   const lines = [
     'Lead nou de pe site',
     '',
     `Nume: ${oneLine(lead.name)}`,
     `Email: ${oneLine(lead.email)}`,
+    `Telefon: ${phoneLine}`,
     `Companie: ${lead.company ? oneLine(lead.company) : '-'}`,
     `Interes: ${lead.interest}`,
     `UTM: ${[lead.utm_source, lead.utm_medium, lead.utm_campaign].map((v) => v ?? '-').join(' / ')}`,

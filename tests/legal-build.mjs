@@ -25,7 +25,7 @@ export const FILLED = {
 };
 
 /** Rulează `astro build` într-un director temporar. Întoarce { status, output, dir }; apelantul șterge dir. */
-export function build({ production = false, filled = false, real = false, extraEnv = {} } = {}) {
+export function build({ production = false, filled = false, real = false, extraEnv = {}, root = ROOT } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ai17-legal-'));
   const env = { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: TEST_KEY };
   for (const k of Object.keys(env)) if (k.startsWith('FIRM_') || k === 'AI17_FIRM_TEST' || k === 'PUBLIC_EN_ENABLED' || k === 'PUBLIC_SITE_STAGE') delete env[k];
@@ -45,7 +45,7 @@ export function build({ production = false, filled = false, real = false, extraE
     const EMPTY = Object.fromEntries(FIELDS.map((k) => [k, '']));
     for (const [k, v] of Object.entries(filled ? FILLED : EMPTY)) env[`FIRM_${k}`] = v;
   }
-  const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: ROOT, env, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [ASTRO, 'build', '--outDir', dir], { cwd: root, env, encoding: 'utf8' });
   return { status: r.status, output: `${r.stdout}${r.stderr}`, dir };
 }
 
@@ -153,6 +153,24 @@ test('subsolul cu datele firmei: pe toate paginile; varianta compactă pe legal 
   }
 });
 
+/**
+ * Formele românești interzise în ieșirea EN: „România” și „jud.” (sediul se scrie „Constanța County, Romania”).
+ * Excepție îngustă: „România Construiește” e numele propriu al organizatorului premiilor (se scrie la fel în EN, ca
+ * `organizer` în arhivă); orice alt „România” rămâne interzis. Întoarce primul fragment interzis sau null.
+ */
+function enLeaks(content) {
+  const m = /România|jud\./.exec(content.replaceAll('România Construiește', ''));
+  return m ? m[0] : null;
+}
+
+test('ieșirea EN: „România Construiește” (organizator) e permis, „România” în alt context și „jud.” nu', () => {
+  assert.equal(enLeaks('Organizer: România Construiește'), null);
+  assert.equal(enLeaks('Constanța, jud. Constanța'), 'jud.');
+  assert.equal(enLeaks('Sediul: Constanța, România'), 'România');
+  assert.equal(enLeaks('România Construiește, apoi România'), 'România');
+  assert.equal(enLeaks('România Construcții'), 'România');
+});
+
 test('build cu valorile REALE din firm.js (producție): paginile legale și subsolul afișează denumirea, CUI, RC, sediul, capitalul; fără {{', { timeout: 300_000 }, async () => {
   const { firmFileValues, FIRMA_SEDIU_EN } = await import('../src/lib/firm.js');
   const v = firmFileValues();
@@ -174,7 +192,7 @@ test('build cu valorile REALE din firm.js (producție): paginile legale și subs
     for (const page of EN_PAGES) assert.ok(!squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.FIRMA_SEDIU), `${page}: sediul în forma RO`);
     for (const p of textFiles(join(r.dir, 'en'))) {
       const content = decodeEntities(readFileSync(p, 'utf8'));
-      assert.ok(!content.includes('România') && !/jud\./.test(content), `${p}: „România”/„jud.” în ieșirea EN`);
+      assert.ok(enLeaks(content) === null, `${p}: „România”/„jud.” în ieșirea EN`);
     }
     for (const page of ['legal/confidentialitate/index.html', 'en/legal/privacy/index.html']) {
       assert.ok(squash(decodeEntities(visibleText(read(r.dir, page)))).includes(v.ZOHO_ENTITATE), `${page}: lipsește ZOHO_ENTITATE`);
@@ -308,7 +326,7 @@ function approvedText(docTitle, values) {
 
 test('paginile legale EN: textul randat coincide cuvânt cu cuvânt cu textele aprobate (11 secțiuni la confidențialitate, 7 la cookies)', { timeout: 300_000 }, () => {
   const dir = filledBuild();
-  const values = { ...FILLED, DATA: '2 December 2026' };
+  const values = { ...FILLED, DATA: '9 December 2026' };
   for (const [page, title, sections] of [
     ['en/legal/privacy/index.html', 'Privacy policy', 11],
     ['en/legal/cookies/index.html', 'Cookie policy', 7],
