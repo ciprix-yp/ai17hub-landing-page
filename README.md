@@ -36,6 +36,8 @@ pnpm astro check
 pnpm build
 
 # 6. Teste (formular + gardă deploy; folosesc node:sqlite, fără flag-uri pe Node 22.23.4)
+#    `pnpm test` rulează aceleași comenzi ca jobul `test` din CI (fără `astro check` și `build`)
+pnpm test
 node --test tests/*.test.mjs
 
 # 6b. Build-uri de test rulate și singure (sunt importate și din tests/capture-form.test.mjs, deci intră în comanda de mai sus):

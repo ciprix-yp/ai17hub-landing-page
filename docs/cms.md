@@ -16,7 +16,7 @@ Editorul Decap CMS, într-un **sandbox**: există doar în build-urile branch-ul
 
 **Limite cunoscute (deschise):**
 
-1. **Safari/WebKit.** Popup-ul de autentificare rămâne deschis, iar editorul pe ecranul de login. Cauza: pagina de succes din `server/cms-oauth.js` cere `event.source === window.opener`, iar în WebKit `source` e popup-ul însuși. Reparația e în PR #28 (handshake după `event.origin` și conținut), cu check-urile verzi pe `e26264e`, neîmbinat la 12.12. Nu s-a testat în Safari real, nici pe HTTPS în WebKit; după îmbinare, testul se face în Safari pe sandbox.
+1. **Safari/WebKit.** Popup-ul de autentificare rămâne deschis, iar editorul pe ecranul de login. Cauza: pagina de succes din `server/cms-oauth.js` cere `event.source === window.opener`, iar în WebKit `source` e popup-ul însuși. Reparația (handshake după `event.origin` și conținut) e îmbinată în `main` prin PR #28 (`280e9fc`). Verificarea în Safari real, pe HTTPS, pe sandbox, e în curs la proprietar și nu e încă confirmată: până atunci, Safari rămâne neverificat.
 2. **Check-urile pe PR-urile create din editor.** Pe PR-ul de probă #29 (`cms/pages/proba-editor`), rulările apar în GitHub cu ~17 minute după commit (commit 16:38Z, rulări 16:55Z, 2.12), iar `ci` și `security` au eșuat. Dacă pornesc de la sine la fiecare salvare din Decap, și de ce au întârziat, nu s-a lămurit. Până atunci, un PR din editor nu trebuie considerat verificat fără să se vadă toate check-urile obligatorii.
 3. **Validarea EN.** Decap nu validează câmpurile obligatorii din limba non-implicită (issue decap-cms #5112). O pagină EN fără `description` se salvează și cade abia la build (schema zod). Validarea proprie înainte de salvare nu există încă.
 4. **Protecții pentru editori.** Rămân de făcut înainte de orice editor cu drept de scriere (vezi „Protecții” și „Riscuri cunoscute”): restricția de actualizare pe branch-urile non-`cms/**`, controlul deploy-urilor pe branch (sau proiect Pages separat) și revocarea tokenurilor de utilizator emise în teste.
@@ -33,6 +33,8 @@ Cu `pages_build_output_dir` în `wrangler.toml`, fișierul e sursa de adevăr: v
 3. Altfel => `production`.
 
 Pe `main` (Pages, `CF_PAGES=1`), `scripts/guard-build.mjs` oprește build-ul dacă etapa rezolvată nu e `production`.
+
+**Check-ul „Cloudflare Pages” pe `main`.** `pnpm build` rulează întâi `scripts/guard-build.mjs`. Pe build-ul de producție al Cloudflare Pages (`CF_PAGES=1` și `CF_PAGES_BRANCH=main`), garda oprește build-ul când etapa rezolvată nu e `production` sau când `PUBLIC_TURNSTILE_SITE_KEY` lipsește ori e cheia de test (detalii în README, „Build pe Cloudflare Pages”). Garda există tocmai ca acel build să pice în loc să livreze o variantă greșită; un check „Cloudflare Pages” roșu pe commit-urile din `main` ale proiectului legat de git poate deci fi intenționat. Domeniul nu se publică din acest proiect, ci manual, pe proiectul `ai17hub`, până la mutarea din [ADR 0008](adr/0008-publicare-ci-securitate.md). Din cod nu se poate confirma care condiție a oprit un build anume (asta se vede în jurnalul build-ului din Cloudflare).
 
 **Runtime** (funcțiile `/api/cms/*`): nu citesc nicio variabilă de etapă. Răspund doar dacă originea cererii (din `request.url`) e exact `https://cms-sandbox.ai17hub-landing-page.pages.dev` (sau localhost / 127.0.0.1, pentru dezvoltare) ȘI există `GITHUB_OAUTH_CLIENT_ID` și `GITHUB_OAUTH_CLIENT_SECRET` nevide. Altfel 404, identic indiferent de cauză. Asta vale pentru `auth`, `callback` și `rewrite`.
 
@@ -121,14 +123,15 @@ Nu comite `local_backend: true`: un test din `tests/cms-config.test.mjs` pică d
 ## Verificare după deploy
 
 ```sh
+# Atenție: /api/cms/auth răspunde doar la GET; un HEAD (`curl -I`) dă 405, deci se folosește GET cu antetele afișate.
 # funcțiile OAuth active pe sandbox: 302 spre github.com
-curl -sI 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github'
+curl -s -o /dev/null -D - 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github'
 # pe producție aceeași cale dă 404
-curl -sI 'https://ai17hub.ro/api/cms/auth?provider=github'
+curl -s -o /dev/null -D - 'https://ai17hub.ro/api/cms/auth?provider=github'
 # un preview al altui branch (host cu hash sau alt branch) dă 404 pe /api/cms/auth
-curl -sI 'https://<alt-branch>.ai17hub-landing-page.pages.dev/api/cms/auth'
+curl -s -o /dev/null -D - 'https://<alt-branch>.ai17hub-landing-page.pages.dev/api/cms/auth'
 # pe sandbox, 302 cu Location spre https://github.com/login/oauth/authorize
-curl -sI 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github' | grep -i '^location'
+curl -s -o /dev/null -D - 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github' | grep -i '^location'
 # editorul pe sandbox: 200
 curl -s -o /dev/null -w '%{http_code}\n' https://cms-sandbox.ai17hub-landing-page.pages.dev/admin/
 # CSP-ul nou și o singură valoare COOP (same-origin-allow-popups)
