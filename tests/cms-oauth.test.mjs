@@ -369,6 +369,22 @@ test('callback: handshake-ul se incheie oricare ar fi event.source (WebKit: sour
   }
 });
 
+// Tokenul pleaca doar spre window.opener; `event.source` nu primeste niciodata mesaje, oricare ar fi continutul lui.
+test('callback: tokenul NU pleaca spre e.source (postMessage al sursei nu e apelat)', async () => {
+  const { state, cookie } = await startAuth();
+  const html = await (await callback(state, cookie)).text();
+  const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1];
+  const sent = [];
+  const sourceCalls = [];
+  const listeners = [];
+  const opener = { postMessage: (m, o) => sent.push([m, o]) };
+  const window = { opener, addEventListener: (type, fn) => listeners.push(fn), close: () => {} };
+  runInNewContext(script, { window });
+  listeners[0]({ origin: ORIGIN, source: { postMessage: (...args) => sourceCalls.push(args) }, data: 'authorizing:github' });
+  assert.deepEqual(sourceCalls, [], 'source.postMessage nu trebuie apelat');
+  assert.ok(sent.some(([m]) => String(m).startsWith('authorization:github:success:')), 'tokenul pleaca spre opener');
+});
+
 test('callback: fara window.opener scriptul arata text de rezerva vizibil, nu trimite nimic si nu arunca', async () => {
   const { state, cookie } = await startAuth();
   const html = await (await callback(state, cookie)).text();
