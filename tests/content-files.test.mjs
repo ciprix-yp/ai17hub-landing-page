@@ -19,6 +19,13 @@ const schemas = makeSchemas(() => z.string());
 /** Colecțiile gestionate din editor: și corpul (`body`) e obligatoriu, ca în `config.yml`. */
 const BODY_REQUIRED = new Set(['pages']);
 
+/** Câmpurile obligatorii ale colecției (cele care nu acceptă `undefined`); `.refine()` poate ascunde `shape` sub `_def.schema`. */
+function requiredFields(collection) {
+  const schema = schemas[collection];
+  const shape = schema.shape ?? schema._def?.schema?.shape ?? schema.def?.in?.shape ?? {};
+  return new Set(Object.keys(shape).filter((name) => !shape[name].safeParse(undefined).success));
+}
+
 /** Data ca `AAAA-LL-ZZ` (YAML nequotat produce `Date`), restul ca text; identic cu paritatea de la build. */
 const asText = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
 
@@ -68,10 +75,15 @@ export function contentProblems(root) {
       if (!result.success) {
         for (const issue of result.error.issues) {
           const top = issue.path[0];
-          const value = typeof top === 'string' && issue.path.length === 1 ? data[top] : 0;
-          const missing = value === undefined || value === null || value === '';
+          const isTopLevel = typeof top === 'string' && issue.path.length === 1;
+          const isEmpty = isTopLevel && (data[top] === undefined || data[top] === null || data[top] === '');
+          const reason = !isEmpty
+            ? issue.message
+            : requiredFields(collection).has(top)
+              ? 'câmp obligatoriu, lipsește'
+              : 'câmp gol (șterge-l dacă e opțional)';
           if (top === 'slug') slugReported.push(`${collection}/${name}`);
-          problems.push(`${file} — ${LANG} — câmpul „${fieldOf(issue)}”: ${missing ? 'câmp obligatoriu, lipsește' : issue.message}`);
+          problems.push(`${file} — ${LANG} — câmpul „${fieldOf(issue)}”: ${reason}`);
         }
       }
       if (BODY_REQUIRED.has(collection) && parsed.content.trim() === '') {
@@ -205,4 +217,23 @@ test('`null` sau șir gol la câmp obligatoriu = același mesaj ca la câmp lips
   assert.ok(en.includes('src/content/pages/a.en.md — EN — câmpul „description”: câmp obligatoriu, lipsește'), en.join('\n'));
   assert.ok(en.includes('src/content/pages/a.en.md — EN — câmpul „title”: câmp obligatoriu, lipsește'), en.join('\n'));
   assert.equal(problems.filter((p) => p.includes('slug')).length, 1, problems.join('\n'));
+});
+
+test('câmp gol: „obligatoriu” doar dacă schema îl cere; la unul opțional, text diferit (inclusiv pe `packages`, cu .refine)', () => {
+  assert.ok(requiredFields('packages').has('price'), 'shape-ul din packages e găsit prin .refine');
+  assert.ok(!requiredFields('packages').has('priceMax'));
+  const unitate = (extra) => `---\nslug: p\ntitle: P\ndescription: D\nunit: month\n${extra}---\n`;
+  const problems = withContent(
+    {
+      'packages/p.ro.md': unitate('price:\n'),
+      'packages/p.en.md': unitate('price: 10\npriceMax:\n'),
+      'partners/q.ro.md': '---\nslug: q\ntitle: Q\ndescription: D\nname: Q\ncategory: c\nurl: ""\n---\n',
+      'partners/q.en.md': '---\nslug: q\ntitle: Q\ndescription: D\nname: Q\ncategory: c\n---\n',
+    },
+    contentProblems,
+  );
+  const text = problems.join('\n');
+  assert.match(text, /packages\/p\.ro\.md — RO — câmpul „price”: câmp obligatoriu, lipsește/);
+  assert.match(text, /packages\/p\.en\.md — EN — câmpul „priceMax”: câmp gol \(șterge-l dacă e opțional\)/);
+  assert.match(text, /partners\/q\.ro\.md — RO — câmpul „url”: câmp gol \(șterge-l dacă e opțional\)/);
 });

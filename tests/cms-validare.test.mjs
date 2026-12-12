@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { z } from 'astro/zod';
 import { makeSchemas } from '../src/lib/content-schemas.ts';
@@ -206,14 +208,31 @@ test('înregistrarea eșuată (API Decap dispărut) se anunță cu console.error
 });
 
 // --- contract cu bundle-ul REAL Decap: pică zgomotos dacă mecanismul `preSave` dispare la un upgrade ----------------------
-const BUNDLE = readFileSync(new URL('../node_modules/decap-cms/dist/decap-cms.js', import.meta.url), 'utf8');
+/** Textul bundle-ului real, citit leneș (ca `scripts/cms-admin-integration.mjs`: calea vine din rezolvarea Node, nu din .pnpm). */
+function bundle() {
+  const pkg = createRequire(import.meta.url).resolve('decap-cms/package.json');
+  return readFileSync(join(dirname(pkg), 'dist', 'decap-cms.js'), 'utf8');
+}
 const LA_UPGRADE = 'La upgrade de Decap se reverifică mecanismul preSave (decap-cms/dist/decap-cms.js); vezi docs/cms.md, „Validarea din editor”.';
+/** `invokeEvent`: handlerul e `await`-uit direct în bucla `for`, fără try/catch, deci excepția lui se propagă. */
+const INVOKE_EVENT = /\{name:[\w$]+,data:[\w$]+\}\)\{[\w$]+\([\w$]+\);const [\w$]+=[\w$]+\.eventHandlers\[[\w$]+\];let [\w$]+=\{\.\.\.[\w$]+\};for\(const\{handler:[\w$]+,options:[\w$]+\}of [\w$]+\)\{const [\w$]+=await [\w$]+\(/;
 
 test('bundle Decap: `preSave` e în lista evenimentelor permise', () => {
-  assert.match(BUNDLE, /\["prePublish","postPublish","preUnpublish","postUnpublish","preSave","postSave"\]/, LA_UPGRADE);
+  assert.match(bundle(), /\["prePublish","postPublish","preUnpublish","postUnpublish","preSave","postSave"\]/, LA_UPGRADE);
 });
 
 test('bundle Decap: `persistEntry` rulează `invokePreSaveEvent` înaintea oricărei scrieri, iar acesta invocă „preSave”', () => {
-  assert.match(BUNDLE, /async persistEntry\(\{[^}]*\}\)\{const \w+=await this\.invokePreSaveEvent\(/, LA_UPGRADE);
-  assert.match(BUNDLE, /async invokePreSaveEvent\(\w+\)\{return await this\.invokeEventWithEntry\("preSave",\w+\)\}/, LA_UPGRADE);
+  assert.match(bundle(), /async persistEntry\(\{[^}]*\}\)\{const [\w$]+=await this\.invokePreSaveEvent\(/, LA_UPGRADE);
+  assert.match(bundle(), /async invokePreSaveEvent\([\w$]+\)\{return await this\.invokeEventWithEntry\("preSave",[\w$]+\)\}/, LA_UPGRADE);
+});
+
+test('bundle Decap: excepția unui handler se propagă din `invokeEvent` (fără try/catch în jurul `await handler`)', () => {
+  assert.match(bundle(), INVOKE_EVENT, LA_UPGRADE);
+});
+
+test('mutație pe o COPIE a bundle-ului: un `try{` înaintea `await handler` face contractul să pice', () => {
+  const original = bundle();
+  const mutat = original.replace(/(for\(const\{handler:[\w$]+,options:[\w$]+\}of [\w$]+\)\{)(const [\w$]+=await [\w$]+\()/, '$1try{$2');
+  assert.notEqual(mutat, original, 'mutația nu s-a aplicat: forma bundle-ului s-a schimbat');
+  assert.doesNotMatch(mutat, INVOKE_EVENT);
 });
