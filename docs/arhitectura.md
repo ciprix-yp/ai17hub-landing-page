@@ -2,6 +2,15 @@
 
 Arhitectura a fost propusă de expertul de arhitectură pe 02.12.2026. Deciziile detaliate sunt în `docs/adr/`; aici e imaginea de ansamblu.
 
+## Stare la 12.12.2026
+
+- **Live:** landing RO+EN, formular cu telefon opțional, pagina Evenimente (commit `7de76dd`).
+- **În `main`, nepublicat ca pagini noi:** harta de rute, constructorii JSON-LD, colecțiile de conținut, jobul CI `test` și garda `content-guard`. În harta de rute sunt `live` doar Acasă, Evenimente, Confidențialitate, Cookies, Termeni (RO) și 404; restul sunt `planned`.
+- **CMS:** Decap funcționează pe sandbox, în Chrome; limitele cunoscute (Safari, check-uri pe PR-urile din editor, validarea EN) sunt în [`cms.md`](cms.md).
+- **Lead-uri:** doar pe email; D1 neactivat.
+- **Publicare:** domeniul e încă pe proiectul Pages cu upload direct; mutarea pe proiectul legat de git (ADR 0008) nu s-a făcut.
+- **Check-uri obligatorii pe PR-uri:** `secrets`, `semgrep`, `semgrep-dist`, `dependencies`, `codeql` (javascript-typescript și actions), `test`, `content-guard`.
+
 ## Decizii luate (02.12.2026) — Acceptat
 
 - Site premium, ~23 de pagini, **tot în RO și EN**.
@@ -84,10 +93,10 @@ Nu se suprapune cu aplicația de evenimente (ADR 0003) decât prin FOMO (24 mai 
 | ADR | Titlu | Stare |
 |---|---|---|
 | [0001](adr/0001-repo-si-structura.md) | Repo și structură | Acceptat |
-| [0002](adr/0002-cms.md) | CMS | Propus (spike) |
+| [0002](adr/0002-cms.md) | CMS | Propus; spike făcut, sandbox funcțional în Chrome, defecte deschise (12.12) |
 | [0003](adr/0003-evenimente.md) | Evenimente | Propus |
-| [0004](adr/0004-lead-uri.md) | Lead-uri: o singură intrare, mai multe surse | Propus |
+| [0004](adr/0004-lead-uri.md) | Lead-uri: o singură intrare, mai multe surse | Propus; telefon live, lead-uri doar pe email, D1 neactivat (12.12) |
 | [0005](adr/0005-whatsapp.md) | WhatsApp | Acceptat pe direcție |
 | [0006](adr/0006-nurturing.md) | Nurturing | Propus (alternativa open source în evaluare) |
 | [0007](adr/0007-analytics.md) | Analytics | Propus (alternativa open source în evaluare) |
-| [0008](adr/0008-publicare-ci-securitate.md) | Publicare, CI, securitate | Propus (spike) |
+| [0008](adr/0008-publicare-ci-securitate.md) | Publicare, CI, securitate | Propus; spike de mutare nefăcut; `pull_request_target` doar pentru `content-guard` (12.12) |
