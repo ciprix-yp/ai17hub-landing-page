@@ -16,7 +16,7 @@ Editorul Decap CMS, într-un **sandbox**: există doar în build-urile branch-ul
 
 **Limite cunoscute (deschise):**
 
-1. **Safari/WebKit.** Popup-ul de autentificare rămâne deschis, iar editorul pe ecranul de login. Cauza: pagina de succes din `server/cms-oauth.js` cere `event.source === window.opener`, iar în WebKit `source` e popup-ul însuși. Reparația e în PR #28 (handshake după `event.origin` și conținut), cu check-urile verzi pe `e26264e`, neîmbinat la 12.12. Nu s-a testat în Safari real, nici pe HTTPS în WebKit; după îmbinare, testul se face în Safari pe sandbox.
+1. **Safari/WebKit.** Popup-ul de autentificare rămâne deschis, iar editorul pe ecranul de login. Cauza: pagina de succes din `server/cms-oauth.js` cere `event.source === window.opener`, iar în WebKit `source` e popup-ul însuși. Reparația (handshake după `event.origin` și conținut) e îmbinată în `main` prin PR #28 (`280e9fc`). Verificarea în Safari real, pe HTTPS, pe sandbox, e în curs la proprietar și nu e încă confirmată: până atunci, Safari rămâne neverificat.
 2. **Check-urile pe PR-urile create din editor.** Pe PR-ul de probă #29 (`cms/pages/proba-editor`), rulările apar în GitHub cu ~17 minute după commit (commit 16:38Z, rulări 16:55Z, 2.12), iar `ci` și `security` au eșuat. Dacă pornesc de la sine la fiecare salvare din Decap, și de ce au întârziat, nu s-a lămurit. Până atunci, un PR din editor nu trebuie considerat verificat fără să se vadă toate check-urile obligatorii.
 3. **Validarea EN.** Decap nu validează câmpurile obligatorii din limba non-implicită (issue decap-cms #5112). Acoperită prin validarea proprie din editor (vezi „Validarea din editor”): verificată în cod și în browser, cu backend local și `test-repo`; neprobată pe sandbox cu GitHub real.
 4. **Protecții pentru editori.** Rămân de făcut înainte de orice editor cu drept de scriere (vezi „Protecții” și „Riscuri cunoscute”): restricția de actualizare pe branch-urile non-`cms/**`, controlul deploy-urilor pe branch (sau proiect Pages separat) și revocarea tokenurilor de utilizator emise în teste.
@@ -32,7 +32,7 @@ Cu `pages_build_output_dir` în `wrangler.toml`, fișierul e sursa de adevăr: v
 2. Altfel, `CF_PAGES_BRANCH === 'cms-sandbox'` (comparație exactă) => `preview`.
 3. Altfel => `production`.
 
-Pe `main` (Pages, `CF_PAGES=1`), `scripts/guard-build.mjs` oprește build-ul dacă etapa rezolvată nu e `production`.
+**Check-ul „Cloudflare Pages” pe `main`.** `pnpm build` rulează întâi `scripts/guard-build.mjs`. O valoare necunoscută în `PUBLIC_SITE_STAGE` oprește build-ul oriunde rulează garda (`resolveStage` aruncă). Pe build-ul de producție al Cloudflare Pages (`CF_PAGES=1` și `CF_PAGES_BRANCH=main`), garda oprește build-ul și când etapa rezolvată nu e `production`, sau când `PUBLIC_TURNSTILE_SITE_KEY` lipsește ori e cheia de test (detalii în README, „Build pe Cloudflare Pages”). Regulă de citire: un roșu intenționat are jurnalul build-ului oprit la o linie `guard-build: …`; dacă jurnalul se oprește în altă parte, eșecul e de altă natură. Garda există tocmai ca acel build să pice în loc să livreze o variantă greșită; un check „Cloudflare Pages” roșu pe commit-urile din `main` ale proiectului legat de git poate deci fi intenționat. Domeniul nu se publică din acest proiect, ci manual, pe proiectul `ai17hub`, până la mutarea din [ADR 0008](adr/0008-publicare-ci-securitate.md). Din cod nu se poate confirma care condiție a oprit un build anume (asta se vede în jurnalul build-ului din Cloudflare).
 
 **Runtime** (funcțiile `/api/cms/*`): nu citesc nicio variabilă de etapă. Răspund doar dacă originea cererii (din `request.url`) e exact `https://cms-sandbox.ai17hub-landing-page.pages.dev` (sau localhost / 127.0.0.1, pentru dezvoltare) ȘI există `GITHUB_OAUTH_CLIENT_ID` și `GITHUB_OAUTH_CLIENT_SECRET` nevide. Altfel 404, identic indiferent de cauză. Asta vale pentru `auth`, `callback` și `rewrite`.
 
@@ -83,14 +83,14 @@ Decap nu validează câmpurile obligatorii din limba non-implicită (EN) și nic
 
 ### Protecții
 
-- **Rulesete:** `main-shift-left` (pe `main`) și `cms-sandbox-shift-left` (pe `cms-sandbox`): PR obligatoriu, fără force-push, check-uri obligatorii. Lista țintă a check-urilor include `content-guard` (adăugat după ce workflow-ul există pe branch-ul de bază); până atunci nu e obligatoriu.
-- **`content-guard`** (`.github/workflows/content-guard.yml`, `scripts/content-guard.mjs`): dacă autorul PR-ului nu e mentenant SAU branch-ul începe cu `cms/`, PR-ul poate atinge doar `src/content/**/*.md` și imagini `png`, `jpg`, `jpeg`, `webp`, `avif`, `gif` în `src/assets/uploads/**` (SVG exclus: poate conține script). Redenumirile se verifică pe ambele căi (veche și nouă). Se resping symlink-urile, submodulele, fișierele executabile, căile cu `../` și orice în `.github/**` sau în afara conținutului. Mentenanții `ciprix-yp` și `dependabot[bot]` pe branch-uri obișnuite trec fără restricție.
-- **De ce `pull_request_target`:** workflow-ul și scriptul vin din branch-ul de bază, deci nu pot fi modificate în același PR (cu `pull_request` ar rula varianta din PR). Siguranță: doar `contents: read`, fără secrete, checkout-ul e al bazei, codul PR-ului nu se execută niciodată (se citește doar cu `git diff`), iar valorile controlate de atacator trec doar prin `env:`.
+- **Rulesete:** `main-shift-left` (pe `main`) și `cms-sandbox-shift-left` (pe `cms-sandbox`): PR obligatoriu, fără force-push, check-uri obligatorii. Ambele rulesete cer deja `content-guard` printre check-urile obligatorii (alături de `secrets`, `semgrep`, `semgrep-dist`, `dependencies`, `codeql`, `test`).
+- **`content-guard`** (`.github/workflows/content-guard.yml`, `scripts/content-guard.mjs`): dacă autorul PR-ului nu e mentenant SAU branch-ul începe cu `cms/` SAU branch-ul se numește exact `cms-sandbox` (fără diferență între litere mari și mici; `cms-sandbox-x` nu intră aici), PR-ul poate atinge doar `src/content/**/*.md` și imagini `png`, `jpg`, `jpeg`, `webp`, `avif`, `gif` în `src/assets/uploads/**` (SVG exclus: poate conține script). Fiecare imagine nouă sau modificată are cel mult 5 MB (5 · 1024 · 1024 octeți; exact 5 MB trece, cu un octet în plus pică); mărimea se citește cu `git cat-file -s` pe blob-ul din diff, iar dacă nu se poate citi, garda pică. O redenumire apare ca ștergere plus adăugare, deci o imagine mare redenumită pică la fel. Fișierele șterse nu se măsoară. Astfel, și PR-ul de sincronizare `cms-sandbox` → `main` al mentenantului poate conține doar conținut. Restricția după nume se aplică oricum, indiferent de autor sau de fork (în `head.ref` e doar numele branch-ului, iar un autor care nu e mentenant e restricționat oricum). Garda rulează din branch-ul implicit (`main`), nu din baza PR-ului (verificat pe o rulare reală pentru un PR cu baza `cms-sandbox`: checkout `main`), deci regula se aplică PR-urilor spre `cms-sandbox` imediat după îmbinarea în `main`. Redenumirile se verifică pe ambele căi (veche și nouă). Se resping symlink-urile, submodulele, fișierele executabile, căile cu `../` și orice în `.github/**` sau în afara conținutului. Mentenanții `ciprix-yp` și `dependabot[bot]` pe branch-uri obișnuite trec fără restricție.
+- **De ce `pull_request_target`:** workflow-ul și scriptul vin din branch-ul implicit (`main`), deci nu pot fi modificate în același PR (cu `pull_request` ar rula varianta din PR). Siguranță: doar `contents: read`, fără secrete, checkout-ul e al branch-ului implicit (`main`), codul PR-ului nu se execută niciodată (se citește doar cu `git diff`), iar valorile controlate de atacator trec doar prin `env:`.
 - **De ce nu CODEOWNERS:** autorul unic nu își poate aproba propriile PR-uri, deci un review obligatoriu ar bloca însuși PR-urile mentenantului.
 - **Limite cunoscute** (nu sunt rezolvate; unele cer configurare):
   - Garda decide după **autorul PR-ului**, nu după cine împinge commit-uri: un colaborator cu drept de scriere poate împinge cod pe branch-ul unui PR deschis de un mentenant (inclusiv `dependabot/*`) și garda trece. Atenuarea reală e de configurare: ruleset „Restrict updates” pe branch-urile care nu sunt `cms/**`, cu bypass doar pentru mentenant și Dependabot. Azi singurul colaborator e proprietarul. **Decizie de luat înainte de a adăuga un editor cu drept de scriere.**
   - Check-ul `content-guard` e potrivit după nume și `integration_id` 15368 (GitHub Actions): un workflow adăugat într-un PR de un colaborator cu scriere poate publica un job cu același nume. Aceeași slăbiciune o au toate check-urile obligatorii; controlul real e cine poate face merge.
-  - Garda nu validează conținutul: markdown-ul poate conține HTML brut (Astro nu sanitizează; azi nu e exploatabil, fiindcă nicio pagină nu randează încă colecțiile, dar la randare e nevoie de sanitizare); nu există limită de dimensiune pe imagini; un cont de mentenant compromis trece; repo-ul public face ciornele vizibile.
+  - Garda nu validează conținutul: markdown-ul poate conține HTML brut (Astro nu sanitizează; azi nu e exploatabil, fiindcă nicio pagină nu randează încă colecțiile, dar la randare e nevoie de sanitizare); limita de 5 MB se aplică doar imaginilor din `src/assets/uploads/**` (fișierele `.md` nu au limită), fără limită agregată pe PR și fără limită în pixeli; restricția pe `cms/*` și `cms-sandbox` se face după numele branch-ului, nu după proveniență (mentenantul poate trimite același conținut sub alt nume de branch); un cont de mentenant compromis trece; repo-ul public face ciornele vizibile.
   - `base...head` folosește un singur merge-base (istoric criss-cross: caz exotic).
 - Probele de editor se fac cu un cont GitHub separat, colaborator cu drept de scriere (nu contul proprietarului).
 
@@ -133,14 +133,16 @@ Decap nu validează câmpurile obligatorii din limba non-implicită (EN) și nic
 ## Verificare după deploy
 
 ```sh
+# Atenție: pe sandbox, /api/cms/auth răspunde doar la GET; un HEAD (`curl -I`) dă 405, deci se folosește GET cu antetele afișate.
+# (Pe producție și pe alte preview-uri răspunsul e 404, indiferent de metodă.)
 # funcțiile OAuth active pe sandbox: 302 spre github.com
-curl -sI 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github'
+curl -s -o /dev/null -D - 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github'
 # pe producție aceeași cale dă 404
-curl -sI 'https://ai17hub.ro/api/cms/auth?provider=github'
+curl -s -o /dev/null -D - 'https://ai17hub.ro/api/cms/auth?provider=github'
 # un preview al altui branch (host cu hash sau alt branch) dă 404 pe /api/cms/auth
-curl -sI 'https://<alt-branch>.ai17hub-landing-page.pages.dev/api/cms/auth'
+curl -s -o /dev/null -D - 'https://<alt-branch>.ai17hub-landing-page.pages.dev/api/cms/auth'
 # pe sandbox, 302 cu Location spre https://github.com/login/oauth/authorize
-curl -sI 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github' | grep -i '^location'
+curl -s -o /dev/null -D - 'https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth?provider=github' | grep -i '^location'
 # editorul pe sandbox: 200
 curl -s -o /dev/null -w '%{http_code}\n' https://cms-sandbox.ai17hub-landing-page.pages.dev/admin/
 # CSP-ul nou și o singură valoare COOP (same-origin-allow-popups)

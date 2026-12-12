@@ -7,7 +7,8 @@
     "build": "node scripts/guard-build.mjs && node scripts/check-content.mjs && astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "check:deploy": "node scripts/check-deploy.mjs"
+    "check:deploy": "node scripts/check-deploy.mjs",
+    "test": "node --test tests/*.test.mjs && node --test tests/legal-build.mjs"
   },
   "engines": {
     "node": ">=22.23.4"
