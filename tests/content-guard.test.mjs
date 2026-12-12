@@ -214,11 +214,14 @@ test('imagini: fail-closed cand git cat-file esueaza sau intoarce ceva neastepta
 
 test('imagini: SHA nou abreviat (7 caractere) in diff => refuz, fara apel cat-file', () => {
   const env = { GUARD_AUTHOR: 'alt-om', GUARD_HEAD_REF: 'feat/x', GUARD_BASE_SHA: 'b'.repeat(40), GUARD_HEAD_SHA: 'c'.repeat(40) };
+  const catFileCalls = [];
   const git2 = (args) => {
     if (args[0] === 'diff') return `:000000 100644 ${'0'.repeat(7)} ${'a'.repeat(7)} A\0src/assets/uploads/a.png\0`;
-    assert.fail('cat-file nu trebuie apelat cu un SHA abreviat');
+    if (args[0] === 'cat-file') catFileCalls.push(args);
+    return '10\n';
   };
   assert.equal(runGuard(env, { git: git2 }).code, 1);
+  assert.deepEqual(catFileCalls, [], 'cat-file nu trebuie apelat cu un SHA abreviat');
 });
 
 test('imagini: git replace (blob mare => mic) nu ocoleste limita', () => {
