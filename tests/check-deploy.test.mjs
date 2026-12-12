@@ -416,3 +416,20 @@ test('mutatie: fara verificarea dist/admin si a marcajelor, un dist cu CMS trece
   const r = run({ 'a.js': `${REAL_KEY} decap-cms` }, PAGES_OK, { 'admin/index.html': 'x' }, { script: mutant });
   assert.equal(r.code, 0);
 });
+
+// Sandbox-ul (noindex) nu are voie in productie.
+test('dist cu X-Robots-Tag in _headers => esec; _headers obisnuit => ok', () => {
+  const files = { 'a.js': REAL_KEY };
+  const bad = run(files, PAGES_OK, { _headers: '/*\n  X-Frame-Options: DENY\n\n/*\n  X-Robots-Tag: noindex, nofollow\n' });
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /X-Robots-Tag/);
+  assert.equal(run(files, PAGES_OK, { _headers: '/*\n  X-Frame-Options: DENY\n' }).code, 0);
+});
+
+test('dist cu robots.txt care interzice tot pentru * => esec; robots.txt public (Disallow: / doar pentru boti AI) => ok', () => {
+  const files = { 'a.js': REAL_KEY };
+  const bad = run(files, PAGES_OK, { 'robots.txt': 'User-agent: *\nDisallow: /\n' });
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /robots\.txt/);
+  assert.equal(run(files, PAGES_OK, { 'robots.txt': readFileSync(fileURLToPath(new URL('../public/robots.txt', import.meta.url)), 'utf8') }).code, 0);
+});

@@ -7,8 +7,13 @@
 //   `<n>.decap-cms.js`, fisierele .wasm si licenta; fara .map si fara duplicatul `cms.js`). Daca pachetul lipseste,
 //   build-ul arunca: un preview fara editor nu are rost. `dir` vine din hook, deci merge si cu --outDir.
 // Pachetul NU se importa din cod: doar se copiaza.
+// - preview: sandbox-ul nu se indexeaza. Deploy-ul de productie al proiectului `ai17hub-cms` nu primeste
+//   `X-Robots-Tag` de la Cloudflare (doar preview-urile il primesc), iar robots.txt din public/ permite tot. Deci
+//   dist/_headers primeste, la sfarsit, un bloc `/*` cu `X-Robots-Tag: noindex, nofollow` (regulile care se
+//   potrivesc se cumuleaza; numele de antet e nou, deci nu intra in conflict cu `! Header` din regulile `/admin/*`),
+//   iar dist/robots.txt interzice tot. Productia ramane neatinsa (public/ copiat ca atare).
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { cp } from 'node:fs/promises';
+import { cp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,6 +22,21 @@ const DEFAULT_SOURCE = fileURLToPath(new URL('../cms/admin/', import.meta.url));
 
 /** Limita Cloudflare Pages pe fisier: 25 MiB. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/** Blocul adaugat la dist/_headers pe preview. */
+export const NOINDEX_HEADERS_BLOCK = '/*\n  X-Robots-Tag: noindex, nofollow\n';
+
+/** robots.txt al sandbox-ului: interzice tot. */
+export const NOINDEX_ROBOTS_TXT = '# Sandbox CMS: nu se indexeaza.\nUser-agent: *\nDisallow: /\n';
+
+/** Adauga blocul noindex la sfarsitul dist/_headers (il creeaza daca lipseste) si inlocuieste dist/robots.txt. */
+export async function writeNoindex(distDir) {
+  const headersPath = join(distDir, '_headers');
+  const existing = existsSync(headersPath) ? await readFile(headersPath, 'utf8') : '';
+  const separator = existing === '' ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
+  await writeFile(headersPath, `${existing}${separator}# Sandbox CMS: nu se indexeaza (vezi scripts/cms-admin-integration.mjs).\n${NOINDEX_HEADERS_BLOCK}`);
+  await writeFile(join(distDir, 'robots.txt'), NOINDEX_ROBOTS_TXT);
+}
 
 /** Ce din bundle serveste editorul: intrarea, chunk-urile ei, wasm-urile si licenta. */
 export const DECAP_FILE = /^(?:decap-cms\.js|\d+\.decap-cms\.js|[0-9a-f]+\.wasm|decap-cms\.js\.LICENSE\.txt)$/;
@@ -66,6 +86,7 @@ export function cmsAdminIntegration(stage, { sourceDir = DEFAULT_SOURCE, decapDi
         if (biggest >= MAX_FILE_BYTES) {
           throw new Error(`cms-admin: un fisier din bundle-ul Decap depaseste 25 MiB (${biggest} octeti), limita Cloudflare Pages.`);
         }
+        await writeNoindex(fileURLToPath(dir));
         console.log(`cms-admin: ${copied.length} fisiere Decap in dist/admin/decap (cel mai mare ${(biggest / 1048576).toFixed(1)} MiB)`);
       },
     },

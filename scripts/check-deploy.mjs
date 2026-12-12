@@ -82,6 +82,34 @@ if (cmsTraces.length > 0) {
   fail(`dist/ contine urme ale editorului CMS (doar pentru stage preview, care vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox:\n  ${cmsTraces.join('\n  ')}`);
 }
 
+// Sandbox-ul (etapa preview) se publica `noindex`: nici `X-Robots-Tag` in dist/_headers, nici un robots.txt care
+// interzice tot pentru `User-agent: *` nu au voie in productie (altfel ai17hub.ro ar iesi din index).
+const noindexTraces = [];
+const headersFile = join(distDir, '_headers');
+if (existsSync(headersFile) && /x-robots-tag/i.test(readFileSync(headersFile, 'utf8'))) noindexTraces.push('_headers: X-Robots-Tag');
+const robotsFile = join(distDir, 'robots.txt');
+if (existsSync(robotsFile)) {
+  let agents = [];
+  let inAgents = false;
+  for (const raw of readFileSync(robotsFile, 'utf8').split(/\r?\n/)) {
+    const line = raw.split('#')[0].trim();
+    const m = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const field = m[1].toLowerCase();
+    if (field === 'user-agent') {
+      if (!inAgents) agents = [];
+      agents.push(m[2]);
+      inAgents = true;
+      continue;
+    }
+    inAgents = false;
+    if (field === 'disallow' && m[2] === '/' && agents.includes('*')) noindexTraces.push('robots.txt: Disallow: / pentru User-agent: *');
+  }
+}
+if (noindexTraces.length > 0) {
+  fail(`dist/ e construit pentru sandbox (noindex): ${noindexTraces.join('; ')}; reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.`);
+}
+
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);
 // un deploy din alt director ar publica site-ul fara formular.
 if (!existsSync(join('functions', 'api', 'lead.js'))) {
