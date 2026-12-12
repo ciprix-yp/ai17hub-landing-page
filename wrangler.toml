@@ -22,7 +22,7 @@ LEAD_FROM = "AI17 HUB <noreply@ai17hub.ro>"
 # Editorul CMS ruleaza in mediul Production al proiectului `ai17hub-cms` (production branch `cms-sandbox`).
 # GITHUB_OAUTH_CLIENT_ID e PUBLIC (client id-ul GitHub App `ai17-cms-test`; apare oricum in URL-ul de autorizare).
 # Secretul GITHUB_OAUTH_CLIENT_SECRET e secret Pages DOAR in Production-ul lui `ai17hub-cms` (dashboard sau
-# `wrangler pages secret put ... --project-name ai17hub-cms --env production`), NU se pune niciodata aici, in
+# comanda din docs/cms.md, pasul 3 al mutarii), NU se pune niciodata aici, in
 # mediul Preview sau pe alt proiect. Pentru ca wrangler.toml e sursa de adevar, variabilele plain din dashboard
 # nu se mai iau in seama.
 GITHUB_OAUTH_CLIENT_ID = "Iv23lipQ1D5rji0SU0Od" # gitleaks:allow (client id GitHub App, public; nu e secret)

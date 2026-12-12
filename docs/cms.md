@@ -56,14 +56,17 @@ Ordinea contează; nimeni nu depinde de editorul vechi, deci nu e nevoie de o fe
    ```sh
    cd "$(mktemp -d)"
    read -rs v   # lipește valoarea, apoi Enter
-   [ -n "$v" ] || { echo 'valoare goală'; exit 1; }
-   printf %s "$v" | WRANGLER_SEND_METRICS=false npx --yes wrangler@4.171.0 pages secret put GITHUB_OAUTH_CLIENT_SECRET --project-name ai17hub-cms --env production
+   if [ -n "$v" ]; then
+     printf %s "$v" | WRANGLER_SEND_METRICS=false npx --yes wrangler@4.171.0 pages secret put GITHUB_OAUTH_CLIENT_SECRET --project-name ai17hub-cms --env production
+   else
+     echo 'valoare goală'
+   fi
    unset v
    ```
 
 4. Imediat după pasul 3, pe `ai17hub-landing-page`:
    - se șterge din Preview (dashboard sau API, `env_vars` cu valoarea `null`, într-un PATCH separat, apoi un GET de verificare) doar `GITHUB_OAUTH_CLIENT_SECRET` (și din Production, dacă apare acolo); `GITHUB_OAUTH_CLIENT_ID` vine din `wrangler.toml` și dispare din Preview odată cu pasul 5;
-   - preview-urile se limitează printr-o listă de permisiuni, nu prin excluderi: `preview_branch_includes: ["feat/*","fix/*","docs/*","chore/*","test/*","refactor/*","perf/*","style/*","ci/*"]`, `preview_branch_excludes: []`, trimițând întreaga configurație existentă `source.config` (nimic nu se resetează prin omisiune). Motiv: doar branch-urile de dezvoltare primesc preview; branch-urile editorului și ale dependențelor nu.
+   - preview-urile se limitează printr-o listă de permisiuni, nu prin excluderi: `preview_deployment_setting: "custom"` (în dashboard: „Preview branch: Custom branches”), împreună cu `preview_branch_includes: ["feat/*","fix/*","docs/*","chore/*","test/*","refactor/*","perf/*","style/*","ci/*"]`, `preview_branch_excludes: []`, trimițând întreaga configurație existentă `source.config` (nimic nu se resetează prin omisiune). Un GET de după verifică: `source.config.preview_deployment_setting == "custom"` și lista trimisă. Motiv: doar branch-urile de dezvoltare primesc preview; branch-urile editorului și ale dependențelor nu. Branch-urile cu alte prefixe nu primesc preview pe proiectul vechi, intenționat.
 5. PR-ul cu schimbarea se îmbină în `main`, apoi `main` se sincronizează în `cms-sandbox` (PR); asta construiește `ai17hub-cms` cu codul nou și cu secretul.
 6. Probe: comenzile din „Verificare după deploy” și un login real în `/admin/` pe noua origine (inclusiv Safari).
 7. (proprietarul) În GitHub App: se șterg client secret-ul vechi și callback-ul vechi.
@@ -93,13 +96,7 @@ Cu `pages_build_output_dir` în `wrangler.toml`, fișierul e sursa de adevăr: v
 
 `[env.preview.vars]` repetă doar `LEAD_NOTIFY_TO` și `LEAD_FROM` (Pages nu moștenește `[vars]`); preview-urile nu primesc nimic legat de OAuth (verificat în `tests/cms-oauth.test.mjs`).
 
-**Regulă:** secretul OAuth nu se pune niciodată în mediul Preview și nici pe alt proiect Pages (`ai17hub`, `ai17hub-landing-page`). Se pune cu:
-
-```sh
-wrangler pages secret put GITHUB_OAUTH_CLIENT_SECRET --project-name ai17hub-cms --env production
-```
-
-Valoarea se dă pe stdin sau la prompt, nu ca argument. După schimbarea secretului e nevoie de un deployment nou al branch-ului `cms-sandbox`, ca Functions să-l vadă.
+**Regulă:** secretul OAuth nu se pune niciodată în mediul Preview și nici pe alt proiect Pages (`ai17hub`, `ai17hub-landing-page`). Se pune cu comanda din pasul 3 al secțiunii „Mutarea pe proiectul `ai17hub-cms`” (valoarea pe stdin, nu ca argument). După schimbarea secretului e nevoie de un deployment nou al branch-ului `cms-sandbox`, ca Functions să-l vadă.
 
 Local, ambele variabile OAuth se pun în `.dev.vars`. Secretele nu se comit; `.env.example` listează doar numele.
 
