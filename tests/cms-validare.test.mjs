@@ -1,0 +1,184 @@
+// Validarea din editor (cms/admin/validare.js): rulata in node:vm cu un `CMS` simulat (fara Decap, fara browser), plus
+// paritatea regulilor cu config.yml si cu schema zod `pages`. Contextul: Decap nu valideaza limba non-implicita (decap-cms #5112).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { z } from 'astro/zod';
+import { makeSchemas } from '../src/lib/content-schemas.ts';
+
+const read = (name) => readFileSync(new URL(`../cms/admin/${name}`, import.meta.url), 'utf8');
+const SOURCE = read('validare.js');
+
+/** Incarca validare.js; intoarce { listeners } (ce s-a inregistrat prin CMS.registerEventListener). */
+function load() {
+  const listeners = [];
+  const window = { CMS: { registerEventListener: (listener) => listeners.push(listener) } };
+  runInNewContext(SOURCE, { window, Error, String, RegExp, Object, Array, Map });
+  return { listeners };
+}
+
+/** Handlerul `preSave`, apelat ca in Decap: `handler({ entry, author })`; intoarce { saved } sau { error }. */
+function preSave(entryJs) {
+  const { listeners } = load();
+  assert.equal(listeners.length, 1);
+  assert.equal(listeners[0].name, 'preSave');
+  // Decap pasa un Map Immutable; simulam doar `toJS()`.
+  const entry = { toJS: () => entryJs };
+  try {
+    return { saved: listeners[0].handler({ entry, author: { login: 'x', name: 'x' } }) };
+  } catch (error) {
+    return { error };
+  }
+}
+
+const RO = { slug: 'despre-noi', title: 'Despre noi', description: 'Cine suntem.', body: 'Text.' };
+const EN = { slug: 'about-us', title: 'About us', description: 'Who we are.', body: 'Text.' };
+const entryOf = (ro = RO, en = EN, extra = {}) => ({ collection: 'pages', slug: 'despre-noi', data: ro, i18n: { en: { data: en } }, ...extra });
+
+test('se inregistreaza un singur listener `preSave`', () => {
+  const { listeners } = load();
+  assert.deepEqual(listeners.map((l) => l.name), ['preSave']);
+  assert.equal(typeof listeners[0].handler, 'function');
+});
+
+test('ambele limbi complete: salvarea trece (handlerul nu arunca si nu schimba intrarea)', () => {
+  const r = preSave(entryOf());
+  assert.equal(r.error, undefined);
+  assert.equal(r.saved, undefined);
+});
+
+test('EN fara `description`: salvarea e blocata, cu mesajul exact in romana', () => {
+  const { description: _d, ...enFara } = EN;
+  const r = preSave(entryOf(RO, enFara));
+  assert.ok(r.error instanceof Error);
+  assert.equal(r.error.message, 'Descriere (SEO) — EN: câmp obligatoriu');
+  assert.equal(String(r.error), 'Descriere (SEO) — EN: câmp obligatoriu', 'fara prefixul „Error: ” in notificare');
+});
+
+test('orice camp obligatoriu lipsa sau gol, in ro SAU en, e numit cu eticheta si limba', () => {
+  const fields = { slug: 'Adresa paginii (slug)', title: 'Titlu', description: 'Descriere (SEO)', body: 'Conținut' };
+  for (const [locale, label] of [['ro', 'RO'], ['en', 'EN']]) {
+    for (const [name, eticheta] of Object.entries(fields)) {
+      for (const gol of [undefined, null, '', '   \n']) {
+        const ro = { ...RO };
+        const en = { ...EN };
+        (locale === 'ro' ? ro : en)[name] = gol;
+        const r = preSave(entryOf(ro, en));
+        assert.equal(r.error?.message, `${eticheta} — ${label}: câmp obligatoriu`, `${locale}.${name}=${JSON.stringify(gol)}`);
+      }
+    }
+  }
+});
+
+test('EN absent cu totul (editorul nu a deschis limba): toate cele 4 campuri obligatorii sunt raportate', () => {
+  for (const intrare of [{ collection: 'pages', data: RO }, { collection: 'pages', data: RO, i18n: {} }, { collection: 'pages', data: RO, i18n: { en: {} } }]) {
+    const r = preSave(intrare);
+    assert.equal(
+      r.error?.message,
+      'Adresa paginii (slug) — EN: câmp obligatoriu; Titlu — EN: câmp obligatoriu; Descriere (SEO) — EN: câmp obligatoriu; Conținut — EN: câmp obligatoriu',
+    );
+  }
+});
+
+test('mai multe probleme in ambele limbi: toate in acelasi mesaj, ordonate ro apoi en', () => {
+  const r = preSave(entryOf({ ...RO, title: '' }, { ...EN, description: '' }));
+  assert.equal(r.error?.message, 'Titlu — RO: câmp obligatoriu; Descriere (SEO) — EN: câmp obligatoriu');
+});
+
+test('`pattern`: slug invalid si descriere peste 300 de caractere, in oricare limba', () => {
+  const lungime = preSave(entryOf(RO, { ...EN, description: 'a'.repeat(301) }));
+  assert.equal(lungime.error?.message, 'Descriere (SEO) — EN: între 1 și 300 de caractere');
+  assert.equal(preSave(entryOf(RO, { ...EN, description: 'a'.repeat(300) })).error, undefined);
+  const slug = preSave(entryOf({ ...RO, slug: 'Despre Noi' }, { ...EN, slug: 'despre-nói' }));
+  assert.equal(
+    slug.error?.message,
+    'Adresa paginii (slug) — RO: doar litere mici, cifre și cratimă între cuvinte, fără diacritice; Adresa paginii (slug) — EN: doar litere mici, cifre și cratimă între cuvinte, fără diacritice',
+  );
+});
+
+test('`image` si `noindex` raman optionale; alte colectii nu sunt atinse', () => {
+  assert.equal(preSave(entryOf(RO, EN, { data: { ...RO, noindex: false } })).error, undefined);
+  assert.equal(preSave({ collection: 'altceva', data: {} }).error, undefined);
+  assert.equal(preSave({}).error, undefined);
+});
+
+test('validare.js: fara innerHTML / eval / new Function / fetch', () => {
+  for (const bad of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'fetch(']) assert.ok(!SOURCE.includes(bad), bad);
+  assert.ok(!/\beval\s*\(/.test(SOURCE), 'eval');
+  assert.ok(!/new\s+Function\b/.test(SOURCE), 'new Function');
+});
+
+// --- paritate ---------------------------------------------------------------------------------------------------------
+
+const CONFIG = read('config.yml');
+
+/** Campurile colectiei `pages` din config.yml: { name, label, required, i18n, pattern, patternMessage } (linii `      - label:`). */
+function configFields() {
+  const lines = CONFIG.split('\n');
+  const start = lines.findIndex((l) => l === '    fields:');
+  assert.ok(start >= 0, 'lipseste `fields:`');
+  const blocks = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('      - ')) blocks.push([line.replace('      - ', '        ')]);
+    else if (blocks.length > 0 && line.trim() !== '' && !line.trimStart().startsWith('#')) blocks.at(-1).push(line);
+  }
+  const scalar = (block, key) => {
+    const line = block.find((l) => l.startsWith(`        ${key}:`));
+    return line?.slice(`        ${key}:`.length).trim();
+  };
+  return blocks.map((block) => {
+    const pattern = block.find((l) => /^\s+pattern: \[/.test(l));
+    const m = pattern === undefined ? null : /\['((?:[^']|'')*)', '((?:[^']|'')*)'\]/.exec(pattern);
+    return {
+      name: scalar(block, 'name'),
+      label: scalar(block, 'label'),
+      required: scalar(block, 'required') !== 'false',
+      i18n: scalar(block, 'i18n'),
+      pattern: m?.[1].replaceAll("''", "'"),
+      patternMessage: m?.[2].replaceAll("''", "'"),
+    };
+  });
+}
+
+/** Regulile din validare.js, scoase din sursa (fara a le duplica in test): RULES.pages. */
+function rules() {
+  const context = { window: { CMS: { registerEventListener: () => {} } } };
+  runInNewContext(`${SOURCE}\nwindow.__rules = RULES.get('pages');`, context);
+  return context.window.__rules;
+}
+
+test('paritate config.yml: campurile obligatorii traduse au regula, cu aceeasi eticheta, pattern si mesaj', () => {
+  const required = configFields().filter((f) => f.required && f.i18n === 'true');
+  assert.deepEqual(required.map((f) => f.name), ['slug', 'title', 'description', 'body']);
+  const byName = Object.fromEntries(rules().map((r) => [r.name, r]));
+  assert.deepEqual(Object.keys(byName), required.map((f) => f.name), 'regulile = campurile obligatorii din config, in ordine');
+  for (const field of required) {
+    const rule = byName[field.name];
+    assert.equal(rule.label, field.label, `${field.name}: eticheta`);
+    assert.equal(rule.pattern?.source, field.pattern, `${field.name}: pattern`);
+    assert.equal(rule.patternMessage, field.patternMessage, `${field.name}: mesajul pattern`);
+  }
+  // Campurile optionale nu au regula.
+  for (const field of configFields().filter((f) => !f.required)) assert.ok(!byName[field.name], `${field.name} optional`);
+});
+
+test('paritate schema zod `pages`: aceleasi campuri obligatorii, aceleasi verdicte pe valori-limita', () => {
+  const shape = makeSchemas(() => z.string()).pages.shape;
+  const requiredInZod = Object.keys(shape).filter((name) => !shape[name].safeParse(undefined).success);
+  assert.deepEqual(Array.from(rules(), (r) => r.name), [...requiredInZod, 'body'], 'campurile obligatorii din zod (+ body, care nu e in schema)');
+
+  const samples = {
+    slug: ['', 'a', 'despre-noi', 'about-us-2', 'Despre', 'despre noi', 'despre--noi', '-x', 'x-', 'spațiu', 'a_b'],
+    title: ['', 'x', 'Titlu', 'a'.repeat(500)],
+    description: ['', 'x', 'a'.repeat(300), 'a'.repeat(301), 'rand 1\nrand 2'],
+  };
+  const baza = { slug: 'despre-noi', title: 'Titlu', description: 'Descriere.', body: 'Text.' };
+  for (const [name, values] of Object.entries(samples)) {
+    for (const value of values) {
+      const zodOk = makeSchemas(() => z.string()).pages.safeParse({ ...baza, [name]: value }).success;
+      const editorOk = preSave(entryOf({ ...baza, [name]: value }, { ...baza, [name]: value })).error === undefined;
+      assert.equal(editorOk, zodOk, `${name}=${JSON.stringify(value.slice(0, 20))}: editorul=${editorOk}, zod=${zodOk}`);
+    }
+  }
+});

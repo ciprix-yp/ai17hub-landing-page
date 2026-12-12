@@ -162,7 +162,7 @@ test('extractorul de <script> prinde orice tag de inchidere, cu continut inline'
 test('index.html: fara script inline, fara handlere on*=, fara style=, cu scripturile externe si noindex', () => {
   const html = read('index.html');
   const scripts = scriptTags(html);
-  assert.deepEqual(scripts.map((m) => /src="([^"]+)"/.exec(m[1])?.[1]), ['/admin/decap/decap-cms.js', '/admin/widgets.js']);
+  assert.deepEqual(scripts.map((m) => /src="([^"]+)"/.exec(m[1])?.[1]), ['/admin/decap/decap-cms.js', '/admin/widgets.js', '/admin/validare.js']);
   for (const m of scripts) assert.equal(m[2].trim(), '', 'script inline');
   assert.ok(!/\son[a-z]+\s*=/i.test(html), 'handler inline');
   assert.ok(!/\sstyle\s*=/i.test(html), 'stil inline');
