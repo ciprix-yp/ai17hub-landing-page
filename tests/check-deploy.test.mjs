@@ -435,6 +435,8 @@ test('noindex: X-Robots-Tag cu litere mici/mari, fara newline final sau cu CRLF 
 
 test('noindex: un comentariu care pomeneste X-Robots-Tag nu e fals pozitiv', () => {
   const files = { 'a.js': REAL_KEY };
+  // comentariu cu doua puncte: fara ancora `^` regexul ar potrivi `X-Robots-Tag:` din interiorul liniei
+  assert.equal(run(files, PAGES_OK, { _headers: '# nu se pune X-Robots-Tag: noindex in productie\n/*\n  X-Frame-Options: DENY\n' }).code, 0);
   assert.equal(run(files, PAGES_OK, { _headers: '# nu se pune X-Robots-Tag in productie\n/*\n  X-Frame-Options: DENY\n' }).code, 0);
 });
 

@@ -24,7 +24,7 @@ Setările lui `ai17hub-cms`:
 - **Origine:** `https://ai17hub-cms.pages.dev` (exact, https, fără port, fără slash final). E singura origine pe care funcțiile `/api/cms/*` răspund (în afară de localhost, pentru dezvoltare).
 - **Aliasul de branch** (`cms-sandbox.ai17hub-cms.pages.dev`) și URL-urile cu hash ale deployment-urilor dau 404 pe `/api/cms/*`, fiindcă originea se verifică exact. `/admin/` e însă accesibil și pe acele URL-uri; autentificarea nu merge acolo.
 - **Secretul OAuth** stă doar în mediul **Production** al acestui proiect (vezi „Variabile și etapă”).
-- **Fără indexare:** build-ul sandbox pune `X-Robots-Tag: noindex, nofollow` pe toate căile (bloc `/*` adăugat la sfârșitul lui `dist/_headers`) (idempotent). `robots.txt` rămâne cel din `public/`: un `Disallow: /` ar împiedica crawler-ul să citească pagina, deci să vadă antetul `noindex`, iar URL-ul ar putea rămâne indexat fără conținut; de aceea doar antetul. Se face doar pe etapa `preview` (`scripts/cms-admin-integration.mjs`); `pnpm check:deploy` respinge un `dist` cu o linie de antet `X-Robots-Tag` în `_headers`, ca să nu ajungă în producție.
+- **Fără indexare:** build-ul sandbox pune `X-Robots-Tag: noindex, nofollow` pe toate căile (bloc `/*` adăugat la sfârșitul lui `dist/_headers`, idempotent). `robots.txt` rămâne cel din `public/`: un `Disallow: /` ar împiedica crawler-ul să citească pagina, deci să vadă antetul `noindex`, iar URL-ul ar putea rămâne indexat fără conținut; de aceea doar antetul. Se face doar pe etapa `preview` (`scripts/cms-admin-integration.mjs`); `pnpm check:deploy` respinge un `dist` cu o linie de antet `X-Robots-Tag` în `_headers`, ca să nu ajungă în producție.
 - **Formularul de contact nu funcționează pe sandbox** (nu are secrete Turnstile/Resend, iar originea e respinsă): `isSameOrigin` din `server/lead.js` acceptă doar domeniul de producție, localhost și `<subdomeniu>.ai17hub-landing-page.pages.dev`.
 - **`guard-build`:** verificările legate de `main` nu se aplică (acolo branch-ul de producție e `cms-sandbox`); o valoare necunoscută în `PUBLIC_SITE_STAGE` oprește totuși build-ul.
 - **Secretul și build-ul Production:** secretul OAuth e disponibil și la build-ul Production, deci în `cms-sandbox` nu se adaugă dependențe care nu sunt deja în `main`.
@@ -50,13 +50,24 @@ Setările lui `ai17hub-cms`:
 Ordinea contează; nimeni nu depinde de editorul vechi, deci nu e nevoie de o fereastră de coexistență. Secretul OAuth nu se pune în Preview, la niciun proiect.
 
 1. Proiectul `ai17hub-cms` e creat și construit din `cms-sandbox` (preview-uri dezactivate, fără secrete în Preview).
-2. În GitHub App: se adaugă callback-ul nou `https://ai17hub-cms.pages.dev/api/cms/callback` și se generează un client secret nou (cel vechi rămâne valid până la pasul 7).
-3. Secretul nou se pune în Production al `ai17hub-cms`: `wrangler pages secret put GITHUB_OAUTH_CLIENT_SECRET --project-name ai17hub-cms --env production` (valoarea pe stdin sau la prompt).
-4. Imediat după pasul 3, pe `ai17hub-landing-page`: se scot `GITHUB_OAUTH_CLIENT_SECRET` și `GITHUB_OAUTH_CLIENT_ID` din Preview (și din Production, dacă apar acolo), iar preview-urile se limitează cu excluderi pentru `cms-sandbox`, `cms/*` și `dependabot/*` (restul rămâne), ca build-urile editorului și ale dependențelor să nu mai ruleze acolo.
+2. (proprietarul) În GitHub App: se adaugă callback-ul nou `https://ai17hub-cms.pages.dev/api/cms/callback` și se generează un client secret nou (cel vechi rămâne valid până la pasul 7). Valoarea nouă o păstrează proprietarul în managerul lui de secrete (`secret set ai17hub-cms GITHUB_OAUTH_CLIENT_SECRET`).
+3. Secretul nou se pune în Production al `ai17hub-cms`. Comanda se rulează dintr-un director fără `wrangler.toml`, cu wrangler fixat la o versiune (niciodată nefixat), cu valoarea citită într-o variabilă și verificată ca nevidă, nu ca argument:
+
+   ```sh
+   cd "$(mktemp -d)"
+   read -rs v   # lipește valoarea, apoi Enter
+   [ -n "$v" ] || { echo 'valoare goală'; exit 1; }
+   printf %s "$v" | WRANGLER_SEND_METRICS=false npx --yes wrangler@4.171.0 pages secret put GITHUB_OAUTH_CLIENT_SECRET --project-name ai17hub-cms --env production
+   unset v
+   ```
+
+4. Imediat după pasul 3, pe `ai17hub-landing-page`:
+   - se șterge din Preview (dashboard sau API, `env_vars` cu valoarea `null`, într-un PATCH separat, apoi un GET de verificare) doar `GITHUB_OAUTH_CLIENT_SECRET` (și din Production, dacă apare acolo); `GITHUB_OAUTH_CLIENT_ID` vine din `wrangler.toml` și dispare din Preview odată cu pasul 5;
+   - preview-urile se limitează printr-o listă de permisiuni, nu prin excluderi: `preview_branch_includes: ["feat/*","fix/*","docs/*","chore/*","test/*","refactor/*","perf/*","style/*","ci/*"]`, `preview_branch_excludes: []`, trimițând întreaga configurație existentă `source.config` (nimic nu se resetează prin omisiune). Motiv: doar branch-urile de dezvoltare primesc preview; branch-urile editorului și ale dependențelor nu.
 5. PR-ul cu schimbarea se îmbină în `main`, apoi `main` se sincronizează în `cms-sandbox` (PR); asta construiește `ai17hub-cms` cu codul nou și cu secretul.
 6. Probe: comenzile din „Verificare după deploy” și un login real în `/admin/` pe noua origine (inclusiv Safari).
-7. În GitHub App: se șterg client secret-ul vechi și callback-ul vechi.
-8. Se revocă tokenurile de utilizator emise înainte: „Revoke all user tokens”, dacă App-ul îl are; altfel Settings → Applications → Authorized GitHub Apps → revocare per cont de test.
+7. (proprietarul) În GitHub App: se șterg client secret-ul vechi și callback-ul vechi.
+8. (proprietarul) Se revocă tokenurile de utilizator emise înainte: „Revoke all user tokens”, dacă App-ul îl are; altfel Settings → Applications → Authorized GitHub Apps → revocare per cont de test.
 
 Până sunt bifați pașii 4 și 7–8, descrierea proiectului vechi („fără editor, fără secrete OAuth”) e o stare-țintă, nu un fapt împlinit.
 
@@ -202,6 +213,7 @@ curl -sI https://ai17hub-cms.pages.dev/admin/ | grep -i -E 'content-security-pol
 curl -sI https://ai17hub-cms.pages.dev/ | grep -i -E 'content-security-policy|cross-origin-opener'
 # sandbox-ul nu se indexează: antet noindex (robots.txt rămâne cel public, ca antetul să fie citit)
 curl -sI https://ai17hub-cms.pages.dev/ | grep -i 'x-robots-tag'
-# pe un build de producție, /admin/ trebuie să dea 404 și fără X-Robots-Tag
+# pe producție, /admin/ trebuie să dea 404 și nicio linie X-Robots-Tag (așteptat: 0)
 curl -s -o /dev/null -w '%{http_code}\n' https://ai17hub.ro/admin/
+curl -sI https://ai17hub.ro/ | grep -ci x-robots-tag
 ```

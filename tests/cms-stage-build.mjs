@@ -66,7 +66,7 @@ function assertNoindex(dir) {
   assert.equal(readFileSync(join(dir, 'robots.txt'), 'utf8'), readFileSync(join(ROOT, 'public', 'robots.txt'), 'utf8'), 'robots.txt neschimbat pe preview');
 }
 
-/** Productia si build-urile `cms/*`: _headers si robots.txt exact cele din public/, fara noindex. */
+/** Productia si orice build care nu e pe `cms-sandbox` (de ex. `main`, `feat/x`): _headers si robots.txt exact cele din public/, fara noindex. */
 function assertPublicIndexing(dir, label) {
   assert.equal(readFileSync(join(dir, '_headers'), 'utf8'), readFileSync(join(ROOT, 'public', '_headers'), 'utf8'), `_headers neschimbat (${label})`);
   assert.ok(!/X-Robots-Tag/i.test(readFileSync(join(dir, '_headers'), 'utf8')), `fara X-Robots-Tag (${label})`);
