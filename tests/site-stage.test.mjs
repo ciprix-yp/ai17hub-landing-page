@@ -26,13 +26,16 @@ test('parseStage: orice altceva arunca (fail-closed), fara a afisa valoarea', ()
   }
 });
 
-test('coerenta: PREVIEW_BRANCH, backend.branch din config.yml si subdomeniul din CMS_SANDBOX_ORIGIN sunt acelasi nume', () => {
+test('coerenta: PREVIEW_BRANCH, backend.branch din config.yml si originea editorului (proiectul Pages ai17hub-cms)', () => {
   const config = readFileSync(new URL('../cms/admin/config.yml', import.meta.url), 'utf8');
   const backendBranch = /^\s+branch:\s*(\S+)\s*$/m.exec(config)?.[1];
-  const subdomain = new URL(CMS_SANDBOX_ORIGIN).hostname.split('.')[0];
+  const baseUrl = /^\s+base_url:\s*(\S+)\s*$/m.exec(config)?.[1];
   assert.equal(PREVIEW_BRANCH, 'cms-sandbox');
+  assert.equal(backendBranch, 'cms-sandbox');
   assert.equal(backendBranch, PREVIEW_BRANCH);
-  assert.equal(subdomain, PREVIEW_BRANCH);
+  // Subdomeniul e numele proiectului Pages, nu al branch-ului.
+  assert.equal(new URL(CMS_SANDBOX_ORIGIN).host, 'ai17hub-cms.pages.dev');
+  assert.equal(baseUrl, CMS_SANDBOX_ORIGIN);
 });
 
 // Toate combinatiile: PUBLIC_SITE_STAGE x CF_PAGES_BRANCH.
