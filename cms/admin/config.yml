@@ -2,7 +2,7 @@
 # Colectiile oglindesc schemele din src/lib/content-schemas.ts; testele (tests/cms-config.test.mjs) verifica coerenta.
 #
 # Autentificare: GitHub App `ai17-cms-test`, prin proxy-ul OAuth din functions/api/cms/ (T3).
-# URL-ul de autentificare = base_url + "/" + auth_endpoint = https://cms-sandbox.ai17hub-landing-page.pages.dev/api/cms/auth
+# URL-ul de autentificare = base_url + "/" + auth_endpoint = https://ai17hub-cms.pages.dev/api/cms/auth
 # Scope-ul NU se trimite: permisiunile vin din aplicatia GitHub.
 #   fallback pentru OAuth App (nu GitHub App): auth_scope: public_repo
 # Tokenurile de utilizator ale aplicatiei expira dupa 8 ore; dupa expirare editorul cere autentificare noua
@@ -12,13 +12,13 @@ backend:
   name: github
   repo: ciprix-yp/ai17hub-landing-page
   branch: cms-sandbox
-  base_url: https://cms-sandbox.ai17hub-landing-page.pages.dev
+  base_url: https://ai17hub-cms.pages.dev
   auth_endpoint: api/cms/auth
 
 publish_mode: editorial_workflow
 locale: ro
-site_url: https://cms-sandbox.ai17hub-landing-page.pages.dev
-display_url: https://cms-sandbox.ai17hub-landing-page.pages.dev
+site_url: https://ai17hub-cms.pages.dev
+display_url: https://ai17hub-cms.pages.dev
 
 media_folder: src/assets/uploads
 public_folder: ../../assets/uploads
