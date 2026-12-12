@@ -1,4 +1,4 @@
-// Proxy OAuth pentru Decap CMS (GitHub App `ai17-cms-test`), doar pe originea sandbox-ului. JS pur ESM, fara dependente.
+// Proxy OAuth pentru Decap CMS (GitHub App `ai17-cms-test`), doar pe originea editorului (proiectul Pages `ai17hub-cms`). JS pur ESM, fara dependente.
 // Wrapperele subtiri stau in functions/api/cms/{auth,callback,rewrite}.js; runtime-ul (fetch, ceas, random) vine
 // in parametri, ca logica sa se poata testa cu node --test, fara retea.
 //
@@ -12,7 +12,7 @@
 //   stocheaza, iar refresh_token / expires_in din raspunsul GitHub se ignora (nu ajung la client).
 // - Nu se logheaza niciodata token, cod, secret sau corpul raspunsului GitHub: doar motive scurte, fixe.
 /** Singura origine publica permisa (sandbox); aceeasi valoare ca `backend.base_url` din cms/admin/config.yml (test de coerenta). */
-export const CMS_SANDBOX_ORIGIN = 'https://cms-sandbox.ai17hub-landing-page.pages.dev';
+export const CMS_SANDBOX_ORIGIN = 'https://ai17hub-cms.pages.dev';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
 const STATE_LABEL = 'cms-oauth-state-v1';
 const STATE_TTL_MS = 300_000;

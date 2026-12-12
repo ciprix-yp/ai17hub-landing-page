@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handleLead } from '../server/lead.js';
+import { handleLead, isSameOrigin } from '../server/lead.js';
 
 const NOW = new Date('2026-11-25T10:00:00.000Z');
 // Secretul de test Turnstile, construit la rulare (forma `[123]x0+AA`): nicio cheie literala in repo.
@@ -209,4 +209,11 @@ test('text: URL-ul Resend apare o singura data de folosit (in sendEmail) si poar
   assert.match(firstStatement, /^if \(environment !== 'production'\) \{$/);
   assert.ok(fn[1].indexOf("environment !== 'production'") < fn[1].indexOf('RESEND_API_KEY'), 'poarta inaintea citirii cheii');
   assert.ok(!SOURCE.includes('[TEST]'));
+});
+
+test('originea editorului CMS (ai17hub-cms.pages.dev): Origin respins, deci formularul nu functioneaza acolo; previewul de dezvoltare ramane acceptat', () => {
+  const post = (origin) => new Request(`${origin}/api/lead`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(isSameOrigin(post('https://ai17hub-cms.pages.dev')), false);
+  assert.equal(isSameOrigin(post('https://cms-sandbox.ai17hub-cms.pages.dev')), false);
+  assert.equal(isSameOrigin(post('https://abc.ai17hub-landing-page.pages.dev')), true);
 });
