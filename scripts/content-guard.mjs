@@ -8,12 +8,17 @@
 // `head.ref` doar numele branch-ului din fork (nu al repo-ului de baza): cade oricum pe regula de non-mentenant si
 // e restrictionat, deci nu exista o cale de ocolire prin nume.
 //
+// Workflow-ul si scriptul ruleaza din branch-ul implicit (`main`), nu din baza PR-ului (verificat pe o rulare reala
+// pentru un PR cu baza `cms-sandbox`: checkout `main`): regula se aplica PR-urilor spre `cms-sandbox` imediat dupa
+// ce ajunge in `main`.
+//
 // JS pur ESM, fara dependente. Intrari prin env (toate obligatorii, fail-closed):
 //   GUARD_AUTHOR (login-ul autorului PR), GUARD_HEAD_REF (branch-ul PR), GUARD_BASE_SHA, GUARD_HEAD_SHA.
 // Valorile atacatorului (autor, branch, nume de fisiere) nu apar in iesire decat prin JSON.stringify, iar
 // mesajele `::error::` sunt text fix.
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Mentenantii: PR-urile lor pe branch-uri obisnuite nu sunt restrictionate. `dependabot[bot]` e inclus ca PR-urile
@@ -26,7 +31,7 @@ const UPLOADS_PREFIX = 'src/assets/uploads/';
 const IMAGE_EXTENSIONS = Object.freeze(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif']); // SVG exclus: poate contine script
 const MAX_LISTED = 50;
 const SHA_RE = /^[0-9a-f]{40}$/;
-const BLOB_SHA_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const BLOB_SHA_RE = SHA_RE; // doar SHA-1 (40 hex), ca SHA_RE; un SHA abreviat din diff se refuza (fail-closed)
 /** Limita pe imagine (octeti): exact la limita e permis, +1 octet e refuz. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const SANDBOX_BRANCH = 'cms-sandbox';
@@ -104,7 +109,7 @@ export function violations(records) {
 
 /**
  * Imaginile (nu .md) noi sau modificate, deja validate de `violations`; cele sterse nu se masoara.
- * Redenumirea apare ca D + A (`--no-renames`), deci imaginea noua se masoara ca once alta adaugare.
+ * Redenumirea apare ca D + A (`--no-renames`), deci imaginea noua se masoara ca orice alta adaugare.
  * @param {{ newMode: string, newSha: string, status: string, path: string }[]} records
  */
 export function imagesToMeasure(records) {
@@ -190,10 +195,12 @@ export function runGuard(env, { cwd, git = defaultGit } = {}) {
 
 /** @param {string[]} args @param {string} [cwd] */
 function defaultGit(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+  // GIT_NO_REPLACE_OBJECTS: ref-urile `refs/replace/*` din repo (aduse din PR) nu pot inlocui un blob la masurare.
+  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_NO_REPLACE_OBJECTS: '1' } });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Pornit direct (nu importat): se compara caile REALE, ca un symlink catre script sa nu faca garda sa iasa 0 fara sa ruleze.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { code, lines } = runGuard(process.env);
   for (const line of lines) console.log(line);
   process.exit(code);

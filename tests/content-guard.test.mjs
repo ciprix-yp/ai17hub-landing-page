@@ -212,6 +212,43 @@ test('imagini: fail-closed cand git cat-file esueaza sau intoarce ceva neastepta
   assert.equal(runGuard(env, { git: fake('src/content/a.md', () => { throw new Error('nu se masoara'); }) }).code, 0);
 });
 
+test('imagini: SHA nou abreviat (7 caractere) in diff => refuz, fara apel cat-file', () => {
+  const env = { GUARD_AUTHOR: 'alt-om', GUARD_HEAD_REF: 'feat/x', GUARD_BASE_SHA: 'b'.repeat(40), GUARD_HEAD_SHA: 'c'.repeat(40) };
+  const git2 = (args) => {
+    if (args[0] === 'diff') return `:000000 100644 ${'0'.repeat(7)} ${'a'.repeat(7)} A\0src/assets/uploads/a.png\0`;
+    assert.fail('cat-file nu trebuie apelat cu un SHA abreviat');
+  };
+  assert.equal(runGuard(env, { git: git2 }).code, 1);
+});
+
+test('imagini: git replace (blob mare => mic) nu ocoleste limita', () => {
+  const { dir, env } = pr((d) => put(d, 'src/assets/uploads/big.png', 'x'.repeat(MB5 + 1)));
+  try {
+    const bigSha = git(dir, 'rev-parse', `${env.GUARD_HEAD_SHA}:src/assets/uploads/big.png`);
+    const smallSha = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: 'small', encoding: 'utf8', env: { ...process.env, ...GIT_ENV } }).trim();
+    git(dir, 'replace', bigSha, smallSha);
+    assert.equal(git(dir, 'cat-file', '-s', bigSha), '5', 'replace e activ fara protectie');
+    const r = runGuard(env, { cwd: dir });
+    assert.equal(r.code, 1, r.lines.join('\n'));
+    assert.match(r.lines.join('\n'), /big\.png/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI pornit printr-un symlink, cu env lipsa, iese 1 (nu 0 silentios)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'content-guard-link-'));
+  try {
+    const link = join(dir, 'guard-link.mjs');
+    symlinkSync(SCRIPT, link);
+    const r = spawnSync(process.execPath, [link], { cwd: dir, env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /fail-closed/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('repo real: redenumire in interiorul continutului trece', () => {
   assert.equal(check((d) => git(d, 'mv', 'src/content/pages/a.md', 'src/content/pages/b.md')).code, 0);
 });
