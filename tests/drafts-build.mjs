@@ -86,8 +86,63 @@ test('producție implicită (mediu curat, fără CF_* și fără flag): fără p
   }
 });
 
+const jsonLdNodes = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+const gapCount = (html) => (html.match(/\[(?:de completat|to be completed)\]/g) ?? []).length;
+// Rute care nu se construiesc (încă): niciun link spre ele din paginile noi.
+const UNBUILT_HREF = /^(?:\/en)?\/(?:contact|inchiriere-sali|venue-rental|digital-lab|parteneri|partners)(?:\/|$)/;
+
+/** Pagina Incubare (RO și EN) într-un dist cu drafts. */
+function assertIncubationPages(dir) {
+  const gaps = {};
+  for (const [file, lang] of [['incubare/index.html', 'ro'], ['en/incubation/index.html', 'en']]) {
+    const html = readFileSync(join(dir, file), 'utf8');
+    const path = lang === 'ro' ? '/incubare/' : '/en/incubation/';
+    assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, `${file}: un singur H1`);
+    assert.ok(!/<form[\s>]/.test(html), `${file}: pagina nu are <form> (formularul vine în pasul 3)`);
+    assert.ok(!/\[\[|\{\{/.test(html), `${file}: marcaj intern ([[ sau {{) în pagină`);
+    // Tabelul pachetelor: caption, 4 rânduri de pachet, antete de rând.
+    const table = /<table[\s\S]*?<\/table>/.exec(html)?.[0] ?? '';
+    assert.match(table, /<caption[\s>]/, `${file}: tabelul are <caption>`);
+    assert.equal((table.match(/<th scope="row"/g) ?? []).length, 4, `${file}: 4 rânduri de pachet`);
+    assert.equal((table.match(/<th scope="col"/g) ?? []).length, 4, `${file}: 4 antete de coloană`);
+    // Imagini: alt nevid și legendă „Randare” / „Foto” pe fiecare figură.
+    const imgs = [...html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
+    assert.ok(imgs.length >= 3, `${file}: imaginile paginii`);
+    for (const img of imgs) {
+      if (img.includes('nav-logo') || img.includes('/logo')) continue;
+      assert.match(img, /\balt="[^"]{10,}"/, `${file}: <img> fără alt nevid: ${img.slice(0, 80)}`);
+    }
+    const label = lang === 'ro' ? /Randare|Foto/ : /Rendering|Photo/;
+    for (const fig of html.matchAll(/<figure\b[\s\S]*?<\/figure>/g)) assert.match(fig[0], new RegExp(`<figcaption[^>]*>(?:${label.source})`), `${file}: figură fără legendă`);
+    // JSON-LD: BreadcrumbList, Service cu @id al paginii, un singur Offer (200 EUR), furnizor prezent pe aceeași pagină.
+    const nodes = jsonLdNodes(html);
+    const crumbs = nodes.find((n) => n['@type'] === 'BreadcrumbList');
+    assert.equal(crumbs?.itemListElement.length, 2, `${file}: BreadcrumbList`);
+    assert.equal(crumbs.itemListElement[1].item, `https://ai17hub.ro${path}`);
+    const svc = nodes.find((n) => n['@type'] === 'Service');
+    assert.equal(svc?.['@id'], `https://ai17hub.ro${path}#service`, `${file}: @id Service`);
+    assert.ok(nodes.some((n) => n['@type'] === 'LocalBusiness' && n['@id'] === svc.provider['@id']), `${file}: provider fără nod LocalBusiness pe pagină`);
+    assert.equal(svc.offers.length, 1, `${file}: exact un Offer`);
+    assert.equal(svc.offers[0].priceSpecification.price, 200);
+    assert.equal(svc.offers[0].priceSpecification.priceCurrency, 'EUR');
+    assert.equal(svc.offers[0].priceSpecification.valueAddedTaxIncluded, false);
+    // Linkuri: niciun href spre rute ne-construite.
+    for (const href of attrValues(html, 'href')) assert.ok(!UNBUILT_HREF.test(urlPath(href)), `${file}: href spre o rută ne-construită (${href})`);
+    gaps[lang] = gapCount(html);
+  }
+  assert.equal(gaps.ro, gaps.en, 'același număr de marcaje de completat în RO și EN');
+  assert.ok(gaps.ro > 0, 'marcajele de completat rămân vizibile în pagină');
+  // Paginile live nu duc spre Incubare.
+  for (const file of ['index.html', 'en/index.html']) {
+    for (const href of attrValues(readFileSync(join(dir, file), 'utf8'), 'href')) {
+      assert.ok(!/\/(?:incubare|incubation)\/?$/.test(urlPath(href)), `${file}: link spre Incubare pe o pagină live (${href})`);
+    }
+  }
+}
+
 /** Verificările comune pe un dist cu drafts. */
 function assertDraftDist(dir) {
+  assertIncubationPages(dir);
   for (const file of PREVIEW_FILES) {
     const html = readFileSync(join(dir, file), 'utf8');
     assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, `${file}: un singur H1`);

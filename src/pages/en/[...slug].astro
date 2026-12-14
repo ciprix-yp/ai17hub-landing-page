@@ -11,6 +11,7 @@ import EventsPage from '../../components/EventsPage.astro';
 import { COOKIES_EN, PRIVACY_EN } from '../../i18n/legal.en.js';
 import { EN_ENABLED } from '../../lib/i18n';
 import DraftPage from '../../components/DraftPage.astro';
+import IncubationPage from '../../components/IncubationPage.astro';
 import { ROUTES, builtRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
 import { resolveDraftPages } from '../../lib/site-stage.js';
 
@@ -45,5 +46,6 @@ const draftKey = key === 'incubation' || key === 'spaces' ? key : undefined;
   : key === 'cookies' ? <LegalDoc doc={COOKIES_EN} />
   : key === 'events' ? <EventsPage lang="en" />
   : key === 'home' ? <HomePage lang="en" />
-  : draftKey !== undefined ? <DraftPage lang="en" routeKey={draftKey} />
+  : key === 'incubation' ? <IncubationPage lang="en" />
+  : draftKey === 'spaces' ? <DraftPage lang="en" routeKey="spaces" />
   : null}

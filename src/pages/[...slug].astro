@@ -4,6 +4,7 @@
 // `src/i18n/routes.ts` prin `builtRoutes(drafts)`; fără „drafts” (build de producție, build local) e gol, deci
 // producția nu conține aceste adrese. „Drafts” se rezolvă fail-closed în `resolveDraftPages` (src/lib/site-stage.js).
 import DraftPage from '../components/DraftPage.astro';
+import IncubationPage from '../components/IncubationPage.astro';
 import { ROUTES, builtRoutes, keyForPath, type RouteKey } from '../i18n/routes.ts';
 import { resolveDraftPages } from '../lib/site-stage.js';
 
@@ -26,4 +27,6 @@ if (key === undefined || !DRAFT_KEYS.includes(key)) {
 const draftKey = key === 'incubation' || key === 'spaces' ? key : undefined;
 ---
 
-{draftKey !== undefined ? <DraftPage lang="ro" routeKey={draftKey} /> : null}
+{key === 'incubation' ? <IncubationPage lang="ro" />
+  : draftKey === 'spaces' ? <DraftPage lang="ro" routeKey="spaces" />
+  : null}
