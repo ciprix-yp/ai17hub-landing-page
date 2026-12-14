@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeEntities, htmlSecurityProblems, stripElements } from './html-helpers.mjs';
+import { decodeEntities, duplicateIds, htmlSecurityProblems, stripElements } from './html-helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
@@ -388,10 +388,16 @@ test('„SAS Group” (brand, nu persoană juridică) nu apare în nicio pagină
   }
 });
 
-test('dist: nicio pagină nu are <script nepermis, on*=, javascript: sau <iframe (HTML și sitemap incluse în build)', { timeout: 300_000 }, () => {
+// Scanare de siguranță a paginilor generate (nu dovedește sanitizarea markdown-ului: aceea o dovedesc testele din
+// markdown-sanitize.test.mjs; aici se prinde orice script, handler, `javascript:` sau iframe care ar ajunge în dist).
+test('dist: nicio pagină HTML nu are <script nepermis, on*=, javascript: sau <iframe, iar id-urile sunt unice pe pagină', { timeout: 300_000 }, () => {
   const dir = openBuild();
   const pages = textFiles(dir).filter((p) => p.endsWith('.html'));
   assert.ok(pages.length >= PAGES.length, `prea puține pagini scanate: ${pages.length}`);
-  const problems = pages.flatMap((p) => htmlSecurityProblems(readFileSync(p, 'utf8'), p.slice(dir.length + 1)));
-  assert.deepEqual(problems, [], `Probleme de securitate în dist:\n- ${problems.join('\n- ')}`);
+  const problems = pages.flatMap((p) => {
+    const html = readFileSync(p, 'utf8');
+    const name = p.slice(dir.length + 1);
+    return [...htmlSecurityProblems(html, name), ...duplicateIds(html).map((id) => `${name}: id duplicat „${id}”`)];
+  });
+  assert.deepEqual(problems, [], `Probleme în dist:\n- ${problems.join('\n- ')}`);
 });

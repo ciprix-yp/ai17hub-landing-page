@@ -2,11 +2,13 @@
 // `createMarkdownProcessor` și aceleași opțiuni ca astro.config.mjs) și configurația în sine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import rehypeSanitize from 'rehype-sanitize';
 import config from '../astro.config.mjs';
 import { MARKDOWN_SCHEMA } from '../src/lib/markdown-sanitize.js';
-import { MARKDOWN_OPTIONS } from '../src/lib/markdown-options.js';
+import { rehypeMarkdownHeadingIds } from '../src/lib/markdown-heading-ids.js';
 
 // --- unitar: arbori hast construiți de mână -------------------------------------------------------------------------------
 
@@ -57,10 +59,16 @@ test('handlere `on*`, `style`, `class` și `id` liber sunt scoase; textul rămâ
   assert.equal(out, '<p>text</p>');
 });
 
-test('`id="aplica"` nu ajunge în output (fără clobbering DOM)', () => {
-  const out = sanitize(root(el('h2', { id: 'aplica' }, [text('Aplică')]), el('a', { href: '#x', name: 'aplica' }, [text('x')])));
-  assert.ok(!out.includes('aplica"'), out);
-  assert.ok(!/\sid=/.test(out), out);
+test('`id` liber nu trece (p, a, div); pe h2–h4 trece doar cu prefixul `md-` (fără clobbering DOM)', () => {
+  const out = sanitize(
+    root(
+      el('p', { id: 'aplica' }, [text('p')]),
+      el('a', { href: '#x', name: 'aplica', id: 'turnstile' }, [text('x')]),
+      el('h2', { id: 'aplica' }, [text('Aplică')]),
+      el('h4', { id: 'form-success' }, [text('F')]),
+    ),
+  );
+  assert.deepEqual([...out.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]), ['md-aplica', 'md-form-success'], out);
   assert.ok(!/\sname=/.test(out), out);
 });
 
@@ -92,11 +100,13 @@ test('linkuri http, https, mailto, tel, calea relativă și imaginea relativă t
       ...links.map((href) => el('a', { href, title: 't' }, [text('l')])),
       el('img', { src: '/imagini/poza.jpg', alt: 'Poză', title: 'T', width: 10, height: 20 }),
       el('img', { src: 'https://exemplu.ro/p.png', alt: 'P' }),
+      el('img', { src: 'http://exemplu.ro/p.png', alt: 'P' }),
     ),
   );
   for (const href of links) assert.ok(out.includes(`href="${href}"`), `${href}: ${out}`);
   assert.ok(out.includes('src="/imagini/poza.jpg"') && out.includes('alt="Poză"'), out);
-  assert.ok(out.includes('src="https://exemplu.ro/p.png"'), out);
+  // Imaginile externe nu trec (CSP `img-src 'self' data:` le-ar bloca oricum): rămâne `<img alt>` fără `src`.
+  assert.ok(!out.includes('exemplu.ro/p.png'), out);
 });
 
 test('etichetele de conținut permise (tabel, listă, citat, cod, sup) rămân', () => {
@@ -120,18 +130,34 @@ test('schema: lista de etichete și protocoalele din decizie', () => {
     [...MARKDOWN_SCHEMA.tagNames].sort(),
     'p br hr strong em del a ul ol li blockquote h2 h3 h4 table thead tbody tr th td img code pre sup'.split(' ').sort(),
   );
-  assert.deepEqual(MARKDOWN_SCHEMA.protocols, { href: ['http', 'https', 'mailto', 'tel'], src: ['http', 'https'] });
+  assert.deepEqual(MARKDOWN_SCHEMA.protocols, { href: ['http', 'https', 'mailto', 'tel'], src: ['md-fara-protocol'] });
   assert.equal(MARKDOWN_SCHEMA.clobberPrefix, 'md-');
+  assert.ok(MARKDOWN_SCHEMA.clobber.includes('id'), '`id` e în clobber (prefixat)');
   assert.deepEqual(MARKDOWN_SCHEMA.strip, ['script', 'style']);
-  assert.equal(MARKDOWN_SCHEMA.attributes['*'], undefined, 'fără atribute globale (class/style/id)');
+  // Lista completă de atribute: fără `*` (class/style/id liber), `id` doar pe h2–h4.
+  assert.deepEqual(MARKDOWN_SCHEMA.attributes, {
+    a: ['href', 'title'],
+    img: ['src', 'alt', 'title', 'width', 'height'],
+    th: ['align'],
+    td: ['align'],
+    h2: ['id'],
+    h3: ['id'],
+    h4: ['id'],
+  });
 });
 
 // --- pipeline real: același procesor ca Astro, aceleași opțiuni ca astro.config.mjs --------------------------------------------
 
-const render = async (markdown) => {
-  const processor = await createMarkdownProcessor(MARKDOWN_OPTIONS);
-  return (await processor.render(markdown)).code;
-};
+// Ca în content-layer.js al Astro: `markdown.processor.createRenderer({ image, syntaxHighlight, shikiConfig, gfm, smartypants })`.
+const rendererPromise = config.markdown.processor.createRenderer({
+  image: config.image,
+  syntaxHighlight: config.markdown.syntaxHighlight,
+  shikiConfig: config.markdown.shikiConfig,
+  gfm: config.markdown.gfm,
+  smartypants: config.markdown.smartypants,
+});
+const renderFull = async (markdown) => (await rendererPromise).render(markdown, { frontmatter: {} });
+const render = async (markdown) => (await renderFull(markdown)).code;
 
 const HOSTIL = [
   '# Titlu\n',
@@ -171,10 +197,10 @@ test('pipeline real: markdown legitim rămâne (tabel, linkuri, listă, strong, 
       '| A | B |\n| :- | -: |\n| 1 | 2 |\n',
       '> citat\n',
       '```\ncod simplu\n```\n',
-      '![Poză](https://exemplu.ro/p.png)\n',
+      '![Poză](/imagini/p.png)\n',
     ].join('\n'),
   );
-  for (const fragment of ['<h2', '<strong>bold</strong>', '<em>italic</em>', 'href="https://exemplu.ro/a"', 'href="mailto:office@exemplu.ro"', 'href="tel:+40700000000"', '<ul>', '<ol>', '<table>', '<th align="left">', '<td align="right">', '<blockquote>', '<pre><code>', 'src="https://exemplu.ro/p.png"']) {
+  for (const fragment of ['<h2', '<strong>bold</strong>', '<em>italic</em>', 'href="https://exemplu.ro/a"', 'href="mailto:office@exemplu.ro"', 'href="tel:+40700000000"', '<ul>', '<ol>', '<table>', '<th align="left">', '<td align="right">', '<blockquote>', '<pre><code>', 'src="/imagini/p.png"']) {
     assert.ok(html.includes(fragment), `lipsește ${fragment}:\n${html}`);
   }
   assert.ok(!/\sclass=/.test(html), html);
@@ -192,6 +218,42 @@ test('config: rehype-sanitize e ULTIMUL plugin rehype și HTML-ul brut e oprit',
   assert.ok(Array.isArray(last), 'ultimul plugin are opțiuni');
   assert.equal(last[0], rehypeSanitize);
   assert.equal(last[1], MARKDOWN_SCHEMA);
+  // Lista albă de pluginuri: id-urile de titluri (înaintea sanitizării) și sanitizarea; orice altceva cere review.
+  assert.deepEqual(rehypePlugins.slice(0, -1), [rehypeMarkdownHeadingIds]);
   // Nimic altceva de config nu poate fi adăugat după el din greșeală pe calea veche.
   assert.deepEqual(config.markdown.rehypePlugins ?? [], []);
+});
+
+// --- id-uri de titluri, prefixate --------------------------------------------------------------------------------------------
+
+test('pipeline real: titlurile primesc `id="md-…"` și `headings[].slug` are prefixul', async () => {
+  const { code, metadata } = await renderFull('## Form success\n\n### Turnstile\n\n#### Aplica\n\n## Capture form\n\n## Aplica\n');
+  assert.deepEqual(
+    [...code.matchAll(/<h([234]) id="([^"]*)"/g)].map((m) => m[2]),
+    ['md-form-success', 'md-turnstile', 'md-aplica', 'md-capture-form', 'md-aplica-1'],
+    code,
+  );
+  assert.ok(!/\sid="(?!md-)/.test(code), code);
+  assert.deepEqual(metadata.headings.map((h) => h.slug), ['md-form-success', 'md-turnstile', 'md-aplica', 'md-capture-form', 'md-aplica-1']);
+});
+
+test('pipeline real: id-urile sunt unice per document și slugger-ul nu se păstrează între documente', async () => {
+  const a = await render('## Aplica\n\n## Aplica\n');
+  const b = await render('## Aplica\n');
+  assert.deepEqual([...a.matchAll(/ id="([^"]*)"/g)].map((m) => m[1]), ['md-aplica', 'md-aplica-1']);
+  assert.deepEqual([...b.matchAll(/ id="([^"]*)"/g)].map((m) => m[1]), ['md-aplica']);
+});
+
+test('pipeline real: imaginea externă pierde `src`; cea relativă rămâne', async () => {
+  const html = await render('![x](https://exemplu.ro/p.png) ![y](/imagini/y.png)');
+  assert.ok(!html.includes('exemplu.ro'), html);
+  assert.ok(html.includes('src="/imagini/y.png"'), html);
+});
+
+test('niciun id static din src/**/*.astro nu începe cu `md-` (spațiul de nume al markdown-ului)', () => {
+  const walk = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.astro') ? [join(dir, e.name)] : []));
+  const src = fileURLToPath(new URL('../src/', import.meta.url));
+  const found = walk(src).filter((f) => /\bid\s*=\s*["'{`]\s*md-/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(found, []);
 });

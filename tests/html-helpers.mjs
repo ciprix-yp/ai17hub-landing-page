@@ -134,6 +134,15 @@ export function htmlSecurityProblems(html, file = 'pagina') {
   return problems;
 }
 
+/** Valorile `id` care apar de mai multe ori într-o pagină (fără comentarii și fără conținutul scripturilor). */
+export function duplicateIds(html) {
+  const markup = stripElements(stripHtmlComments(html), ['script']);
+  const seen = new Set();
+  const dup = new Set();
+  for (const id of attrValues(markup, 'id')) (seen.has(id) ? dup : seen).add(id);
+  return [...dup];
+}
+
 /** Adevărat dacă un `href`/`src` din `html` are exact originea și calea cerute (URL parsat, nu subșir). */
 export function hasLink(html, attribute, origin, pathname) {
   return attrValues(html, attribute).some((value) => {

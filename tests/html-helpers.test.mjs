@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attrValues, decodeEntities, hasLink, htmlSecurityProblems, mentionsHost, stripElements, stripHtmlComments } from './html-helpers.mjs';
+import { attrValues, decodeEntities, duplicateIds, hasLink, htmlSecurityProblems, mentionsHost, stripElements, stripHtmlComments } from './html-helpers.mjs';
 
 test('stripElements: majuscule, închideri atipice, conținut cu <, neînchis, fără reasamblare', () => {
   const strip = (h) => stripElements(h, ['script', 'style']);
@@ -69,4 +69,9 @@ test('htmlSecurityProblems: scripturi JSON și /_astro/*.js trec; restul, on*=, 
     const problems = htmlSecurityProblems(html, 'p.html');
     assert.ok(problems.length > 0 && problems.every((p) => p.startsWith('p.html: ')) && expected.test(problems.join('\n')), `${html} -> ${problems}`);
   }
+});
+
+test('duplicateIds: id repetat e prins; id-urile din comentarii și din scripturi nu contează', () => {
+  assert.deepEqual(duplicateIds('<h2 id="a">x</h2><p id="b"></p><h2 id="a"></h2>'), ['a']);
+  assert.deepEqual(duplicateIds('<h2 id="a"></h2><!-- <p id="a"> --><script type="application/json">{"x":"<i id=\\"a\\">"}</script>'), []);
 });

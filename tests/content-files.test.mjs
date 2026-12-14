@@ -32,6 +32,39 @@ const asText = (value) => (value instanceof Date ? value.toISOString().slice(0, 
 /** Început de etichetă HTML, de comentariu, de declarație sau de instrucțiune (`<a`, `</a`, `<!--`, `<?`). */
 const RAW_HTML = /<[a-zA-Z/!?]/;
 
+/** Imaginile din corp se referă doar din `src/assets/uploads/` (cale relativă din `src/content/<colecție>/`). */
+const UPLOADS_PREFIX = '../../assets/uploads/';
+
+/**
+ * Reguli de scriere pentru corpul markdown (schema de sanitizare le taie oricum, dar un PR cu ele trebuie să pice cu
+ * mesaj clar): fără note de subsol, scheme de link cu litere mici, fără `//` la începutul unui link sau al unei imagini,
+ * fără titlu `# ` (h1 e al paginii), imagini doar din uploads. Blocurile de cod (``` sau ~~~) nu se verifică.
+ * @param {string} body corpul, fără frontmatter
+ * @returns {string[]} motivele (listă goală = corect)
+ */
+function markdownRuleProblems(body) {
+  const reasons = [];
+  const prose = [];
+  let fence = null;
+  for (const line of body.split('\n')) {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === null && marker) fence = marker[0];
+    else if (fence !== null && marker?.[0] === fence) fence = null;
+    else if (fence === null) prose.push(line);
+  }
+  const text = prose.join('\n');
+  if (/^# /m.test(text)) reasons.push('titlu `# ` (H1) în corp: începe de la `##`, H1 e titlul paginii');
+  if (/\[\^[^\]\s]+\]/.test(text)) reasons.push('notă de subsol `[^x]`: nu e permisă, scrie textul în corp');
+  for (const m of text.matchAll(/\]\(\s*<?(https?|mailto|tel):/gi)) {
+    if (m[1] !== m[1].toLowerCase()) reasons.push(`schemă de link cu majuscule („${m[1]}:”): scrie schema cu litere mici`);
+  }
+  if (/!?\[[^\]]*\]\(\s*<?\/\//.test(text)) reasons.push('link sau imagine care începe cu `//`: scrie adresa completă (https://) sau o cale care începe cu `/`');
+  for (const m of text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) {
+    if (!m[1].startsWith(UPLOADS_PREFIX)) reasons.push(`imagine „${m[1]}”: imaginile se iau doar din src/assets/uploads/ (cale „${UPLOADS_PREFIX}nume.jpg”)`);
+  }
+  return reasons;
+}
+
 /** Câmpul cu problema dintr-o eroare zod: calea întreagă, cu puncte (ex. `photos.0.alt`); `(obiectul)` la erori pe obiect. */
 const fieldOf = (issue) => (issue.path.length > 0 ? issue.path.join('.') : '(obiectul)');
 
@@ -80,6 +113,7 @@ export function contentProblems(root) {
         continue;
       }
       const data = parsed.frontmatter;
+      for (const reason of markdownRuleProblems(parsed.content)) problems.push(`${file} — ${LANG} — ${reason}`);
       const result = schemas[collection].safeParse(data);
       if (!result.success) {
         for (const issue of result.error.issues) {
@@ -267,4 +301,29 @@ test('HTML brut în corp sau în frontmatter e prins, cu numele fișierului; mar
   const bun = ro('Preț < 100 și > 50; a<3. Un [link](https://exemplu.ro), **bold**, `cod` și autolink-ul <https://exemplu.ro>.');
   const fara = withContent({ 'pages/proba.ro.md': bun.replace('<https://exemplu.ro>.', 'https://exemplu.ro.'), 'pages/proba.en.md': en }, contentProblems);
   assert.deepEqual(fara, []);
+});
+
+test('reguli de markdown: H1, note de subsol, scheme cu majuscule, `//`, imagini din afara uploads sunt prinse, cu numele fișierului', () => {
+  const ro = (body) => `---\nslug: proba\ntitle: Probă\ndescription: D\n---\n${body}\n`;
+  const en = ro('Text.').replace('slug: proba', 'slug: proba-en');
+  const verifica = (body) => withContent({ 'pages/proba.ro.md': ro(body), 'pages/proba.en.md': en }, contentProblems);
+  for (const [body, mesaj] of [
+    ['# Titlu', /H1.*începe de la `##`/],
+    ['Text[^1]\n\n[^1]: nota', /notă de subsol/],
+    ['[a](HTTP://exemplu.ro)', /scrie schema cu litere mici/],
+    ['[a](Https://exemplu.ro)', /scrie schema cu litere mici/],
+    ['[a](MAILTO:x@exemplu.ro)', /scrie schema cu litere mici/],
+    ['[a](//rau.example/x)', /începe cu `\/\/`/],
+    ['![a](//rau.example/x.png)', /începe cu `\/\/`/],
+    ['![a](https://exemplu.ro/x.png)', /doar din src\/assets\/uploads/],
+    ['![a](/imagini/x.png)', /doar din src\/assets\/uploads/],
+  ]) {
+    const problems = verifica(body);
+    assert.ok(problems.length > 0 && problems.every((p) => p.startsWith('src/content/pages/proba.ro.md — RO — ')), `${body}: ${problems}`);
+    assert.match(problems.join('\n'), mesaj, body);
+  }
+  assert.deepEqual(
+    verifica('## Titlu\n\n[a](https://exemplu.ro) [b](mailto:x@exemplu.ro) [c](tel:+40700000000) [d](/ro/contact)\n\n![ok](../../assets/uploads/x.jpg)\n\n```\n# comentariu în cod\n[^1] ![x](//y)\n```\n'),
+    [],
+  );
 });
