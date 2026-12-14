@@ -378,6 +378,18 @@ section[id] {
     opacity: 0;
     transition: none;
   }
+  /* Imaginile din conținut: cadrul rămâne în layout (aceleași dimensiuni, deci fără CLS și încărcarea lazy merge
+     normal); doar clip-path îl ascunde până la dezvăluire. Legenda apare după el. */
+  html.js-motion [data-reveal-media]:not(.is-revealed) {
+    clip-path: inset(0 0 100% 0);
+  }
+  html.js-motion [data-reveal-caption]:not(.is-revealed) {
+    opacity: 0;
+  }
+  html.js-motion [data-reveal-hairline]:not(.is-revealed) {
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
 }
 
 /* Titlurile pe rânduri și eyebrow-urile lor (motion-system.ts) ascund prin stil inline, setat din JS după split, deci

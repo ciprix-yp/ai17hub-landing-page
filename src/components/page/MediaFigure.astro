@@ -26,7 +26,7 @@ const caption = media.kind === 'render' || media.taken === undefined ? t(lang, '
 ---
 
 <figure class={`m-0 ${className}`}>
-  <div class={`${ratio} w-full overflow-hidden bg-charcoal`}>
+  <div class={`${ratio} w-full overflow-hidden bg-charcoal`} data-reveal-media={eager ? undefined : ''}>
     <Image
       src={src}
       alt={media.alt}
@@ -40,5 +40,5 @@ const caption = media.kind === 'render' || media.taken === undefined ? t(lang, '
       decoding={eager ? 'sync' : 'async'}
     />
   </div>
-  <figcaption class="font-sans text-grey-light mt-2" style="font-size: 0.8125rem; line-height: 1.4;">{caption}</figcaption>
+  <figcaption data-reveal-caption={eager ? undefined : ''} class="font-sans text-grey-light mt-2" style="font-size: 0.8125rem; line-height: 1.4;">{caption}</figcaption>
 </figure>

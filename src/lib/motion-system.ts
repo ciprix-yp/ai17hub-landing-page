@@ -6,7 +6,11 @@
 //   data-reveal-stagger[="s"]   un container; copiii cu [data-reveal-item] (sau, dacă nu există, copiii direcți) apar cu
 //                               decalaj între ei (implicit REVEAL.stagger, sau "s" secunde). Elementele care intră în
 //                               viewport împreună (un rând de carduri) apar împreună, decalat.
-//   data-reveal-y="px"          distanța de urcare, pe element sau pe containerul stagger (implicit REVEAL.y).
+//   data-reveal-preset="rows|facts"  pe containerul stagger: y, durată și decalaj din MOTION.rows / MOTION.facts.
+//   data-reveal-media           cadrul unei imagini non-eager (MediaFigure): dezvăluire prin clip-path + scale; legenda
+//                               ([data-reveal-caption], frate al cadrului) apare după ea. data-reveal-hairline: linie
+//                               fină care crește scaleX 0 -> 1 odată cu secțiunea părinte.
+//   data-reveal-y="px"        distanța de urcare, pe element sau pe containerul stagger (implicit REVEAL.y).
 //   data-reveal-lines           un titlu (h2/h3) care urcă pe rânduri dintr-o mască (GSAP SplitText, încărcat doar pe
 //                               paginile care au atributul). În același bloc (părintele titlului): [data-reveal-eyebrow]
 //                               (estompare + y) și o InfiniteLine `sync`, care se desenează ca parte din coregrafie.
@@ -53,7 +57,28 @@ export const MOTION = {
   line: { delay: 0.35, duration: 1.1 },
   /** E2: linia din hero (CSS pur, fără JS). */
   heroLine: { delay: 0.5, duration: 1.1 },
+  /**
+   * E3: imaginile din conținut (`data-reveal-media`, doar cele non-eager). Cadrul se dezvăluie de sus în jos
+   * (clip-path inset(0 0 100% 0) -> inset(0)), sensul în care se citește pagina; imaginea din cadru se așază din
+   * scale 1,14 la 1; legenda apare cu `captionDelay` secunde după pornire.
+   */
+  media: { duration: 1.1, scale: 1.14, scaleDuration: 1.6, captionDelay: 0.3, captionY: 8, captionDuration: 0.5, start: 'top 88%' },
+  /** E4: rânduri de tabel și de liste (`data-reveal-preset="rows"`). */
+  rows: { y: 16, duration: 0.55, stagger: 0.06 },
+  /** E5: banda de cifre (`data-reveal-preset="facts"`) și hairline-ul ei (`data-reveal-hairline`). */
+  facts: { y: 28, duration: 0.8, stagger: 0.12, hairlineDuration: 1.0 },
 } as const;
+
+/** Presetările cu nume ale containerelor stagger (`data-reveal-preset`). */
+const PRESETS: Record<string, { y: number; duration: number; stagger: number }> = {
+  rows: MOTION.rows,
+  facts: MOTION.facts,
+};
+
+function presetOf(el: HTMLElement): { y: number; duration: number; stagger: number } | undefined {
+  const name = el.closest<HTMLElement>('[data-reveal-preset]')?.dataset.revealPreset;
+  return name === undefined ? undefined : PRESETS[name];
+}
 
 export const MOTION_CLASS = 'js-motion';
 export const REVEALED_CLASS = 'is-revealed';
@@ -65,7 +90,7 @@ const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-
 function offsetFor(el: HTMLElement): number {
   const raw = el.dataset.revealY ?? el.closest<HTMLElement>('[data-reveal-stagger]')?.dataset.revealY;
   const parsed = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(parsed) ? parsed : REVEAL.y;
+  return Number.isFinite(parsed) ? parsed : (presetOf(el)?.y ?? REVEAL.y);
 }
 
 /**
@@ -89,14 +114,15 @@ export function initMotion(): void {
       item.dataset.revealItem = '';
     });
     const parsed = Number(group.dataset.revealStagger);
-    const stagger = group.dataset.revealStagger !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : REVEAL.stagger;
+    const stagger = group.dataset.revealStagger !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : (presetOf(group)?.stagger ?? REVEAL.stagger);
     return { items, stagger };
   });
   // Liniile din hero (data-line-hero) se desenează din CSS; cele de sub titluri (data-line-sync) fac parte din
   // coregrafia titlului. Aici rămân doar liniile cu desenare proprie la IntersectionObserver (InfiniteLine.astro).
   const lines = Array.from(document.querySelectorAll<HTMLElement>('.infinite-line-wrapper:not([data-line-hero])'));
   const titles = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-lines]'));
-  if (lines.length === 0 && titles.length === 0 && singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
+  const hasMediaOrHairline = document.querySelector('[data-reveal-media], [data-reveal-hairline]') !== null;
+  if (lines.length === 0 && titles.length === 0 && singles.length === 0 && !hasMediaOrHairline && groups.every((g) => g.items.length === 0)) return;
 
   // Ce e deja în viewport rămâne vizibil: se marchează ÎNAINTE de js-motion, deci nu trece niciodată prin opacity 0.
   const settled = (el: HTMLElement): boolean => {
@@ -109,6 +135,13 @@ export function initMotion(): void {
   });
   const pendingSingles = singles.filter((el) => !settled(el));
   const pendingGroups = groups.map(({ items, stagger }) => ({ items: items.filter((el) => !settled(el)), stagger }));
+  const pendingMedia = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-media]')).filter((el) => {
+    const pending = !settled(el);
+    // Imaginea deja în viewport rămâne întreagă, cu legenda vizibilă.
+    if (!pending) el.parentElement?.querySelector('[data-reveal-caption]')?.classList.add(REVEALED_CLASS);
+    return pending;
+  });
+  const pendingHairlines = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-hairline]')).filter((el) => !settled(el));
 
   gsap.registerPlugin(ScrollTrigger);
   const running = new Set<gsap.core.Animation>();
@@ -127,8 +160,8 @@ export function initMotion(): void {
         {
           opacity: 1,
           y: 0,
-          duration: REVEAL.duration,
-          ease: REVEAL.ease,
+          duration: presetOf(el)?.duration ?? REVEAL.duration,
+          ease: presetOf(el) === undefined ? REVEAL.ease : MOTION.ease,
           delay: i * stagger,
           // Fără transform inline după apariție: altfel :hover din CSS nu mai poate ridica cardul.
           clearProps: 'opacity,transform',
@@ -154,6 +187,47 @@ export function initMotion(): void {
     });
   });
 
+  pendingMedia.forEach((frame) => {
+    const image = frame.querySelector<HTMLElement>('img');
+    const caption = frame.parentElement?.querySelector<HTMLElement>('[data-reveal-caption]') ?? null;
+    // Starea ascunsă a cadrului (clip-path) și a legendei (opacity) vine din CSS; imaginea pornește mărită din JS.
+    if (image) gsap.set(image, { scale: MOTION.media.scale });
+    ScrollTrigger.create({
+      trigger: frame,
+      start: MOTION.media.start,
+      once: true,
+      onEnter: () => revealMedia(frame, image, caption, running),
+    });
+  });
+  pendingHairlines.forEach((line) => {
+    ScrollTrigger.create({
+      trigger: line.parentElement ?? line,
+      start: REVEAL.start,
+      once: true,
+      onEnter: () => {
+        if (isPaused()) {
+          line.classList.add(REVEALED_CLASS);
+          return;
+        }
+        const tween = gsap.fromTo(
+          line,
+          { scaleX: 0, transformOrigin: 'left center' },
+          {
+            scaleX: 1,
+            duration: MOTION.facts.hairlineDuration,
+            ease: MOTION.ease,
+            clearProps: 'transform',
+            onComplete: () => {
+              running.delete(tween);
+              line.classList.add(REVEALED_CLASS);
+            },
+          },
+        );
+        running.add(tween);
+      },
+    });
+  });
+
   // Pauza globală (WCAG 2.2.2): aparițiile în curs se termină pe loc.
   onMotionPause((paused) => {
     if (paused) Array.from(running).forEach((tween) => tween.progress(1));
@@ -173,6 +247,39 @@ export function initMotion(): void {
         titles.forEach((title) => settleHeading(headingParts(title)));
       });
   }
+}
+
+/**
+ * E3: cadrul imaginii se dezvăluie prin clip-path, imaginea se așază din scale mare, legenda apare după `captionDelay`.
+ * Fără will-change; la final se curăță clip-path și transform inline (is-revealed pune cadrul în starea normală).
+ * Pauza: tween-urile din `running` se termină pe loc; dacă pauza e deja activă la declanșare, apare instant.
+ */
+function revealMedia(frame: HTMLElement, image: HTMLElement | null, caption: HTMLElement | null, running: Set<gsap.core.Animation>): void {
+  const done = (): void => {
+    gsap.set(frame, { clearProps: 'clipPath' });
+    if (image) gsap.set(image, { clearProps: 'transform' });
+    if (caption) {
+      gsap.set(caption, { clearProps: 'opacity,transform' });
+      caption.classList.add(REVEALED_CLASS);
+    }
+    frame.classList.add(REVEALED_CLASS);
+  };
+  if (isPaused()) {
+    done();
+    return;
+  }
+  const m = MOTION.media;
+  const tl = gsap.timeline({
+    defaults: { ease: MOTION.ease },
+    onComplete: () => {
+      running.delete(tl);
+      done();
+    },
+  });
+  tl.fromTo(frame, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: m.duration }, 0);
+  if (image) tl.to(image, { scale: 1, duration: m.scaleDuration }, 0);
+  if (caption) tl.fromTo(caption, { opacity: 0, y: m.captionY }, { opacity: 1, y: 0, duration: m.captionDuration }, m.captionDelay);
+  running.add(tl);
 }
 
 interface HeadingParts {

@@ -92,7 +92,7 @@ const anchors = [...levels.map((l) => ({ id: l.id, label: l.label })), { id: 'fa
               <div class="lg:col-span-5">
                 <p class="font-sans text-sand/90 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={level.text} /></p>
                 <h3 class="font-sans font-bold text-sand mt-8" style="font-size: 1.125rem;">{t(lang, 'page.features')}</h3>
-                <ul class="list-none m-0 mt-3 border-t border-white/10">
+                <ul class="list-none m-0 mt-3 border-t border-white/10" data-reveal-stagger data-reveal-preset="rows">
                   {level.features.map((feature) => (
                     <li class="font-sans text-sand border-b border-white/10 py-3" style="font-size: 1rem; line-height: 1.5;"><Gaps text={feature} /></li>
                   ))}
@@ -126,7 +126,7 @@ const anchors = [...levels.map((l) => ({ id: l.id, label: l.label })), { id: 'fa
       <section id="facilitati" class="level-section bg-ink py-16 md:py-24" aria-labelledby="facilitati-titlu">
         <div class="section-container">
           <SectionHeading id="facilitati-titlu" title={data.facilities.title} />
-          <dl class="m-0 max-w-[68ch] border-t border-white/10">
+          <dl class="m-0 max-w-[68ch] border-t border-white/10" data-reveal-stagger data-reveal-preset="rows">
             {facilityRows.map((row) => (
               <div class="grid gap-1 sm:grid-cols-3 sm:gap-6 border-b border-white/10 py-4">
                 <dt class="font-sans font-bold text-sand" style="font-size: 1rem;">{row.label}</dt>

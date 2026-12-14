@@ -562,3 +562,96 @@ test('f6. fără JS: titluri text simplu, linia din hero se desenează din CSS, 
     await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
   }
 });
+
+// ── Motion v1: imagini cu dezvăluire (E3), rânduri în cascadă (E4), banda de cifre (E5) ───────────────────────────
+/** Cadre de imagine, imagini, legende, rânduri și hairline-uri care NU sunt în starea finală (întregi, vizibile). */
+const incompleteMedia = `(() => {
+  const q = (s) => [...document.querySelectorAll(s)];
+  return {
+    frames: q('[data-reveal-media]').filter((f) => getComputedStyle(f).clipPath !== 'none').length,
+    images: q('[data-reveal-media] img').filter((i) => getComputedStyle(i).transform !== 'none').length,
+    captions: q('[data-reveal-caption]').filter((c) => getComputedStyle(c).opacity !== '1').length,
+    rows: q('[data-reveal-preset] > *').filter((r) => getComputedStyle(r).opacity !== '1' || getComputedStyle(r).transform !== 'none').length,
+    hairlines: q('[data-reveal-hairline]').filter((h) => getComputedStyle(h).transform !== 'none').length,
+  };
+})()`;
+const MEDIA_DONE = { frames: 0, images: 0, captions: 0, rows: 0, hairlines: 0 };
+
+test('f7a. E3-E5 la tipărire, cu reduced-motion și fără JS: imagini întregi, rânduri vizibile, hairline desenat', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  const pages = [...DRAFT_PAGES, '/'];
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    for (const path of pages) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path}: tipărire`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    for (const path of pages) {
+      await open(path, 390, 844);
+      await sleep(500);
+      assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path}: reduced-motion`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    for (const path of pages) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      const r = await cdp.send('Runtime.evaluate', { expression: `JSON.stringify(${incompleteMedia})`, returnByValue: true });
+      assert.deepEqual(JSON.parse(r.result.value), MEDIA_DONE, `${path}: fără JS`);
+    }
+  } finally {
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+});
+
+test('f7b. E3-E5 cu pauza apăsată: la derulare totul e instant întreg, iar imaginile lazy se încarcă', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const path of DRAFT_PAGES) {
+    await open(path, 1440, 900);
+    await evaluate(`document.getElementById('motion-toggle').click()`);
+    await sleep(100);
+    await scrollThrough(250, 120);
+    assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path}: pauză`);
+  }
+});
+
+test('f7c. E3-E5 la scroll normal: starea ascunsă există înainte, la final totul e întreg, imaginile lazy apar, CLS mic, transform pe <tr>', { timeout: 240_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of DRAFT_PAGES) {
+      await open(path, w, h);
+      await sleep(700);
+      const before = await evaluate(incompleteMedia);
+      assert.ok(before.frames > 0 || before.rows > 0, `${path} @${w}: nimic de dezvăluit sub pliu (testul n-ar avea sens): ${JSON.stringify(before)}`);
+      await scrollThrough(250, 160);
+      await sleep(2200); // 1,6 s scale + coadă
+      assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path} @${w}: după scroll`);
+      const broken = await evaluate(`[...document.querySelectorAll('[data-reveal-media] img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length`);
+      assert.equal(broken, 0, `${path} @${w}: imagini lazy neîncărcate sub clip-path`);
+      const m = await evaluate('window.__motion');
+      assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+    }
+  }
+});
+
+test('f7d. rânduri: <tr> primește transform în timpul apariției (Chromium) și ajunge la repaus', { timeout: 120_000 }, async (t) => {
+  if (!needDraftPages(t) || !DRAFT_PAGES.includes('/incubare/')) return;
+  await open('/incubare/', 1440, 900);
+  await sleep(500);
+  await evaluate(`document.querySelector('.pkg-table').scrollIntoView({ block: 'start' })`);
+  await sleep(250);
+  const mid = await evaluate(`[...document.querySelectorAll('.pkg-table tbody tr')].map((r) => getComputedStyle(r).transform + '|' + getComputedStyle(r).opacity)`);
+  assert.ok(mid.some((s) => !s.startsWith('none|1')), `rândurile nu se animă: ${JSON.stringify(mid)}`);
+  await sleep(1500);
+  assert.equal(await evaluate(`[...document.querySelectorAll('.pkg-table tbody tr')].filter((r) => getComputedStyle(r).transform !== 'none' || getComputedStyle(r).opacity !== '1').length`), 0);
+});
