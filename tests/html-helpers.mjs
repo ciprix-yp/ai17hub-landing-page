@@ -104,6 +104,45 @@ export function mentionsHost(text, host) {
   return hostTokens(text).some((token) => token === wanted || token.slice(-suffix.length) === suffix);
 }
 
+/** `<script>` permis în output: date JSON (`application/ld+json`, `application/json`) sau fișier propriu `/_astro/*.js`. */
+const JSON_SCRIPT_TYPES = new Set(['application/ld+json', 'application/json']);
+const OWN_SCRIPT_SRC = /^\/_astro\/[\w.@-]+\.js$/;
+
+/**
+ * Probleme de securitate într-o pagină generată (listă goală = curată): `<script>` care nu e JSON și nici
+ * `/_astro/*.js`, atribute `on*=`, `javascript:`, `<iframe`. Comentariile nu se iau în seamă (nu se execută).
+ * @param {string} html conținutul paginii
+ * @param {string} [file] numele paginii, pentru mesaje
+ */
+export function htmlSecurityProblems(html, file = 'pagina') {
+  const problems = [];
+  const page = stripHtmlComments(html);
+  for (const tag of page.matchAll(/<script\b[^>]*>/gi)) {
+    const attrs = Object.fromEntries(Array.from(tag[0].matchAll(/\s([\w:-]+)="([^"]*)"/g), (m) => [m[1].toLowerCase(), m[2]]));
+    const { type: rawType, src } = attrs;
+    const type = rawType?.toLowerCase();
+    const ok = (type !== undefined && JSON_SCRIPT_TYPES.has(type)) || (src !== undefined && OWN_SCRIPT_SRC.test(src));
+    if (!ok) problems.push(`${file}: <script nepermis (${tag[0].slice(0, 80)})`);
+  }
+  // Scripturile au fost verificate mai sus; conținutul lor (JSON) nu mai intră în căutările de mai jos.
+  const markup = stripElements(page, ['script']);
+  for (const tag of markup.matchAll(/<[a-zA-Z][^>]*>/g)) {
+    if (/[\s"'/]on[a-z]+\s*=/i.test(tag[0])) problems.push(`${file}: atribut on*= (${tag[0].slice(0, 80)})`);
+  }
+  if (/javascript:/i.test(markup)) problems.push(`${file}: javascript:`);
+  if (/<iframe/i.test(markup)) problems.push(`${file}: <iframe`);
+  return problems;
+}
+
+/** Valorile `id` care apar de mai multe ori într-o pagină (fără comentarii și fără conținutul scripturilor). */
+export function duplicateIds(html) {
+  const markup = stripElements(stripHtmlComments(html), ['script']);
+  const seen = new Set();
+  const dup = new Set();
+  for (const id of attrValues(markup, 'id')) (seen.has(id) ? dup : seen).add(id);
+  return [...dup];
+}
+
 /** Adevărat dacă un `href`/`src` din `html` are exact originea și calea cerute (URL parsat, nu subșir). */
 export function hasLink(html, attribute, origin, pathname) {
   return attrValues(html, attribute).some((value) => {

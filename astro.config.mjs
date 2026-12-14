@@ -1,16 +1,23 @@
 import { existsSync } from 'node:fs';
 import { rename, rmdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import { unified } from '@astrojs/markdown-remark';
 
-import { ROUTE_KEYS, isDynamicRoute, isLive, pathFor } from './src/i18n/routes.ts';
-import { resolveStage } from './src/lib/site-stage.js';
-import { cmsAdminIntegration } from './scripts/cms-admin-integration.mjs';
+import { fileURLToPath } from 'node:url';
+import { ROUTE_KEYS, isDynamicRoute, isLive, keyForPath, pathFor } from './src/i18n/routes.ts';
+import { resolveStage, resolveDraftPages } from './src/lib/site-stage.js';
+import { cmsAdminIntegration, writeNoindex } from './scripts/cms-admin-integration.mjs';
+import { dropOrphanAssets } from './src/lib/drop-orphan-assets.js';
+import { MARKDOWN_OPTIONS } from './src/lib/markdown-options.js';
 
 // Etapa (production | preview): PUBLIC_SITE_STAGE explicit, altfel din CF_PAGES_BRANCH (cms-sandbox => preview).
 // O valoare necunoscuta opreste build-ul (fail-closed).
 const STAGE = resolveStage(process.env);
+// Paginile `preview` (rute cu starea `preview`) se construiesc doar cu „drafts” (fail-closed, vezi site-stage.js).
+const DRAFTS = resolveDraftPages(process.env);
 
 // Perechile RO ↔ EN (azi paginile legale; unele au slug-uri diferite, deci integrarea sitemap, care potrivește după
 // cale fără prefixul de limbă, nu le leagă singură). Se deduc din harta `src/i18n/routes.ts`: chei statice `live` în
@@ -30,13 +37,24 @@ export default defineConfig({
   // Astro 7 compression drops spaces between words and inline elements
   // (visible in innerText); keep the markup whitespace as authored.
   compressHTML: false,
+  // Markdown din colecții (editat din Decap): fără HTML brut, cu rehype-sanitize ultimul (src/lib/markdown-options.js).
+  // În Astro 7 procesorul implicit e Sätteri, care nu rulează pluginuri rehype; sanitizarea cere procesorul `unified`.
+  markdown: {
+    syntaxHighlight: MARKDOWN_OPTIONS.syntaxHighlight,
+    processor: unified({
+      remarkRehype: MARKDOWN_OPTIONS.remarkRehype,
+      rehypePlugins: MARKDOWN_OPTIONS.rehypePlugins,
+    }),
+  },
   integrations: [
     sitemap({
       // hreflang alternate (xhtml:link) între /… și /en/… ; fără pagini /en/ (EN închis) nu apare nimic.
       i18n: { defaultLocale: 'ro', locales: { ro: 'ro', en: 'en' } },
-      // Paginile 404 (RO și EN) nu intră în sitemap.
+      // Paginile 404 (RO și EN) și orice pagină a unei rute care nu e `live` (preview, planned) nu intră în sitemap.
       filter: (page) => {
         if (/\/404\/?$/.test(page)) return false;
+        const match = keyForPath(new URL(page).pathname);
+        if (match !== null && !isLive(match.key, match.lang)) return false;
         emitted.add(page);
         return true;
       },
@@ -62,6 +80,30 @@ export default defineConfig({
           if (!existsSync(from)) return;
           await rename(from, new URL('en/404.html', dir));
           await rmdir(new URL('en/404/', dir));
+        },
+      },
+    },
+    // A doua plasă pentru build-urile cu paginile `preview`: `X-Robots-Tag: noindex` pe tot dist-ul (preview-urile Pages
+    // îl primesc și de la Cloudflare). `writeNoindex` e idempotent: integrarea `cms-admin` (etapa preview) nu dublează blocul.
+    // `check:deploy` respinge oricum un astfel de dist în producție.
+    {
+      name: 'draft-pages-noindex',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          if (DRAFTS) await writeNoindex(fileURLToPath(dir));
+        },
+      },
+    },
+    // Fără „drafts” rutele Incubare/Spații nu generează nimic, dar Astro tot emite CSS-ul și scriptul componentelor lor
+    // (`dist/_astro/IncubationPage.*` etc.), pe care nu le referă nicio pagină. Ștergem generic orice .css/.js nereferit
+    // (src/lib/drop-orphan-assets.js), nu după nume: un fișier referit de o pagină live rămâne.
+    {
+      name: 'drop-orphan-assets',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          if (DRAFTS) return;
+          const dist = fileURLToPath(dir);
+          if (existsSync(join(dist, '_astro'))) dropOrphanAssets(dist);
         },
       },
     },

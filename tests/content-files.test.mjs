@@ -6,12 +6,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'astro/zod';
 import { parseFrontmatter } from 'astro/markdown';
 import { COLLECTIONS, makeSchemas } from '../src/lib/content-schemas.ts';
-import { keyFromFilePath, langFromFilePath, validateContent } from '../src/lib/content-validate.ts';
+import { entryInfo } from '../src/lib/content-entry.ts';
+import { keyFromFilePath, langFromFilePath, PAGE_COLLECTIONS, validateContent } from '../src/lib/content-validate.ts';
+import { ROUTES } from '../src/i18n/routes.ts';
+
+/** Starea reală a rutelor (implicit din `ROUTES`); `contentProblems` o primește ca parametru pentru teste cu hartă sintetică. */
+const statusOf = (key, lang) => ROUTES[key]?.[lang].status;
 
 const CONTENT_ROOT = fileURLToPath(new URL('../src/content/', import.meta.url));
 // `image()` din Astro nu rulează în node --test: înlocuitor care acceptă un string (calea).
@@ -26,8 +31,61 @@ function requiredFields(collection) {
   return new Set(Object.keys(shape).filter((name) => !shape[name].safeParse(undefined).success));
 }
 
-/** Data ca `AAAA-LL-ZZ` (YAML nequotat produce `Date`), restul ca text; identic cu paritatea de la build. */
-const asText = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
+/** Început de etichetă HTML, de comentariu, de declarație sau de instrucțiune (`<a`, `</a`, `<!--`, `<?`). */
+const RAW_HTML = /<[a-zA-Z/!?]/;
+
+/** Imaginile din corp se referă doar din `src/assets/uploads/` (cale relativă din `src/content/<colecție>/`). */
+const UPLOADS_PREFIX = '../../assets/uploads/';
+
+/**
+ * Reguli de scriere pentru corpul markdown (schema de sanitizare le taie oricum, dar un PR cu ele trebuie să pice cu
+ * mesaj clar): fără note de subsol, scheme de link cu litere mici, fără `//` la începutul unui link sau al unei imagini,
+ * fără titlu `# ` (h1 e al paginii), imagini doar din uploads. Blocurile de cod (``` sau ~~~) nu se verifică.
+ * @param {string} body corpul, fără frontmatter
+ * @returns {string[]} motivele (listă goală = corect)
+ */
+function markdownRuleProblems(body) {
+  const reasons = [];
+  const prose = [];
+  let fence = null;
+  for (const line of body.split('\n')) {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === null && marker) fence = marker[0];
+    else if (fence !== null && marker?.[0] === fence) fence = null;
+    else if (fence === null) prose.push(line);
+  }
+  const text = prose.join('\n');
+  if (/^# /m.test(text)) reasons.push('titlu `# ` (H1) în corp: începe de la `##`, H1 e titlul paginii');
+  if (/\[\^[^\]\s]+\]/.test(text)) reasons.push('notă de subsol `[^x]`: nu e permisă, scrie textul în corp');
+  for (const m of text.matchAll(/\]\(\s*<?(https?|mailto|tel):/gi)) {
+    if (m[1] !== m[1].toLowerCase()) reasons.push(`schemă de link cu majuscule („${m[1]}:”): scrie schema cu litere mici`);
+  }
+  for (const m of text.matchAll(/(!?)\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) {
+    const isImage = m[1] === '!';
+    const url = decodeEntities(m[2]);
+    if (url.startsWith('//')) {
+      reasons.push(`${isImage ? 'imagine' : 'link'} care începe cu \`//\` („${m[2]}”): scrie ${isImage ? `o cale din src/assets/uploads/ („${UPLOADS_PREFIX}nume.jpg”)` : 'adresa completă (https://) sau o cale care începe cu `/`'}`);
+    } else if (isImage && !isUploadsPath(url)) {
+      reasons.push(`imagine „${m[2]}”: imaginile se iau doar din src/assets/uploads/ (cale „${UPLOADS_PREFIX}nume.jpg”), fără \`..\` după prefix`);
+    }
+  }
+  return reasons;
+}
+
+/** Entitățile HTML numerice și `&sol;` din adresa unui link, ca `&#47;&#47;` să fie citit ca `//` (cum îl vede parserul). */
+function decodeEntities(url) {
+  return url
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replaceAll('&sol;', '/');
+}
+
+/** Calea normalizată rămâne sub `src/assets/uploads/` (respinge `..` după prefix) și arată spre un fișier. */
+function isUploadsPath(url) {
+  if (!url.startsWith(UPLOADS_PREFIX)) return false;
+  const normalized = posix.normalize(url);
+  return normalized.startsWith(UPLOADS_PREFIX) && normalized.length > UPLOADS_PREFIX.length;
+}
 
 /** Câmpul cu problema dintr-o eroare zod: calea întreagă, cu puncte (ex. `photos.0.alt`); `(obiectul)` la erori pe obiect. */
 const fieldOf = (issue) => (issue.path.length > 0 ? issue.path.join('.') : '(obiectul)');
@@ -35,8 +93,9 @@ const fieldOf = (issue) => (issue.path.length > 0 ? issue.path.join('.') : '(obi
 /**
  * Toate problemele conținutului de sub `root`, ca texte `fișier — LIMBĂ — câmp: motiv` (listă goală = valid).
  * @param {string} root directorul `content/` (cu un subdirector pe colecție)
+ * @param {(key: string, lang: 'ro' | 'en') => string | undefined} [statusFn] starea rutelor (implicit harta reală)
  */
-export function contentProblems(root) {
+export function contentProblems(root, statusFn = statusOf) {
   const problems = [];
   const entries = [];
   /** Fișierele cu YAML stricat: lipsesc din `entries`, deci „lipsește perechea” ar dubla mesajul real. */
@@ -62,15 +121,22 @@ export function contentProblems(root) {
         continue;
       }
       const LANG = lang.toUpperCase();
+      const raw = readFileSync(join(root, collection, name), 'utf8');
+      // HTML brut în frontmatter sau în corp: sanitizarea de la randare e a doua linie de apărare, aici se oprește din PR.
+      const html = RAW_HTML.exec(raw);
+      if (html) {
+        problems.push(`${file} — ${LANG} — HTML brut (${JSON.stringify(raw.slice(html.index, html.index + 30))}), interzis în conținut; scrie markdown`);
+      }
       let parsed;
       try {
-        parsed = parseFrontmatter(readFileSync(join(root, collection, name), 'utf8'));
+        parsed = parseFrontmatter(raw);
       } catch (error) {
         problems.push(`${file} — ${LANG} — frontmatter YAML invalid: ${String(error.message).split('\n')[0]}`);
         unreadable.push(`${collection}/${name}`);
         continue;
       }
       const data = parsed.frontmatter;
+      for (const reason of markdownRuleProblems(parsed.content)) problems.push(`${file} — ${LANG} — ${reason}`);
       const result = schemas[collection].safeParse(data);
       if (!result.success) {
         for (const issue of result.error.issues) {
@@ -89,18 +155,14 @@ export function contentProblems(root) {
       if (BODY_REQUIRED.has(collection) && parsed.content.trim() === '') {
         problems.push(`${file} — ${LANG} — câmpul „body”: câmp obligatoriu, lipsește (conținutul paginii e gol)`);
       }
-      const photos = Array.isArray(data.photos) ? data.photos.map((p) => String(p?.image ?? '')) : [];
-      entries.push({
-        collection,
-        key,
-        lang,
-        slug: asText(data.slug),
-        ...(collection === 'archive' ? { parity: { kind: asText(data.kind), date: asText(data.date), photos: photos.join(' | ') } } : {}),
-      });
+      if (Object.hasOwn(PAGE_COLLECTIONS, collection) && parsed.content.trim() !== '') {
+        problems.push(`${file} — ${LANG} — corp markdown interzis: textul paginii stă doar în frontmatter, în câmpuri structurate`);
+      }
+      entries.push(entryInfo(collection, name, data));
     }
   }
-  // Perechea ro/en, slug-uri duplicate, slug-ul din harta de rute, câmpuri identice între limbi (la `archive`).
-  for (const message of validateContent(entries)) {
+  // Perechea ro/en, slug-uri duplicate, slug-ul din harta de rute, câmpuri identice între limbi (`archive`, paginile din PAGE_COLLECTIONS).
+  for (const message of validateContent(entries, statusFn)) {
     const skip =
       unreadable.some((file) => message.startsWith(`${file}:`)) ||
       slugReported.some((file) => message.startsWith(`${file}: slug „`) && message.includes('” invalid'));
@@ -236,4 +298,84 @@ test('câmp gol: „obligatoriu” doar dacă schema îl cere; la unul opțional
   assert.match(text, /packages\/p\.ro\.md — RO — câmpul „price”: câmp obligatoriu, lipsește/);
   assert.match(text, /packages\/p\.en\.md — EN — câmpul „priceMax”: câmp gol \(șterge-l dacă e opțional\)/);
   assert.match(text, /partners\/q\.ro\.md — RO — câmpul „url”: câmp gol \(șterge-l dacă e opțional\)/);
+});
+
+// --- HTML brut în conținut (frontmatter + corp) ------------------------------------------------------------------------------
+
+test('HTML brut în corp sau în frontmatter e prins, cu numele fișierului; markdown-ul obișnuit și `<` izolat trec', () => {
+  const ro = (body, extra = '') => `---\nslug: proba\ntitle: Probă\ndescription: D\n${extra}---\n${body}\n`;
+  const en = ro('Text.').replace('slug: proba', 'slug: proba-en');
+  for (const [nume, body, extra] of [
+    ['script', 'Salut <script>alert(1)</script>', ''],
+    ['iframe', '<iframe src="x"></iframe>', ''],
+    ['atribut on*', '<img src=x onerror=alert(1)>', ''],
+    ['comentariu', 'Text <!-- ascuns -->', ''],
+    ['instrucțiune', '<?php echo 1 ?>', ''],
+    ['etichetă de închidere', 'text </div>', ''],
+    ['în frontmatter', 'Text.', 'summary: "<b>gros</b>"\n'],
+  ]) {
+    const problems = withContent({ 'pages/proba.ro.md': ro(body, extra), 'pages/proba.en.md': en }, contentProblems);
+    assert.ok(problems.some((p) => p.startsWith('src/content/pages/proba.ro.md — RO — HTML brut')), `${nume}: ${problems.join('\n')}`);
+  }
+  const bun = ro('Preț < 100 și > 50; a<3. Un [link](https://exemplu.ro), **bold**, `cod` și autolink-ul <https://exemplu.ro>.');
+  const fara = withContent({ 'pages/proba.ro.md': bun.replace('<https://exemplu.ro>.', 'https://exemplu.ro.'), 'pages/proba.en.md': en }, contentProblems);
+  assert.deepEqual(fara, []);
+});
+
+test('reguli de markdown: H1, note de subsol, scheme cu majuscule, `//`, imagini din afara uploads sunt prinse, cu numele fișierului', () => {
+  const ro = (body) => `---\nslug: proba\ntitle: Probă\ndescription: D\n---\n${body}\n`;
+  const en = ro('Text.').replace('slug: proba', 'slug: proba-en');
+  const verifica = (body) => withContent({ 'pages/proba.ro.md': ro(body), 'pages/proba.en.md': en }, contentProblems);
+  for (const [body, mesaj] of [
+    ['# Titlu', /H1.*începe de la `##`/],
+    ['Text[^1]\n\n[^1]: nota', /notă de subsol/],
+    ['[a](HTTP://exemplu.ro)', /scrie schema cu litere mici/],
+    ['[a](Https://exemplu.ro)', /scrie schema cu litere mici/],
+    ['[a](MAILTO:x@exemplu.ro)', /scrie schema cu litere mici/],
+    ['[a](//rau.example/x)', /link care începe cu `\/\/`/],
+    ['[a](&#47;&#47;rau.example/x)', /link care începe cu `\/\/`/],
+    ['![a](//rau.example/x.png)', /imagine care începe cu `\/\/`/],
+    ['![a](&#47;&#47;rau.example/x.png)', /imagine care începe cu `\/\/`/],
+    ['![a](&#x2f;&#x2F;rau.example/x.png)', /imagine care începe cu `\/\/`/],
+    ['![a](https://exemplu.ro/x.png)', /doar din src\/assets\/uploads/],
+    ['![a](/imagini/x.png)', /doar din src\/assets\/uploads/],
+    ['![a](../../assets/uploads/../x.png)', /doar din src\/assets\/uploads/],
+    ['![a](../../assets/uploads/a/../../../secret.png)', /doar din src\/assets\/uploads/],
+    ['![a](../../assets/uploads/)', /doar din src\/assets\/uploads/],
+  ]) {
+    const problems = verifica(body);
+    assert.ok(problems.length > 0 && problems.every((p) => p.startsWith('src/content/pages/proba.ro.md — RO — ')), `${body}: ${problems}`);
+    assert.match(problems.join('\n'), mesaj, body);
+  }
+  assert.deepEqual(
+    verifica('## Titlu\n\n[a](https://exemplu.ro) [b](mailto:x@exemplu.ro) [c](tel:+40700000000) [d](/ro/contact)\n\n![ok](../../assets/uploads/x.jpg)\n\n```\n# comentariu în cod\n[^1] ![x](//y)\n```\n'),
+    [],
+  );
+});
+
+// --- colecțiile de pagini (Incubare, Spații): fără corp, cu stare de rută injectabilă ------------------------------------------
+
+test('paginile din PAGE_COLLECTIONS: corpul markdown e interzis, iar câmpurile necunoscute (slug) sunt prinse de schemă', () => {
+  const real = (lang) => readFileSync(new URL(`../src/content/incubation-page/incubation.${lang}.md`, import.meta.url), 'utf8');
+  const problems = withContent(
+    {
+      'incubation-page/incubation.ro.md': `${real('ro')}Text în plus.\n`,
+      'incubation-page/incubation.en.md': real('en').replace('---\ntitle:', '---\nslug: incubation\ntitle:'),
+    },
+    contentProblems,
+  );
+  const text = problems.join('\n');
+  assert.match(text, /incubation-page\/incubation\.ro\.md — RO — corp markdown interzis/);
+  assert.match(text, /incubation-page\/incubation\.en\.md — EN — câmpul „\(obiectul\)”: .*slug/);
+});
+
+test('paginile din PAGE_COLLECTIONS: o rută live cu placeholder-e în conținut e prinsă, cu fișier și limbă', () => {
+  const files = Object.fromEntries(
+    ['ro', 'en'].map((lang) => [`incubation-page/incubation.${lang}.md`, readFileSync(new URL(`../src/content/incubation-page/incubation.${lang}.md`, import.meta.url), 'utf8')]),
+  );
+  assert.deepEqual(withContent(files, contentProblems), [], 'harta reală: preview');
+  const live = withContent(files, (root) => contentProblems(root, () => 'live'));
+  assert.equal(live.length, 2, live.join('\n'));
+  assert.match(live.join('\n'), /src\/content\/incubation-page\/incubation\.ro\.md: ruta „incubation” e live în RO/);
+  assert.match(live.join('\n'), /src\/content\/incubation-page\/incubation\.en\.md: ruta „incubation” e live în EN/);
 });

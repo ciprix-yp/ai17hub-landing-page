@@ -1,0 +1,14 @@
+---
+// Ruta paginii Incubare (RO), într-un fișier propriu (vezi explicația din `src/pages/spatii/[...p].astro`): fără „drafts”
+// nu generează nimic și nu leagă CSS/JS de paginile existente.
+import IncubationPage from '../../components/IncubationPage.astro';
+import { builtRoutes } from '../../i18n/routes.ts';
+import { resolveDraftPages } from '../../lib/site-stage.js';
+
+export function getStaticPaths() {
+  const built = builtRoutes(resolveDraftPages(process.env)).some((r) => r.key === 'incubation' && r.lang === 'ro');
+  return built ? [{ params: { p: undefined } }] : [];
+}
+---
+
+<IncubationPage lang="ro" />

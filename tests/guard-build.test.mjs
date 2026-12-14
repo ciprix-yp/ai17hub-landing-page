@@ -93,6 +93,29 @@ test('matrice: pe alte branch-uri (inclusiv cms-sandbox) garda nu cere cheie si 
   }
 });
 
+test('AI17_DRAFT_PAGES: valoare necunoscuta pica oriunde, fara a afisa valoarea', () => {
+  for (const env of [{}, { CI: 'true' }, { CF_PAGES: '1', CF_PAGES_BRANCH: 'feat/x' }, prod]) {
+    const r = run({ ...env, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, AI17_DRAFT_PAGES: 'weird' });
+    assert.equal(r.code, 1, JSON.stringify(env));
+    assert.match(r.out, /AI17_DRAFT_PAGES/);
+    assert.ok(!r.out.includes('weird'), 'nu afiseaza valoarea');
+  }
+});
+
+test('AI17_DRAFT_PAGES=1 pe productia Pages (main) pica, cu mesaj fara valoare', () => {
+  const r = run({ ...prod, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, AI17_DRAFT_PAGES: '1' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /AI17_DRAFT_PAGES/);
+  assert.match(r.out, /Build oprit/);
+});
+
+test('AI17_DRAFT_PAGES=1 pe preview Pages sau local trece; =0 si gol trec peste tot', () => {
+  assert.equal(run({ CF_PAGES: '1', CF_PAGES_BRANCH: 'feat/x', AI17_DRAFT_PAGES: '1' }).code, 0, 'preview Pages');
+  assert.equal(run({ AI17_DRAFT_PAGES: '1' }).code, 0, 'local');
+  assert.equal(run({ ...prod, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, AI17_DRAFT_PAGES: '0' }).code, 0, 'productie cu 0');
+  assert.equal(run({ ...prod, PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY, AI17_DRAFT_PAGES: '' }).code, 0, 'productie cu gol');
+});
+
 test('CF_PAGES_BRANCH=cms-sandbox fara PUBLIC_SITE_STAGE: preview, trece si fara cheie', () => {
   assert.equal(run({ CF_PAGES: '1', CF_PAGES_BRANCH: 'cms-sandbox' }).code, 0);
 });

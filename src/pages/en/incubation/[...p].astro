@@ -1,0 +1,15 @@
+---
+// Ruta paginii Incubare (EN), într-un fișier propriu (vezi `src/pages/spatii/[...p].astro`). Engleza închisă
+// (PUBLIC_EN_ENABLED=0) sau build fără „drafts” = nicio pagină.
+import IncubationPage from '../../../components/IncubationPage.astro';
+import { builtRoutes } from '../../../i18n/routes.ts';
+import { EN_ENABLED } from '../../../lib/i18n';
+import { resolveDraftPages } from '../../../lib/site-stage.js';
+
+export function getStaticPaths() {
+  const built = EN_ENABLED && builtRoutes(resolveDraftPages(process.env)).some((r) => r.key === 'incubation' && r.lang === 'en');
+  return built ? [{ params: { p: undefined } }] : [];
+}
+---
+
+<IncubationPage lang="en" />

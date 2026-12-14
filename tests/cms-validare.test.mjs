@@ -122,6 +122,7 @@ function configFields() {
   assert.ok(start >= 0, 'lipseste `fields:`');
   const blocks = [];
   for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('  - name:')) break; // urmatoarea colectie
     if (line.startsWith('      - ')) blocks.push([line.replace('      - ', '        ')]);
     else if (blocks.length > 0 && line.trim() !== '' && !line.trimStart().startsWith('#')) blocks.at(-1).push(line);
   }
@@ -235,4 +236,15 @@ test('mutație pe o COPIE a bundle-ului: un `try{` înaintea `await handler` fac
   const mutat = original.replace(/(for\(const\{handler:[\w$]+,options:[\w$]+\}of [\w$]+\)\{)(const [\w$]+=await [\w$]+\()/, '$1try{$2');
   assert.notEqual(mutat, original, 'mutația nu s-a aplicat: forma bundle-ului s-a schimbat');
   assert.doesNotMatch(mutat, INVOKE_EVENT);
+});
+
+test('paginile Incubare și Spații: title și description cerute în ambele limbi, cu limitele din schemă', () => {
+  const ok = { title: 'T'.repeat(40), description: 'D'.repeat(100) };
+  for (const collection of ['incubation-page', 'spaces-page']) {
+    assert.equal(preSave(entryOf(ok, ok, { collection })).error, undefined, collection);
+    const enFaraDescriere = preSave(entryOf(ok, { title: ok.title }, { collection }));
+    assert.match(enFaraDescriere.error?.message ?? '', /Descrierea paginii \(SEO\) — EN: câmp obligatoriu/, collection);
+    const scurt = preSave(entryOf({ ...ok, title: 'prea scurt' }, ok, { collection }));
+    assert.match(scurt.error?.message ?? '', /Titlul paginii \(SEO\) — RO: între 30 și 70 de caractere/, collection);
+  }
 });

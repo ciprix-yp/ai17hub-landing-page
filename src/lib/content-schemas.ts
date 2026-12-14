@@ -1,10 +1,12 @@
 // Schemele zod ale colecțiilor de conținut (ADR 0001). Modul pur: fără `astro:content`, ca să se poată testa cu node --test.
 //
 // `key` NU stă în frontmatter: se derivă din numele fișierului (`<key>.ro.md` / `<key>.en.md`), vezi `content-validate.ts`.
-// `slug` (tradus) stă în frontmatter, pentru că așa îl scrie Decap (ADR 0002).
+// `slug` (tradus) stă în frontmatter, pentru că așa îl scrie Decap (ADR 0002); excepție: colecțiile de pagini
+// (`incubation-page`, `spaces-page`), unde adresa vine din harta de rute (vezi `page-schemas.ts`).
 // Imaginile vin prin `image()` (furnizat de `astro:content`); testele pasează un înlocuitor.
 import { z } from 'astro/zod';
 import { ARCHIVE_KINDS, isGenericAlt, isIsoDate, isPlaceholderText } from './archive.ts';
+import { makePageSchemas } from './page-schemas.ts';
 
 /** kebab-case, litere mici ASCII, fără diacritice. */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -40,7 +42,12 @@ export function makeSchemas<I extends z.ZodType>(image: () => I) {
     description: z.string().min(1).max(300),
   };
 
+  const { incubationPage, spacesPage } = makePageSchemas(image);
+
   return {
+    // Paginile Incubare și Spații: frontmatter structurat, fără `slug` (adresa vine din `routes.ts`) și fără corp (vezi `page-schemas.ts`).
+    'incubation-page': incubationPage,
+    'spaces-page': spacesPage,
     pages: z.object({
       ...base,
       /** Imaginea Open Graph, opțională. */
@@ -121,5 +128,5 @@ export function makeSchemas<I extends z.ZodType>(image: () => I) {
   };
 }
 
-export const COLLECTIONS = ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees', 'archive'] as const;
+export const COLLECTIONS = ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees', 'archive', 'incubation-page', 'spaces-page'] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];

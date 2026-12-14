@@ -1,0 +1,16 @@
+---
+// Ruta paginii Spații (RO), într-un fișier propriu: importul static al componentei ar lega CSS-ul și JS-ul ei de o rută
+// care în producție nu generează nimic, deci paginile existente nu primesc nimic de la ea. `getStaticPaths()` ia ruta din
+// harta `src/i18n/routes.ts` prin `builtRoutes(drafts)`; fără „drafts” (producție) e goală, deci adresa nu există în dist.
+// „Drafts” se rezolvă fail-closed în `resolveDraftPages` (src/lib/site-stage.js). Rest-parametrul `p` nefolosit dă `/spatii/`.
+import SpacesPage from '../../components/SpacesPage.astro';
+import { builtRoutes } from '../../i18n/routes.ts';
+import { resolveDraftPages } from '../../lib/site-stage.js';
+
+export function getStaticPaths() {
+  const built = builtRoutes(resolveDraftPages(process.env)).some((r) => r.key === 'spaces' && r.lang === 'ro');
+  return built ? [{ params: { p: undefined } }] : [];
+}
+---
+
+<SpacesPage lang="ro" />

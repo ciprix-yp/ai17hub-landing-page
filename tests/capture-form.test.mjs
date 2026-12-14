@@ -95,3 +95,5 @@ import './events-build.mjs';
 import './awards-presence-build.mjs';
 // Build-urile pentru etapa PUBLIC_SITE_STAGE (productie curata, valoare invalida, preview), tot in serie.
 import './cms-stage-build.mjs';
+// Paginile `preview` (Incubare, Spații): absente din producție, prezente și noindex cu drafts, tot în serie.
+import './drafts-build.mjs';

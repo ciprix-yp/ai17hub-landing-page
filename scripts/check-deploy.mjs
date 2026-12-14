@@ -20,9 +20,15 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { emptyFirmFields, firmFileValues, FIRMA_SEDIU_EN } from '../src/lib/firm.js';
-import { resolveStage } from '../src/lib/site-stage.js';
+import { resolveStage, resolveDraftPages } from '../src/lib/site-stage.js';
+import { ROUTES, ROUTE_KEYS, ROUTE_LANGS, isDynamicRoute } from '../src/i18n/routes.ts';
+import { placeholderProblems } from '../src/lib/placeholders.js';
 
+// Paginile `preview` (rute cu starea `preview`, build cu „drafts”) nu au voie in artefactul de productie: opreste si
+// un mediu cu AI17_DRAFT_PAGES setat (orice valoare nevida), o ruta statica ne-`live` generata in dist/, marcajul
+// `ai17-route-status` (meta-ul pe care il pun paginile `preview`) si marcajele „de completat” din HTML/JS.
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
+const ROUTE_STATUS_MARKER = '<meta name="ai17-route-status"';
 
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 const key = (process.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim();
@@ -48,6 +54,19 @@ try {
 }
 if (stage !== 'production') {
   fail('etapa rezolvata din mediu nu e production (PUBLIC_SITE_STAGE=preview sau CF_PAGES_BRANCH pe branch-ul de sandbox CMS); un artefact de productie se construieste fara ele.');
+}
+// Paginile `preview` (drafts): variabila setata (orice valoare nevida) sau dedusa din mediu => artefactul poate avea pagini nepublicabile.
+if ((process.env.AI17_DRAFT_PAGES ?? '') !== '') {
+  fail('in mediu este setat AI17_DRAFT_PAGES; un artefact de productie se construieste fara ea.');
+}
+let draftPages;
+try {
+  draftPages = resolveDraftPages(process.env);
+} catch {
+  fail('AI17_DRAFT_PAGES are o valoare nepermisa; un artefact de productie se construieste fara ea.');
+}
+if (draftPages) {
+  fail('mediul activeaza paginile `preview` (branch de preview sau etapa preview); un artefact de productie se construieste fara ele.');
 }
 if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
 if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
@@ -89,6 +108,22 @@ if (existsSync(join(distDir, '_headers')) && /^\s*x-robots-tag\s*:/im.test(readF
   fail('dist/_headers contine o linie X-Robots-Tag: dist-ul e construit pentru sandbox (noindex); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.');
 }
 
+// Nicio ruta statica ne-`live` (preview sau planned) nu are voie sa fi generat pagina in dist/. (Dupa verificarile CMS:
+// un dist de sandbox, care are si paginile preview, pica mai intai pe urmele editorului.)
+const strayRoutes = [];
+for (const key of ROUTE_KEYS) {
+  if (isDynamicRoute(key)) continue;
+  for (const lang of ROUTE_LANGS) {
+    const { path, status } = ROUTES[key][lang];
+    if (status === 'live') continue;
+    const page = join(distDir, ...path.split('/').filter(Boolean), 'index.html');
+    if (existsSync(page)) strayRoutes.push(`${page} (${key}/${lang}, ${status})`);
+  }
+}
+if (strayRoutes.length > 0) {
+  fail(`dist/ contine pagini ale unor rute care nu sunt live (build cu paginile preview?); reconstruieste fara AI17_DRAFT_PAGES si nu pe un branch de preview:\n  ${strayRoutes.join('\n  ')}`);
+}
+
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);
 // un deploy din alt director ar publica site-ul fara formular.
 if (!existsSync(join('functions', 'api', 'lead.js'))) {
@@ -124,9 +159,21 @@ function listFiles(dir) {
   });
 }
 const unfilled = [];
+const markedPreview = [];
+const todoTexts = [];
 for (const file of listFiles(distDir)) {
-  const found = new Set(readFileSync(file, 'utf8').match(PLACEHOLDER) ?? []);
+  const text = readFileSync(file, 'utf8');
+  const found = new Set(text.match(PLACEHOLDER) ?? []);
   if (found.size > 0) unfilled.push(`${file}: ${[...found].join(' ')}`);
+  if (text.includes(ROUTE_STATUS_MARKER)) markedPreview.push(file);
+  const todo = placeholderProblems(text);
+  if (todo.length > 0) todoTexts.push(`${file}: ${todo.join(' ')}`);
+}
+if (markedPreview.length > 0) {
+  fail(`dist/ contine marcajul ai17-route-status (pagina preview scapata in artefact); reconstruieste fara AI17_DRAFT_PAGES:\n  ${markedPreview.join('\n  ')}`);
+}
+if (todoTexts.length > 0) {
+  fail(`dist/ contine texte de completat; completeaza-le in continut si reconstruieste:\n  ${todoTexts.join('\n  ')}`);
 }
 if (unfilled.length > 0) {
   fail(`dist/ contine campuri necompletate ale firmei; completeaza-le (src/lib/firm.js) si reconstruieste:\n  ${unfilled.join('\n  ')}`);

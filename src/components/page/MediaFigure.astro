@@ -1,0 +1,44 @@
+---
+// Imagine din conținut (randare din repo sau încărcare), optimizată prin astro:assets, cu legendă generată din tipul ei:
+// „Randare” sau „Foto, mai 2026”. Eticheta vine din i18n, nu din conținut, deci nu poate lipsi și nu poate minți.
+import { Image } from 'astro:assets';
+import type { PageMedia } from '../../lib/page-media';
+import { render } from '../../lib/renders';
+import { formatTaken } from '../../lib/page-links';
+import { t, tf, type Lang } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  media: PageMedia;
+  /** Atributul `sizes` al imaginii (lățimea reală pe ecran). */
+  sizes: string;
+  /** `eager` doar pentru imaginea din primul ecran (LCP). */
+  eager?: boolean;
+  /** Raportul cadrului (clasă Tailwind), ca imaginile să aibă același format. */
+  ratio?: string;
+  class?: string;
+}
+
+const { lang, media, sizes, eager = false, ratio = 'aspect-[4/3]', class: className = '' } = Astro.props;
+const src = media.asset === undefined ? media.upload : render(media.asset);
+if (src === undefined) throw new Error('MediaFigure: imaginea nu are nici „asset”, nici „upload”');
+const caption = media.kind === 'render' || media.taken === undefined ? t(lang, 'page.render') : tf(lang, 'page.photo', { date: formatTaken(lang, media.taken) });
+---
+
+<figure class={`m-0 ${className}`}>
+  <div class={`${ratio} w-full overflow-hidden bg-charcoal`}>
+    <Image
+      src={src}
+      alt={media.alt}
+      widths={[480, 768, 1120, 1600]}
+      sizes={sizes}
+      format="webp"
+      quality={70}
+      class="w-full h-full object-cover"
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : undefined}
+      decoding={eager ? 'sync' : 'async'}
+    />
+  </div>
+  <figcaption class="font-sans text-grey-light mt-2" style="font-size: 0.8125rem; line-height: 1.4;">{caption}</figcaption>
+</figure>

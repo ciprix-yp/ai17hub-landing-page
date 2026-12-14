@@ -84,7 +84,7 @@ test('i18n: niciun text românesc hardcodat în componentele extrase', () => {
 
 // {n}: număr (alt foto); {firm}: denumirea legală a firmei; {mail}/{tel}/{wa}: linkurile construite în scriptul formularului.
 // {name}: organizatorul; {title}: titlul intrării din arhiva „Evenimente” (aria-label la poze).
-const PARAMS = ['n', 'firm', 'mail', 'tel', 'wa', 'name', 'title'];
+const PARAMS = ['n', 'firm', 'mail', 'tel', 'wa', 'name', 'title', 'date', 'price'];
 
 test('i18n: marcajele {link}/{strong} sunt echilibrate în fiecare valoare (RO și EN), iar parametrii sunt cei cunoscuți', () => {
   for (const [lang, dict] of [['ro', RO], ['en', EN]]) {
@@ -98,7 +98,7 @@ test('i18n: marcajele {link}/{strong} sunt echilibrate în fiecare valoare (RO �
       }
       const params = [...value.matchAll(/\{(?!\/?(?:link|strong)\})([^}]*)\}/g)].map((m) => m[1]);
       for (const p of params) assert.ok(PARAMS.includes(p), `${lang}:${key}: parametru necunoscut {${p}}`);
-      assert.doesNotThrow(() => segments(value, { n: 1, firm: 'x', mail: 'x', tel: 'x', wa: 'x', name: 'x', title: 'x' }), `${lang}:${key}`);
+      assert.doesNotThrow(() => segments(value, { n: 1, firm: 'x', mail: 'x', tel: 'x', wa: 'x', name: 'x', title: 'x', date: 'x', price: 'x' }), `${lang}:${key}`);
     }
   }
 });

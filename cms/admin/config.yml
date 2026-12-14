@@ -1,5 +1,6 @@
 # Configuratia Decap CMS (doar sandbox: stage `preview`, adica build-ul branch-ului cms-sandbox; se copiaza in dist/admin/ doar acolo).
-# Colectiile oglindesc schemele din src/lib/content-schemas.ts; testele (tests/cms-config.test.mjs) verifica coerenta.
+# Colectiile oglindesc schemele din src/lib/content-schemas.ts si src/lib/page-schemas.ts; testele (tests/cms-config.test.mjs)
+# verifica coerenta.
 #
 # Autentificare: GitHub App `ai17-cms-test`, prin proxy-ul OAuth din functions/api/cms/ (T3).
 # URL-ul de autentificare = base_url + "/" + auth_endpoint = https://ai17hub-cms.pages.dev/api/cms/auth
@@ -74,3 +75,452 @@ collections:
         name: body
         widget: markdown
         i18n: true
+
+  # --- Paginile Incubare si Spatii -----------------------------------------------------------------------------------------
+  # Cate o colectie pe pagina, cu frontmatter STRUCTURAT si FARA `body`: textul nu are suprafata HTML, iar forma (liste cu
+  # lungime fixa, optiuni inchise) e impusa de schemele din src/lib/page-schemas.ts. Fisierele exista deja: `create: false`,
+  # `delete: false`. Adresa paginii vine din src/i18n/routes.ts (nu exista `slug`), iar indexarea o decide harta de rute
+  # (nu exista `noindex`). Cheia fisierului (`incubation`, `spaces`) = cheia din routes.ts.
+  #
+  # i18n (verificat in sursa decap-cms-core 3.21 / decap-cms-widget-list 3.7 / decap-cms-widget-object 3.8):
+  # - `i18n: true` pe campurile text (se traduc), `i18n: duplicate` pe campurile de structura (id, pret, imagine, tip, tinta
+  #   linkului). Fiecare camp imbricat trebuie sa-si aiba flagul: Decap NU il mosteneste (campurile fara `i18n` devin `none`).
+  # - In EN, campurile `duplicate` din obiecte (hero.cta.route etc.) sunt dezactivate si se copiaza din RO la fiecare editare in RO.
+  # - Elementele unei LISTE sunt randate fara flagurile de limba: campurile lor sunt editabile in ambele limbi, iar Decap nu
+  #   copiaza automat structura. De aceea listele cu structura fixa au `allow_add/allow_remove/allow_reorder: false`, iar
+  #   paritatea RO/EN (id-uri, preturi, imagini, linkuri, numar de elemente) o verifica validateContent (build si CI).
+  # Ancorele YAML (&link_fields, &media_fields, &stat_fields) refolosesc aceleasi grupuri de campuri.
+  - name: incubation-page
+    label: Pagina Incubare
+    label_singular: Pagina Incubare
+    folder: src/content/incubation-page
+    extension: md
+    format: frontmatter
+    create: false
+    delete: false
+    slug: "{{slug}}"
+    identifier_field: title
+    summary: "{{title}}"
+    i18n: true
+    fields:
+      - label: Titlul paginii (SEO)
+        name: title
+        widget: string
+        i18n: true
+        hint: Între 30 și 70 de caractere.
+        pattern: ['^[\s\S]{30,70}$', 'Între 30 și 70 de caractere']
+      - label: Descrierea paginii (SEO)
+        name: description
+        widget: text
+        i18n: true
+        hint: Între 70 și 160 de caractere.
+        pattern: ['^[\s\S]{70,160}$', 'Între 70 și 160 de caractere']
+      - label: Început de pagină (hero)
+        name: hero
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu (H1), name: h1, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - label: Buton principal
+            name: cta
+            widget: object
+            i18n: true
+            fields: &link_fields
+              - { label: Text buton, name: label, widget: string, i18n: true }
+              - label: Pagina țintă
+                name: route
+                widget: select
+                i18n: duplicate
+                options:
+                  - { label: Acasă, value: home }
+                  - { label: Incubare, value: incubation }
+                  - { label: Spații, value: spaces }
+                  - { label: Închiriere săli, value: venue }
+                  - { label: Digital Lab, value: lab }
+                  - { label: Parteneri, value: partners }
+                  - { label: Evenimente, value: events }
+                  - { label: Contact, value: contact }
+              - label: Secțiunea din pagină (ancoră)
+                name: hash
+                widget: select
+                i18n: duplicate
+                required: false
+                options:
+                  - { label: Formularul de aplicare, value: aplica }
+                  - { label: Parter, value: parter }
+                  - { label: Supantă, value: supanta }
+                  - { label: Mansardă, value: mansarda }
+              - label: Subiectul formularului de contact
+                name: query
+                widget: select
+                i18n: duplicate
+                required: false
+                options:
+                  - { label: Vizită, value: subiect=vizita }
+          - label: Buton secundar
+            name: ctaSecondary
+            widget: object
+            i18n: true
+            fields: *link_fields
+          - label: Imagine
+            name: image
+            widget: object
+            i18n: true
+            hint: Exact una dintre „Randare din arhivă” și „Imagine încărcată”. Fotografia cere luna (AAAA-LL), randarea nu.
+            fields: &media_fields
+              - label: Randare din arhivă
+                name: asset
+                widget: select
+                i18n: duplicate
+                required: false
+                options: [hub-exterior, mansarda-01, mansarda-02, mansarda-03, parter-01, parter-02, parter-03, render-01, render-02, render-03, render-04, render-05, render-06, render-07, render-08, render-10, render-11, render-12, render-13, render-14, status-01, status-02, status-03, status-04, status-05, status-06, supanta-01, supanta-02, supanta-03, supanta-04, supanta-06, supanta-07, supanta-08, supanta-09]
+              - { label: Imagine încărcată, name: upload, widget: image, i18n: duplicate, required: false }
+              - label: Tip
+                name: kind
+                widget: select
+                i18n: duplicate
+                options:
+                  - { label: Randare, value: render }
+                  - { label: Fotografie, value: photo }
+              - label: Luna fotografiei (AAAA-LL)
+                name: taken
+                widget: string
+                i18n: duplicate
+                required: false
+                hint: Doar la fotografii, de exemplu 2026-05.
+                pattern: ['^\d{4}-(0[1-9]|1[0-2])$', 'Luna în formatul AAAA-LL, de exemplu 2026-05']
+              - label: Text alternativ (alt)
+                name: alt
+                widget: text
+                i18n: true
+                hint: Descrie ce se vede, între 10 și 200 de caractere. La randări începe cu „Randare:” (RO) sau „Rendering:” (EN).
+      - label: Cifre cheie
+        name: facts
+        widget: list
+        i18n: true
+        min: 3
+        max: 4
+        summary: "{{fields.value}}"
+        fields: &stat_fields
+          - { label: Valoare, name: value, widget: string, i18n: true }
+          - { label: Etichetă, name: label, widget: string, i18n: true }
+      - label: Pachete și prețuri
+        name: packages
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Legenda tabelului, name: caption, widget: text, i18n: true }
+          - { label: Notă sub tabel, name: note, widget: text, i18n: true }
+          - label: Buton
+            name: cta
+            widget: object
+            i18n: true
+            fields: *link_fields
+          - label: Pachete
+            name: items
+            widget: list
+            i18n: true
+            min: 4
+            max: 4
+            allow_add: false
+            allow_remove: false
+            allow_reorder: false
+            summary: "{{fields.name}}"
+            hint: Structura (identificatorul și prețul) trebuie să fie aceeași în RO și EN. Fără preț, pachetul afișează un placeholder.
+            fields:
+              - label: Identificator
+                name: id
+                widget: select
+                i18n: duplicate
+                options:
+                  - { label: Post în open space, value: open-space }
+                  - { label: Birou mic, value: small }
+                  - { label: Birou mediu, value: medium }
+                  - { label: Birou mare, value: large }
+              - { label: Nume, name: name, widget: string, i18n: true }
+              - { label: Pentru cine (capacitate), name: audience, widget: string, i18n: true }
+              - { label: Unde (nivelul), name: location, widget: string, i18n: true }
+              - { label: "Preț pe lună (EUR, fără TVA)", name: price, widget: number, value_type: int, min: 1, i18n: duplicate, required: false }
+              - { label: Preț maxim pe lună (la intervale), name: priceMax, widget: number, value_type: int, min: 1, i18n: duplicate, required: false }
+      - label: Ce e inclus
+        name: included
+        widget: object
+        i18n: true
+        fields:
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - label: Elemente
+            name: items
+            widget: list
+            i18n: true
+            min: 1
+            max: 10
+            field: { label: Element, name: item, widget: string, i18n: true }
+      - label: Ce primești în plus
+        name: extras
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - label: Elemente
+            name: items
+            widget: list
+            i18n: true
+            required: false
+            max: 6
+            summary: "{{fields.title}}"
+            fields:
+              - { label: Titlu, name: title, widget: string, i18n: true }
+              - { label: Text, name: text, widget: text, i18n: true }
+      - label: Unde vei lucra
+        name: workplaces
+        widget: object
+        i18n: true
+        fields:
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - label: Niveluri
+            name: items
+            widget: list
+            i18n: true
+            min: 1
+            max: 3
+            summary: "{{fields.level}}"
+            fields:
+              - label: Nivel
+                name: level
+                widget: select
+                i18n: duplicate
+                options:
+                  - { label: Mansardă, value: mansarda }
+                  - { label: Supantă, value: supanta }
+              - { label: Text, name: text, widget: text, i18n: true }
+              - { label: Imagine, name: image, widget: object, i18n: true, fields: *media_fields }
+          - label: Link
+            name: link
+            widget: object
+            i18n: true
+            fields: *link_fields
+      - label: Cum aplici
+        name: steps
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - label: Pași
+            name: items
+            widget: list
+            i18n: true
+            min: 4
+            max: 4
+            allow_add: false
+            allow_remove: false
+            allow_reorder: false
+            summary: "{{fields.title}}"
+            fields:
+              - { label: Titlu, name: title, widget: string, i18n: true }
+              - { label: Text, name: text, widget: text, i18n: true }
+          - { label: Notă, name: note, widget: text, i18n: true }
+      - label: Aplică
+        name: apply
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Introducere, name: intro, widget: text, i18n: true }
+          - { label: Titlu (până la formularul propriu), name: fallbackTitle, widget: string, i18n: true }
+          - { label: Text (până la formularul propriu), name: fallbackText, widget: text, i18n: true }
+          - label: Buton către formular
+            name: cta
+            widget: object
+            i18n: true
+            fields: *link_fields
+      - label: Întrebări frecvente
+        name: faq
+        widget: object
+        i18n: true
+        fields:
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - label: Întrebări
+            name: items
+            widget: list
+            i18n: true
+            min: 3
+            max: 10
+            summary: "{{fields.q}}"
+            fields: &faq_fields
+              - { label: Întrebare, name: q, widget: string, i18n: true }
+              - { label: Răspuns, name: a, widget: text, i18n: true }
+              - { label: Link, name: link, widget: object, i18n: true, required: false, fields: *link_fields }
+      - label: Te interesează și
+        name: crossroads
+        widget: list
+        i18n: true
+        min: 2
+        max: 3
+        summary: "{{fields.title}}"
+        fields: &crossroads_fields
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - { label: Link, name: link, widget: object, i18n: true, fields: *link_fields }
+
+  - name: spaces-page
+    label: Pagina Spații
+    label_singular: Pagina Spații
+    folder: src/content/spaces-page
+    extension: md
+    format: frontmatter
+    create: false
+    delete: false
+    slug: "{{slug}}"
+    identifier_field: title
+    summary: "{{title}}"
+    i18n: true
+    fields:
+      - label: Titlul paginii (SEO)
+        name: title
+        widget: string
+        i18n: true
+        hint: Între 30 și 70 de caractere.
+        pattern: ['^[\s\S]{30,70}$', 'Între 30 și 70 de caractere']
+      - label: Descrierea paginii (SEO)
+        name: description
+        widget: text
+        i18n: true
+        hint: Între 70 și 160 de caractere.
+        pattern: ['^[\s\S]{70,160}$', 'Între 70 și 160 de caractere']
+      - label: Început de pagină (hero)
+        name: hero
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu (H1), name: h1, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - { label: Buton principal, name: cta, widget: object, i18n: true, fields: *link_fields }
+          - label: Butoane secundare
+            name: ctaSecondary
+            widget: list
+            i18n: true
+            required: false
+            max: 2
+            summary: "{{fields.label}}"
+            fields: *link_fields
+          - { label: Imagine, name: image, widget: object, i18n: true, fields: *media_fields }
+      - label: Clădirea pe scurt
+        name: building
+        widget: object
+        i18n: true
+        fields:
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - label: Cifre cheie
+            name: facts
+            widget: list
+            i18n: true
+            required: false
+            max: 4
+            summary: "{{fields.value}}"
+            fields: *stat_fields
+      - label: Nivelurile clădirii
+        name: levels
+        widget: list
+        i18n: true
+        min: 3
+        max: 3
+        allow_add: false
+        allow_remove: false
+        allow_reorder: false
+        summary: "{{fields.title}}"
+        hint: Parter, Supantă, Mansardă, în această ordine; identificatorul trebuie să fie același în RO și EN.
+        fields:
+          - label: Identificator
+            name: id
+            widget: select
+            i18n: duplicate
+            options:
+              - { label: Parter, value: parter }
+              - { label: Supantă, value: supanta }
+              - { label: Mansardă, value: mansarda }
+          - { label: Etichetă (eyebrow), name: eyebrow, widget: string, i18n: true }
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - label: Funcțiuni și capacități
+            name: features
+            widget: list
+            i18n: true
+            min: 1
+            max: 8
+            field: { label: Element, name: item, widget: string, i18n: true }
+          - label: Pentru cine
+            name: audience
+            widget: list
+            i18n: true
+            required: false
+            max: 3
+            summary: "{{fields.text}}"
+            fields:
+              - { label: Text, name: text, widget: string, i18n: true }
+              - { label: Link, name: link, widget: object, i18n: true, fields: *link_fields }
+          - label: Galerie
+            name: gallery
+            widget: list
+            i18n: true
+            min: 1
+            max: 5
+            summary: "{{fields.alt}}"
+            fields: *media_fields
+      - label: Facilități și acces
+        name: facilities
+        widget: object
+        i18n: true
+        fields:
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - label: Rânduri
+            name: rows
+            widget: list
+            i18n: true
+            min: 1
+            max: 10
+            summary: "{{fields.label}}"
+            fields:
+              - { label: Subiect, name: label, widget: string, i18n: true }
+              - { label: Text, name: text, widget: text, i18n: true }
+              - { label: Link, name: link, widget: object, i18n: true, required: false, fields: *link_fields }
+      - label: Întrebări frecvente
+        name: faq
+        widget: object
+        i18n: true
+        fields:
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - label: Întrebări
+            name: items
+            widget: list
+            i18n: true
+            min: 3
+            max: 10
+            summary: "{{fields.q}}"
+            fields: *faq_fields
+      - label: Vino să vezi clădirea
+        name: visit
+        widget: object
+        i18n: true
+        fields:
+          - { label: Titlu, name: title, widget: string, i18n: true }
+          - { label: Text, name: text, widget: text, i18n: true }
+          - { label: Buton, name: cta, widget: object, i18n: true, fields: *link_fields }
+      - label: Te interesează și
+        name: crossroads
+        widget: list
+        i18n: true
+        min: 2
+        max: 3
+        summary: "{{fields.title}}"
+        fields: *crossroads_fields

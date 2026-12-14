@@ -1,7 +1,7 @@
 // Validări pure peste lista intrărilor de conținut (fără runtime Astro). Mesajele de eroare sunt în română.
 //
 // `key` = numele fișierului fără `.ro.md` / `.en.md`; `lang` = sufixul din numele fișierului. Nici una nu vine din frontmatter.
-import { ROUTES, isDynamicRoute, type RouteKey, type RouteLang } from '../i18n/routes.ts';
+import { ROUTES, isDynamicRoute, type RouteKey, type RouteLang, type RouteStatus } from '../i18n/routes.ts';
 import { SLUG_PATTERN } from './content-schemas.ts';
 
 export type ContentLang = RouteLang;
@@ -29,16 +29,30 @@ export interface ContentEntryInfo {
   readonly collection: string;
   readonly key: string;
   readonly lang: ContentLang;
-  readonly slug: string;
+  /** Lipsește la colecțiile de pagini (`PAGE_COLLECTIONS`): adresa lor vine din harta de rute. */
+  readonly slug?: string;
   /**
-   * Câmpuri care trebuie să fie identice în RO și EN pentru aceeași cheie (ex. `kind`, `date`, fișierele foto la `archive`).
+   * Câmpuri care trebuie să fie identice în RO și EN pentru aceeași cheie (ex. `kind`, `date`, fișierele foto la `archive`;
+   * id-uri, prețuri, imagini și număr de elemente la paginile din `PAGE_COLLECTIONS`).
    * Se compară doar când ambele variante o au; altfel colecția nu are astfel de câmpuri.
    */
   readonly parity?: Readonly<Record<string, string>>;
+  /** Golurile unei pagini (placeholder-e, prețuri lipsă); o pagină `live` într-o limbă nu are voie să le aibă în acea limbă. */
+  readonly gaps?: readonly string[];
 }
+
+/** Colecțiile de pagini: cheile fișierelor sunt chei din harta de rute (singurele permise), iar adresa vine de acolo. */
+export const PAGE_COLLECTIONS: Readonly<Record<string, readonly RouteKey[]>> = {
+  'incubation-page': ['incubation'],
+  'spaces-page': ['spaces'],
+};
 
 /** Colecțiile ale căror chei pot coincide cu o cheie din harta de rute; slug-ul lor trebuie să fie cel din hartă. */
 const ROUTED_COLLECTIONS: ReadonlySet<string> = new Set(['pages', 'spaces', 'services']);
+
+/** Starea unei rute într-o limbă (implicit din `ROUTES`); injectabilă ca testele să poată folosi o hartă sintetică. */
+export type RouteStatusOf = (key: string, lang: ContentLang) => RouteStatus | undefined;
+const routeStatusFromMap: RouteStatusOf = (key, lang) => (Object.hasOwn(ROUTES, key) ? ROUTES[key as RouteKey][lang].status : undefined);
 
 const file = (e: ContentEntryInfo): string => `${e.collection}/${e.key}.${e.lang}.md`;
 
@@ -49,8 +63,28 @@ function lastSegment(path: string): string | undefined {
   return last === 'en' && segs.length === 1 ? undefined : last;
 }
 
+/** Slug-ul unei intrări: cel din frontmatter, sau (la colecțiile de pagini) cel derivat din harta de rute. */
+function slugOf(e: ContentEntryInfo): string | undefined {
+  if (e.slug !== undefined) return e.slug;
+  if (!Object.hasOwn(PAGE_COLLECTIONS, e.collection) || !Object.hasOwn(ROUTES, e.key)) return undefined;
+  return lastSegment(ROUTES[e.key as RouteKey][e.lang].path);
+}
+
+/** Erorile specifice colecțiilor de pagini: cheie nepermisă și goluri pe o rută `live`. */
+function pageEntryErrors(e: ContentEntryInfo, statusOf: RouteStatusOf): string[] {
+  if (!Object.hasOwn(PAGE_COLLECTIONS, e.collection)) return [];
+  const allowed = PAGE_COLLECTIONS[e.collection];
+  if (!allowed.includes(e.key as RouteKey)) {
+    return [`${file(e)}: cheie nepermisă în colecția „${e.collection}” (se acceptă doar: ${allowed.join(', ')}; cheia e cea din harta de rute).`];
+  }
+  if (statusOf(e.key, e.lang) === 'live' && e.gaps !== undefined && e.gaps.length > 0) {
+    return [`${file(e)}: ruta „${e.key}” e live în ${e.lang.toUpperCase()}, dar conținutul are goluri (completează înainte de lansare): ${e.gaps.join('; ')}.`];
+  }
+  return [];
+}
+
 /** Întoarce lista erorilor (goală = valid). */
-export function validateContent(entries: readonly ContentEntryInfo[]): string[] {
+export function validateContent(entries: readonly ContentEntryInfo[], statusOf: RouteStatusOf = routeStatusFromMap): string[] {
   const errors: string[] = [];
   const seen = new Map<string, ContentEntryInfo>();
   const slugs = new Map<string, ContentEntryInfo>();
@@ -61,15 +95,21 @@ export function validateContent(entries: readonly ContentEntryInfo[]): string[] 
     if (seen.has(id)) errors.push(`${file(e)}: cheie duplicată (același key și aceeași limbă în colecția „${e.collection}”).`);
     else seen.set(id, e);
 
+    // (e) colecțiile de pagini: doar cheile permise; o pagină cu rută `live` nu are goluri în limba respectivă
+    errors.push(...pageEntryErrors(e, statusOf));
+
+    const slug = slugOf(e);
+    if (slug === undefined) continue;
+
     // (b) slug duplicat per colecție și limbă
-    const sid = `${e.collection}\0${e.lang}\0${e.slug}`;
+    const sid = `${e.collection}\0${e.lang}\0${slug}`;
     const other = slugs.get(sid);
     if (other && other.key !== e.key) {
-      errors.push(`${file(e)}: slug „${e.slug}” duplicat, folosit și de ${file(other)}.`);
+      errors.push(`${file(e)}: slug „${slug}” duplicat, folosit și de ${file(other)}.`);
     } else if (!other) slugs.set(sid, e);
 
-    if (!SLUG_PATTERN.test(e.slug)) {
-      errors.push(`${file(e)}: slug „${e.slug}” invalid (kebab-case, litere mici, fără diacritice).`);
+    if (!SLUG_PATTERN.test(slug)) {
+      errors.push(`${file(e)}: slug „${slug}” invalid (kebab-case, litere mici, fără diacritice).`);
     }
 
     // (c) slug-ul din harta de rute, la intrările care corespund unei chei de rută
@@ -77,8 +117,8 @@ export function validateContent(entries: readonly ContentEntryInfo[]): string[] 
       const key = e.key as RouteKey;
       if (!isDynamicRoute(key)) {
         const expected = lastSegment(ROUTES[key][e.lang].path);
-        if (expected !== undefined && e.slug !== expected) {
-          errors.push(`${file(e)}: slug „${e.slug}” diferă de cel din harta de rute („${expected}”, ${ROUTES[key][e.lang].path}).`);
+        if (expected !== undefined && slug !== expected) {
+          errors.push(`${file(e)}: slug „${slug}” diferă de cel din harta de rute („${expected}”, ${ROUTES[key][e.lang].path}).`);
         }
       }
     }

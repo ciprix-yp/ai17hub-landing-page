@@ -1,0 +1,24 @@
+---
+// Bandă de fapte: 3–4 valori mari (Georgia, sand) cu o etichetă scurtă. Fără contor animat: valorile sunt text
+// („de la 200 €”, „15 minute”), nu doar numere.
+import Gaps from './Gaps.astro';
+import { t, type Lang } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  facts: readonly { value: string; label: string }[];
+}
+
+const { lang, facts } = Astro.props;
+---
+
+<section class="bg-charcoal py-10 md:py-14" aria-label={t(lang, 'page.factsAria')}>
+  <ul class="section-container grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 list-none my-0">
+    {facts.map((fact) => (
+      <li data-reveal data-reveal-y="20">
+        <p class="font-editorial text-sand m-0" style="font-size: clamp(1.5rem, 4.4vw, 2.25rem); line-height: 1.1;"><Gaps text={fact.value} /></p>
+        <p class="font-sans text-grey-light mt-2" style="font-size: 0.9375rem; line-height: 1.45;"><Gaps text={fact.label} /></p>
+      </li>
+    ))}
+  </ul>
+</section>

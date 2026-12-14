@@ -8,13 +8,17 @@
 // Etapa (resolveStage: PUBLIC_SITE_STAGE explicit, altfel CF_PAGES_BRANCH): o valoare necunoscuta pica oriunde
 // ruleaza garda (fail-closed). Pe Pages productie (branch main), etapa rezolvata trebuie sa fie production
 // (practic: PUBLIC_SITE_STAGE=preview explicit pe main pica; editorul CMS e doar pe preview). Nu afiseaza valoarea.
-import { resolveStage } from '../src/lib/site-stage.js';
+//
+// Paginile `preview` (AI17_DRAFT_PAGES, resolveDraftPages): o valoare necunoscuta pica oriunde ruleaza garda, iar
+// AI17_DRAFT_PAGES=1 pe productia Pages (branch main) pica; mesajele nu afiseaza valoarea.
+import { resolveStage, resolveDraftPages } from '../src/lib/site-stage.js';
 
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 
 let stage;
 try {
   stage = resolveStage(process.env);
+  resolveDraftPages(process.env);
 } catch (error) {
   console.error(`guard-build: ${error.message} Build oprit.`);
   process.exit(1);
