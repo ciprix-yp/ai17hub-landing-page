@@ -655,3 +655,142 @@ test('f7d. rânduri: <tr> primește transform în timpul apariției (Chromium) �
   await sleep(1500);
   assert.equal(await evaluate(`[...document.querySelectorAll('.pkg-table tbody tr')].filter((r) => getComputedStyle(r).transform !== 'none' || getComputedStyle(r).opacity !== '1').length`), 0);
 });
+
+// ── Motion v1: parallax pe hero (E6) și bara de ancore cu secțiunea activă (E7) ────────────────────────────────────
+const HERO_IMG = `document.querySelector('header [data-parallax] img')`;
+/** Deplasarea Y a imaginii din hero, în % din înălțimea ei (din matricea computed), și scale-ul. */
+const heroShift = `(() => {
+  const img = ${HERO_IMG};
+  const t = getComputedStyle(img).transform;
+  if (t === 'none') return { none: true };
+  const m = t.match(/matrix\\(([^)]+)\\)/)[1].split(',').map(Number);
+  return { none: false, scale: m[0], percent: (m[5] / img.offsetHeight) * 100 };
+})()`;
+/** Elementul LCP al paginii (tag + dacă e imaginea din hero). */
+const lcpInfo = `new Promise((resolve) => {
+  new PerformanceObserver((list) => {
+    resolve(list.getEntries().map((e) => ({ tag: e.element?.tagName, inHero: !!e.element?.closest('header [data-parallax]'), t: Math.round(e.startTime) })));
+  }).observe({ type: 'largest-contentful-paint', buffered: true });
+})`;
+const barState = `(() => ({
+  current: document.querySelectorAll('[data-anchor-bar] [aria-current]').length,
+  indicator: document.querySelectorAll('.anchor-indicator').length,
+  broken: [...document.querySelectorAll('[data-anchor-bar] a')].filter((a) => !document.getElementById(a.hash.slice(1))).length,
+  links: document.querySelectorAll('[data-anchor-bar] a').length,
+}))()`;
+
+test('f8a. E6-E7 la tipărire, cu reduced-motion și fără JS: imaginea din hero fără transform, bara fără aria-current din JS, linkuri funcționale', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  const check = async (label, evalFn) => {
+    for (const path of DRAFT_PAGES) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      const shift = await evalFn(heroShift);
+      assert.equal(shift.none, true, `${path}: ${label}: imaginea hero are transform`);
+      if (path === '/spatii/') {
+        const bar = await evalFn(barState);
+        assert.equal(bar.current, 0, `${path}: ${label}: aria-current setat`);
+        // La tipărire scriptul rulează doar bara (informație de stare), deci indicatorul poate exista; fără JS nu.
+        if (label === 'fără JS') assert.equal(bar.indicator, 0, `${path}: ${label}: indicator`);
+        assert.equal(bar.broken, 0, `${path}: ${label}: link către id inexistent`);
+        assert.ok(bar.links > 0);
+      }
+    }
+  };
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    // La reduced-motion starea barei se actualizează totuși (informație), fără indicator animat; aici doar hero.
+    for (const path of DRAFT_PAGES) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      assert.equal((await evaluate(heroShift)).none, true, `${path}: reduced-motion: imaginea hero are transform`);
+      await evaluate('window.scrollTo(0, 400)');
+      await sleep(600);
+      assert.equal((await evaluate(heroShift)).none, true, `${path}: reduced-motion, după scroll`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    await check('tipărire', evaluate);
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    await check('fără JS', async (expr) => JSON.parse((await cdp.send('Runtime.evaluate', { expression: `JSON.stringify(${expr})`, returnByValue: true })).result.value));
+  } finally {
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+});
+
+test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă între 0 și 8% (4% sub 640 px), fără CLS; pauza o oprește', { timeout: 240_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const [w, h, max] of [[1440, 900, 8], [390, 844, 4]]) {
+    for (const path of DRAFT_PAGES) {
+      // Imaginea din hero nu e ascunsă și nu e întârziată de parallax: apare printre candidații LCP, înainte de 2,5 s.
+      await open(path, w, h);
+      await sleep(2000); // imaginea servită de pe disc poate fi raportată după câteva sute de ms
+      const lcp = await evaluate(lcpInfo);
+      const heroEntry = lcp.find((e) => e.inHero && e.tag === 'IMG');
+      // Pe 390 px imaginea e sub text și sub pliu (nu poate fi LCP); acolo se verifică doar că nu e ascunsă.
+      if (w >= 1024) assert.ok(heroEntry && heroEntry.t < 2500, `${path} @${w}: imaginea hero nu e candidat LCP: ${JSON.stringify(lcp)}`);
+      assert.equal(await evaluate(`getComputedStyle(${HERO_IMG}).opacity + getComputedStyle(${HERO_IMG}).visibility`), '1visible', `${path} @${w}: imaginea hero ascunsă`);
+      const start = await evaluate(heroShift);
+      assert.equal(start.none, false, `${path} @${w}: fără scale static`);
+      assert.ok(Math.abs(start.scale - 1.1) < 0.001 && Math.abs(start.percent) < 0.5, `${path} @${w}: stare inițială ${JSON.stringify(start)}`);
+      const headerBottom = await evaluate(`document.querySelector('[data-parallax]').closest('header').getBoundingClientRect().bottom + window.scrollY`);
+      await evaluate(`window.scrollTo(0, ${Math.round(headerBottom / 2)})`);
+      await sleep(1500);
+      const mid = await evaluate(heroShift);
+      assert.ok(mid.percent > 0.3 && mid.percent < max, `${path} @${w}: la mijloc ${JSON.stringify(mid)}`);
+      await evaluate(`window.scrollTo(0, ${Math.round(headerBottom)})`);
+      await sleep(1500);
+      const end = await evaluate(heroShift);
+      assert.ok(end.percent > max - 0.5 && end.percent <= max + 0.01, `${path} @${w}: la final ${JSON.stringify(end)}`);
+      const m = await evaluate('window.__motion');
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+    }
+  }
+  await open(DRAFT_PAGES[0], 1440, 900);
+  await evaluate(`document.getElementById('motion-toggle').click()`);
+  await sleep(200);
+  await evaluate('window.scrollTo(0, 500)');
+  await sleep(1500);
+  assert.ok(Math.abs((await evaluate(heroShift)).percent) < 0.01, 'pauză: imaginea trebuie să rămână la 0');
+});
+
+test('f8c. E7: aria-current urmărește secțiunea (exact un link), indicatorul stă sub el, pe 390 px linkul activ e vizibil și pagina nu sare', { timeout: 240_000 }, async (t) => {
+  if (!needDraftPages(t) || !DRAFT_PAGES.includes('/spatii/')) return;
+  const active = `(() => {
+    const cur = [...document.querySelectorAll('[data-anchor-bar] [aria-current]')];
+    const ul = document.querySelector('[data-anchor-bar] ul');
+    const ind = document.querySelector('.anchor-indicator')?.getBoundingClientRect();
+    const r = cur[0]?.getBoundingClientRect();
+    const u = ul.getBoundingClientRect();
+    return { n: cur.length, href: cur[0]?.getAttribute('href'), value: cur[0]?.getAttribute('aria-current'),
+      visible: r ? r.left >= u.left - 1 && r.right <= u.right + 1 : null,
+      indicatorOk: r && ind ? Math.abs(ind.left - r.left) < 2 && Math.abs(ind.width - r.width) < 2 : null };
+  })()`;
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    await open('/spatii/', w, h);
+    await sleep(500);
+    assert.equal((await evaluate(active)).n, 0, `@${w}: înainte de prima secțiune nu e nimic activ`);
+    const ids = await evaluate(`[...document.querySelectorAll('[data-anchor-bar] a')].map((a) => a.hash.slice(1))`);
+    for (const id of [ids[0], ids.at(-1)]) {
+      await evaluate(`document.getElementById('${id}').scrollIntoView({ block: 'start' })`);
+      await sleep(1300);
+      const a = await evaluate(active);
+      const dbg = await evaluate(`JSON.stringify({ y: scrollY, top: document.getElementById('${id}').getBoundingClientRect().top, vh: innerHeight, h: document.documentElement.scrollHeight })`);
+      assert.equal(a.n, 1, `@${w} #${id}: exact un link activ ${dbg}`);
+      assert.equal(a.href, `#${id}`, `@${w} #${id}: linkul activ`);
+      assert.equal(a.value, 'location');
+      assert.equal(a.visible, true, `@${w} #${id}: linkul activ nu e vizibil în listă`);
+      assert.equal(a.indicatorOk, true, `@${w} #${id}: indicatorul nu e sub linkul activ`);
+      const y1 = await evaluate('window.scrollY');
+      await sleep(800);
+      assert.equal(await evaluate('window.scrollY'), y1, `@${w} #${id}: pagina a sărit`);
+    }
+  }
+});

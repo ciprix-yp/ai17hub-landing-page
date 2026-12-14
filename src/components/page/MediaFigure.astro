@@ -16,17 +16,19 @@ interface Props {
   eager?: boolean;
   /** Raportul cadrului (clasă Tailwind), ca imaginile să aibă același format. */
   ratio?: string;
+  /** Parallax discret la scroll (`data-parallax`, motion-system.ts); doar pentru imaginea din hero. */
+  parallax?: boolean;
   class?: string;
 }
 
-const { lang, media, sizes, eager = false, ratio = 'aspect-[4/3]', class: className = '' } = Astro.props;
+const { lang, media, sizes, eager = false, parallax = false, ratio = 'aspect-[4/3]', class: className = '' } = Astro.props;
 const src = media.asset === undefined ? media.upload : render(media.asset);
 if (src === undefined) throw new Error('MediaFigure: imaginea nu are nici „asset”, nici „upload”');
 const caption = media.kind === 'render' || media.taken === undefined ? t(lang, 'page.render') : tf(lang, 'page.photo', { date: formatTaken(lang, media.taken) });
 ---
 
 <figure class={`m-0 ${className}`}>
-  <div class={`${ratio} w-full overflow-hidden bg-charcoal`} data-reveal-media={eager ? undefined : ''}>
+  <div class={`${ratio} w-full overflow-hidden bg-charcoal`} data-reveal-media={eager ? undefined : ''} data-parallax={parallax ? '' : undefined}>
     <Image
       src={src}
       alt={media.alt}

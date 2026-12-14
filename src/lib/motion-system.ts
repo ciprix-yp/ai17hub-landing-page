@@ -67,6 +67,15 @@ export const MOTION = {
   rows: { y: 16, duration: 0.55, stagger: 0.06 },
   /** E5: banda de cifre (`data-reveal-preset="facts"`) și hairline-ul ei (`data-reveal-hairline`). */
   facts: { y: 28, duration: 0.8, stagger: 0.12, hairlineDuration: 1.0 },
+  /**
+   * E6: parallax discret pe imaginea din hero (`data-parallax` pe cadru). Imaginea are scale static (și în CSS, aceeași
+   * valoare) cu originea jos, deci deplasarea în jos cu `yPercent` până la 8 (10% e marja de sus) nu lasă goluri.
+   * Sub `smallBelow` px amplitudinea e la jumătate: pe ecran îngust cadrul e lat cât ecranul, iar un deplasament
+   * întreg ar părea agitat la derularea cu degetul.
+   */
+  parallax: { scale: 1.1, yPercent: 8, yPercentSmall: 4, smallBelow: 640, scrub: 0.6, start: 'top top', end: 'bottom top' },
+  /** E7: bara de ancore (`data-anchor-bar`): indicatorul alunecă `duration` secunde; secțiunea e activă după ce urcă peste `line`. */
+  anchors: { duration: 0.45, line: 'top 30%' },
 } as const;
 
 /** Presetările cu nume ale containerelor stagger (`data-reveal-preset`). */
@@ -103,6 +112,8 @@ function alreadyReached(el: HTMLElement): boolean {
 }
 
 export function initMotion(): void {
+  // Starea barei de ancore (secțiunea activă) e informație, nu decor: se actualizează și la reduced-motion și cu pauză.
+  initAnchorBar();
   // La reduced-motion și când pagina e încărcată direct pentru tipărire nu se atinge nimic: nicio clasă, niciun split.
   if (prefersReducedMotion() || window.matchMedia('print').matches) return;
 
@@ -122,7 +133,8 @@ export function initMotion(): void {
   const lines = Array.from(document.querySelectorAll<HTMLElement>('.infinite-line-wrapper:not([data-line-hero])'));
   const titles = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-lines]'));
   const hasMediaOrHairline = document.querySelector('[data-reveal-media], [data-reveal-hairline]') !== null;
-  if (lines.length === 0 && titles.length === 0 && singles.length === 0 && !hasMediaOrHairline && groups.every((g) => g.items.length === 0)) return;
+  const parallaxFrames = Array.from(document.querySelectorAll<HTMLElement>('[data-parallax]'));
+  if (lines.length === 0 && titles.length === 0 && singles.length === 0 && !hasMediaOrHairline && parallaxFrames.length === 0 && groups.every((g) => g.items.length === 0)) return;
 
   // Ce e deja în viewport rămâne vizibil: se marchează ÎNAINTE de js-motion, deci nu trece niciodată prin opacity 0.
   const settled = (el: HTMLElement): boolean => {
@@ -234,6 +246,8 @@ export function initMotion(): void {
   });
 
   document.documentElement.classList.add(MOTION_CLASS);
+  // După js-motion: scale-ul static din CSS e deja aplicat când GSAP citește transformarea imaginii.
+  parallaxFrames.forEach((frame) => initParallax(frame));
 
   // SplitText se încarcă doar pe paginile cu titluri [data-reveal-lines]. Dacă încărcarea eșuează, titlurile rămân
   // text simplu (nu s-a atins nimic), iar liniile de sub ele se desenează direct.
@@ -371,4 +385,118 @@ function revealTitle(title: HTMLElement, SplitText: SplitTextClass, running: Set
   };
 
   ScrollTrigger.create({ trigger: title, start: MOTION.lines.start, once: true, onEnter: play });
+}
+
+/**
+ * E6: parallax discret pe imaginea din hero. `data-parallax` stă pe cadrul imaginii (overflow-hidden); `<img>` are scale
+ * static din CSS. Cât timp hero-ul iese din ecran, imaginea coboară cu `yPercent` 0 -> MOTION.parallax.yPercent
+ * (scrub, `ease: 'none'`, doar transform). Imaginea nu se ascunde și nu se întârzie (e elementul LCP).
+ * Pauza oprește scrub-ul și readuce imaginea la yPercent 0; la reluare scrub-ul repornește.
+ */
+function initParallax(frame: HTMLElement): void {
+  const image = frame.querySelector<HTMLElement>('img');
+  if (!image) return;
+  const p = MOTION.parallax;
+  const mm = gsap.matchMedia();
+  mm.add(
+    // Ambele condiții sunt necesare: matchMedia rulează funcția doar dacă cel puțin una e adevărată.
+    { small: `(width < ${p.smallBelow}px)`, large: `(width >= ${p.smallBelow}px)` },
+    (context) => {
+      const small = context.conditions?.small === true;
+      gsap.set(image, { yPercent: 0, transformOrigin: '50% 100%' });
+      const tween = gsap.to(image, {
+        yPercent: small ? p.yPercentSmall : p.yPercent,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: frame.closest('header') ?? frame,
+          start: p.start,
+          end: p.end,
+          scrub: p.scrub,
+        },
+      });
+      const st = tween.scrollTrigger;
+      const apply = (paused: boolean): void => {
+        if (!st) return;
+        if (paused) {
+          st.disable(false);
+          gsap.set(image, { yPercent: 0 });
+        } else {
+          st.enable();
+          st.update();
+        }
+      };
+      apply(isPaused());
+      const stop = onMotionPause(apply);
+      return () => stop?.();
+    },
+  );
+}
+
+/**
+ * E7: bara de ancore (`data-anchor-bar`) urmărește secțiunea activă. Linkurile `href="#id"` duc la secțiuni; o secțiune
+ * devine activă după ce urcă peste MOTION.anchors.line, iar linkul ei primește `aria-current="location"` (exact unul).
+ * Un indicator de 2 px alunecă sub linkul activ, iar lista orizontală se derulează (doar `scrollTo` pe `ul`, nu
+ * derulare de element: pagina nu se mișcă pe verticală) ca linkul activ să rămână vizibil. Starea se actualizează și la
+ * reduced-motion și cu pauza, dar fără tranziție. Fără JS bara rămâne cum e: linkuri simple.
+ */
+function initAnchorBar(): void {
+  const bar = document.querySelector<HTMLElement>('[data-anchor-bar]');
+  const list = bar?.querySelector<HTMLElement>('ul');
+  if (!bar || !list) return;
+  const pairs = Array.from(bar.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))
+    .map((link) => ({ link, section: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
+    .filter((p): p is { link: HTMLAnchorElement; section: HTMLElement } => p.section !== null);
+  if (pairs.length === 0) return;
+
+  gsap.registerPlugin(ScrollTrigger);
+  const indicator = document.createElement('span');
+  indicator.className = 'anchor-indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  list.append(indicator);
+  gsap.set(indicator, { opacity: 0 });
+
+  let active = -1;
+  let placed = false;
+
+  const place = (animate: boolean): void => {
+    const current = pairs[active]?.link;
+    if (!current) {
+      gsap.set(indicator, { opacity: 0 });
+      placed = false;
+      return;
+    }
+    const target = { x: current.offsetLeft, scaleX: current.offsetWidth, opacity: 1 };
+    const smooth = animate && placed && !prefersReducedMotion() && !isPaused();
+    if (smooth) gsap.to(indicator, { ...target, duration: MOTION.anchors.duration, ease: MOTION.ease, overwrite: true });
+    else gsap.set(indicator, target);
+    placed = true;
+    if (list.scrollWidth > list.clientWidth) {
+      const left = Math.max(0, current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2);
+      list.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    }
+  };
+
+  const recompute = (animate: boolean): void => {
+    let next = -1;
+    triggers.forEach((st, i) => {
+      if (window.scrollY >= st.start - 1) next = i;
+    });
+    if (next === active) return;
+    active = next;
+    pairs.forEach(({ link }, i) => {
+      if (i === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    place(animate);
+  };
+
+  const triggers = pairs.map(({ section }) =>
+    ScrollTrigger.create({ trigger: section, start: MOTION.anchors.line, onToggle: () => recompute(true) }),
+  );
+  // După refresh (resize, fonturi) geometria s-a schimbat: poziția se reface fără tranziție.
+  ScrollTrigger.addEventListener('refresh', () => {
+    recompute(false);
+    place(false);
+  });
+  recompute(false);
 }

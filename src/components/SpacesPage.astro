@@ -76,7 +76,7 @@ const anchors = [...levels.map((l) => ({ id: l.id, label: l.label })), { id: 'fa
     {data.building.facts.length > 0 && <FactsBand lang={lang} facts={data.building.facts} />}
 
     <div>
-      <nav id="spatii-ancore" class="anchor-bar" aria-label={t(lang, 'page.spaces.navAria')}>
+      <nav id="spatii-ancore" class="anchor-bar" data-anchor-bar aria-label={t(lang, 'page.spaces.navAria')}>
         <ul class="section-container flex gap-x-2 list-none my-0 overflow-x-auto">
           {anchors.map((a) => (
             <li class="flex-none"><a href={`#${a.id}`} class="inline-flex items-center min-h-[48px] min-w-[44px] justify-center px-3 font-sans font-semibold text-sand underline underline-offset-4 decoration-1 hover:no-underline" style="font-size: 0.9375rem;">{a.label}</a></li>
