@@ -16,7 +16,7 @@ import MediaFigure from './page/MediaFigure.astro';
 import FaqList from './page/FaqList.astro';
 import CrossroadsCards from './page/CrossroadsCards.astro';
 import Gaps from './page/Gaps.astro';
-import { getContent } from '../lib/content';
+import { getPageEntry } from '../lib/content';
 import { resolveLink } from '../lib/page-links';
 import { resolveDraftPages } from '../lib/site-stage.js';
 import { SITE_ORIGIN, breadcrumbList, type JsonLdNode } from '../lib/seo';
@@ -29,7 +29,7 @@ interface Props {
 
 const { lang } = Astro.props;
 const drafts = resolveDraftPages(process.env);
-const [{ entry }] = await getContent('spaces-page', lang);
+const entry = await getPageEntry('spaces-page', lang);
 const data = entry.data;
 
 const pageName = t(lang, 'page.crumb.spaces');

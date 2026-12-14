@@ -36,6 +36,13 @@ export async function getContent<C extends CollectionName>(name: C, lang: Conten
   return mine as { key: string; lang: ContentLang; entry: Awaited<ReturnType<typeof getCollection<C>>>[number] }[];
 }
 
+/** Intrarea unică a unei pagini de conținut (Incubare, Spații) într-o limbă; aruncă dacă nu există exact una. */
+export async function getPageEntry<C extends 'incubation-page' | 'spaces-page'>(name: C, lang: ContentLang) {
+  const items = await getContent(name, lang);
+  if (items.length !== 1) throw new Error(`Colecția „${name}” trebuie să aibă exact o intrare în limba „${lang}”, are ${items.length}`);
+  return items[0].entry;
+}
+
 /** Arhiva „Evenimente” într-o limbă: datele fiecărei intrări plus `key` (cheia fișierului, pentru tie-break la sortare). */
 export async function getArchive(lang: ContentLang) {
   return (await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key }));

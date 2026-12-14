@@ -8,7 +8,7 @@ import { parseFrontmatter } from 'astro/markdown';
 import { makeSchemas } from '../src/lib/content-schemas.ts';
 import { entryInfo } from '../src/lib/content-entry.ts';
 import { PAGE_COLLECTIONS, validateContent } from '../src/lib/content-validate.ts';
-import { LINKABLE_ROUTES, LINK_HASHES, LINK_QUERIES, pageGaps, pageParity } from '../src/lib/page-schemas.ts';
+import { LINKABLE_ROUTES, LINK_HASHES, LINK_QUERIES, pageGaps, pageParity, uploadPathProblem } from '../src/lib/page-schemas.ts';
 import { EXCLUDED_RENDER_IDS, RENDER_IDS } from '../src/lib/render-ids.js';
 import { PLACEHOLDER_EN, PLACEHOLDER_RO } from '../src/lib/placeholders.js';
 import { ROUTES } from '../src/i18n/routes.ts';
@@ -275,6 +275,20 @@ test('schema: fotografia cere luna AAAA-LL; pachetele au id-uri exacte, în ordi
   const inc5 = clone('incubation-page', 'incubation', 'ro');
   inc5.packages.items.pop();
   assert.match(issuesOf('incubation-page', inc5).join('\n'), /packages\.items/);
+});
+
+test('schema: „upload” acceptă doar ../../assets/uploads/<fișier> fără „..”; respinge căi din afara folderului', () => {
+  const withUpload = (value) => {
+    const data = clone('spaces-page', 'spaces', 'ro');
+    delete data.hero.image.asset;
+    data.hero.image.upload = value;
+    return issuesOf('spaces-page', data).join('\n');
+  };
+  assert.deepEqual(withUpload('../../assets/uploads/fatada.jpg').match(/upload/), null);
+  for (const bad of ['../../../package.json', '/etc/passwd', '../../assets/uploads/../x.png', '../../assets/uploads/', '../../assets/uploads/a/./b.png', '../../assets/uploads/a\\..\\b.png', 'assets/uploads/x.png']) {
+    assert.match(withUpload(bad), /upload/, `trebuie respinsă: ${bad}`);
+  }
+  assert.equal(uploadPathProblem('../../assets/uploads/x.png'), undefined);
 });
 
 test('schema Spații: exact trei niveluri în ordine; galerie 1–5; liste cu limite', () => {

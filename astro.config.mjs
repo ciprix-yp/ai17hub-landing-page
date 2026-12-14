@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { readdir, rename, rm, rmdir } from 'node:fs/promises';
+import { rename, rmdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ROUTE_KEYS, isDynamicRoute, isLive, keyForPath, pathFor } from './src/i18n/routes.ts';
 import { resolveStage, resolveDraftPages } from './src/lib/site-stage.js';
 import { cmsAdminIntegration, writeNoindex } from './scripts/cms-admin-integration.mjs';
+import { dropOrphanAssets } from './src/lib/drop-orphan-assets.js';
 import { MARKDOWN_OPTIONS } from './src/lib/markdown-options.js';
 
 // Etapa (production | preview): PUBLIC_SITE_STAGE explicit, altfel din CF_PAGES_BRANCH (cms-sandbox => preview).
@@ -93,18 +95,15 @@ export default defineConfig({
       },
     },
     // Fără „drafts” rutele Incubare/Spații nu generează nimic, dar Astro tot emite CSS-ul și scriptul componentelor lor
-    // (`dist/_astro/IncubationPage.*`, `SpacesPage.*`, `CrossroadsCards.*`), pe care nu le referă nicio pagină. Le ștergem: producția nu
-    // trebuie să conțină fișiere ale paginilor `preview`. Paginile existente nu le referă (tests/drafts-build.mjs).
+    // (`dist/_astro/IncubationPage.*` etc.), pe care nu le referă nicio pagină. Ștergem generic orice .css/.js nereferit
+    // (src/lib/drop-orphan-assets.js), nu după nume: un fișier referit de o pagină live rămâne.
     {
-      name: 'drop-unused-preview-assets',
+      name: 'drop-orphan-assets',
       hooks: {
         'astro:build:done': async ({ dir }) => {
           if (DRAFTS) return;
-          const assets = new URL('_astro/', dir);
-          if (!existsSync(assets)) return;
-          for (const name of await readdir(assets)) {
-            if (/^(?:IncubationPage|SpacesPage|CrossroadsCards)\./.test(name)) await rm(new URL(name, assets));
-          }
+          const dist = fileURLToPath(dir);
+          if (existsSync(join(dist, '_astro'))) dropOrphanAssets(dist);
         },
       },
     },

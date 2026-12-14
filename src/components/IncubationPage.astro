@@ -20,7 +20,7 @@ import MediaFigure from './page/MediaFigure.astro';
 import FaqList from './page/FaqList.astro';
 import CrossroadsCards from './page/CrossroadsCards.astro';
 import Gaps from './page/Gaps.astro';
-import { getContent } from '../lib/content';
+import { getPageEntry } from '../lib/content';
 import { resolveLink, formatAmount } from '../lib/page-links';
 import { resolveDraftPages } from '../lib/site-stage.js';
 import { CONTACT_EMAIL, CONTACT_TELEPHONE } from '../lib/contact';
@@ -34,7 +34,7 @@ interface Props {
 
 const { lang } = Astro.props;
 const drafts = resolveDraftPages(process.env);
-const [{ entry }] = await getContent('incubation-page', lang);
+const entry = await getPageEntry('incubation-page', lang);
 const data = entry.data;
 
 const pageName = t(lang, 'page.crumb.incubation');
@@ -201,7 +201,7 @@ const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: #9b9b9b;
+    color: var(--color-grey-light);
     border-bottom: 1px solid rgba(255, 255, 255, 0.25);
   }
   .pkg-table tbody tr {
@@ -211,10 +211,10 @@ const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
     font-family: Georgia, 'Times New Roman', serif;
     font-weight: 400;
     font-size: 1.375rem;
-    color: #e8ddd0;
+    color: var(--color-sand);
   }
   .pkg-table td {
-    color: #e8ddd0;
+    color: var(--color-sand);
     font-size: 1rem;
   }
   .pkg-table .pkg-price {
@@ -254,7 +254,7 @@ const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
     }
     .pkg-table td::before {
       content: attr(data-label);
-      color: #9b9b9b;
+      color: var(--color-grey-light);
       flex: none;
     }
     .pkg-table td {

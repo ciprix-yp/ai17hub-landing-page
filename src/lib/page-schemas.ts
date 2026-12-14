@@ -27,6 +27,22 @@ export const LEVEL_IDS = ['parter', 'supanta', 'mansarda'] as const;
 export const WORKPLACE_LEVELS = ['mansarda', 'supanta'] as const;
 export const MEDIA_KINDS = ['render', 'photo'] as const;
 
+/** Prefixul căii unei imagini încărcate, așa cum o scrie editorul în frontmatter (`public_folder` din cms/admin/config.yml). */
+export const UPLOAD_PREFIX = '../../assets/uploads/';
+
+/**
+ * Problema căii brute a unei imagini încărcate sau `undefined` dacă e validă: trebuie să înceapă cu `UPLOAD_PREFIX` și
+ * să nu mai conțină segmente `..`, `.` sau goale după el (altfel ar putea ieși din folderul de încărcări).
+ */
+export function uploadPathProblem(value: string): string | undefined {
+  if (!value.startsWith(UPLOAD_PREFIX)) return `imaginea încărcată trebuie să fie în ${UPLOAD_PREFIX} (cale primită în afara folderului)`;
+  const rest = value.slice(UPLOAD_PREFIX.length);
+  if (rest === '' || rest.includes('\\') || rest.split('/').some((seg) => seg === '' || seg === '.' || seg === '..')) {
+    return `calea imaginii încărcate nu poate conține „..”, „.”, „\\” sau segmente goale după ${UPLOAD_PREFIX}`;
+  }
+  return undefined;
+}
+
 /** Început de etichetă HTML, de comentariu, de declarație sau de instrucțiune (`<a`, `</a`, `<!--`, `<?`). */
 const RAW_HTML = /<[A-Za-z/!?]/;
 const taken = /^\d{4}-(?:0[1-9]|1[0-2])$/;
@@ -61,7 +77,14 @@ export function makePageSchemas<I extends z.ZodType>(image: () => I) {
   const media = z
     .strictObject({
       asset: z.enum(RENDER_IDS as unknown as readonly [string, ...string[]]).optional(),
-      upload: image().optional(),
+      // Valoarea brută din frontmatter (șirul) se verifică ÎNAINTE de `image()`, care o transformă în metadate de imagine.
+      upload: z
+        .preprocess((value, ctx) => {
+          const problem = typeof value === 'string' ? uploadPathProblem(value) : undefined;
+          if (problem !== undefined) ctx.issues.push({ code: 'custom', message: problem, input: value });
+          return value;
+        }, image())
+        .optional(),
       kind: z.enum(MEDIA_KINDS),
       taken: z.string().regex(taken, 'luna fotografiei în formatul AAAA-LL (ex. 2026-05)').optional(),
       alt: text(200, 10).refine((s) => !isGenericAlt(s), { message: 'alt generic (descrie ce se vede în imagine)' }),

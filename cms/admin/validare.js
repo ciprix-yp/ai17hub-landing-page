@@ -44,7 +44,7 @@ const PAGE_RULES = [
 RULES.set('incubation-page', PAGE_RULES);
 RULES.set('spaces-page', PAGE_RULES);
 
-const lowerFirst =(text) => text.charAt(0).toLowerCase() + text.slice(1);
+const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** Problemele unei intrari (lista de texte in romana; goala = valid). `entry` = obiect JS (`entry.toJS()` din Decap). */
 function problemsOf(entry) {
