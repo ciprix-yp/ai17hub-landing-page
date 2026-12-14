@@ -252,5 +252,23 @@
   "draft.incubation.title": "Incubare",
   "draft.incubation.intro": "Pachete de spațiu de lucru și comunitate, în clădirea din 1906.",
   "draft.spaces.title": "Spații",
-  "draft.spaces.intro": "Cele trei niveluri ale clădirii: parter, supantă și mansardă."
+  "draft.spaces.intro": "Cele trei niveluri ale clădirii: parter, supantă și mansardă.",
+
+  "page.render": "Randare",
+  "page.photo": "Foto, {date}",
+  "page.price": "{price} € / lună + TVA",
+  "page.priceGap": "[de completat]",
+  "page.col.package": "Pachet",
+  "page.col.audience": "Pentru",
+  "page.col.location": "Unde",
+  "page.col.price": "Preț",
+  "page.factsAria": "Pe scurt",
+  "page.crossroads": "Te interesează și",
+  "page.crumb.incubation": "Incubare",
+  "page.serviceName": "Incubare și coworking AI17 HUB",
+  "page.workplace.mansarda": "Mansardă",
+  "page.workplace.supanta": "Supantă",
+  "page.apply.direct": "Preferi să vorbim direct?",
+  "page.apply.email": "Email",
+  "page.apply.phone": "Telefon"
 }

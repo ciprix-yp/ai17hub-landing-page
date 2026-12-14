@@ -1,0 +1,37 @@
+---
+// „Te interesează și”: 2–3 carduri către alte pagini. Un card al cărui link nu se construiește în acest build se ascunde
+// (nu rămâne o carte de vizită fără destinație); fără niciun card, secțiunea nu se randează.
+import Gaps from './Gaps.astro';
+import SectionHeading from './SectionHeading.astro';
+import { resolveLink, type PageLink } from '../../lib/page-links';
+import { t, type Lang } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  drafts: boolean;
+  items: readonly { title: string; text: string; link: PageLink }[];
+}
+
+const { lang, drafts, items } = Astro.props;
+const cards = items.flatMap((item) => {
+  const link = resolveLink(item.link, lang, drafts);
+  return link === undefined ? [] : [{ ...item, link }];
+});
+---
+
+{cards.length > 0 && (
+  <section class="bg-ink py-16 md:py-24" aria-labelledby="te-intereseaza">
+    <div class="section-container">
+      <SectionHeading id="te-intereseaza" title={t(lang, 'page.crossroads')} />
+      <ul class="grid gap-5 md:grid-cols-2 lg:grid-cols-3 list-none m-0" data-reveal-stagger data-reveal-y="28">
+        {cards.map((card) => (
+          <li data-reveal-item class="card-surface bg-charcoal p-6 md:p-8 flex flex-col">
+            <h3 class="font-editorial text-sand m-0" style="font-size: 1.5rem;"><Gaps text={card.title} /></h3>
+            <p class="font-sans text-grey-light mt-3 max-w-[48ch]" style="font-size: 1rem; line-height: 1.6;"><Gaps text={card.text} /></p>
+            <p class="mt-auto pt-5"><a href={card.link.href} class="inline-flex items-center min-h-[44px] font-sans font-semibold text-sand underline underline-offset-4 hover:no-underline">{card.link.label}</a></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}

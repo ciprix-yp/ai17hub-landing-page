@@ -1,0 +1,12 @@
+---
+// Text din conținut, afișat ca text escapat (fără HTML). Marcajul „[de completat]” / „[to be completed]” rămâne vizibil,
+// dar discret (clasa `page-gap`, în global.css); numărul și unitatea nu se despart la capăt de rând.
+import { splitGaps, nbsp } from '../../lib/page-links';
+
+interface Props {
+  text: string;
+}
+
+const parts = splitGaps(nbsp(Astro.props.text));
+---
+{parts.map((p) => (p.gap ? <span class="page-gap">{p.text}</span> : p.text))}

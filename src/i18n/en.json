@@ -252,5 +252,23 @@
   "draft.incubation.title": "Incubation",
   "draft.incubation.intro": "Workspace packages and a community, in the 1906 building.",
   "draft.spaces.title": "Spaces",
-  "draft.spaces.intro": "The three levels of the building: ground floor, mezzanine and attic."
+  "draft.spaces.intro": "The three levels of the building: ground floor, mezzanine and attic.",
+
+  "page.render": "Rendering",
+  "page.photo": "Photo, {date}",
+  "page.price": "€{price} / month + VAT",
+  "page.priceGap": "[to be completed]",
+  "page.col.package": "Package",
+  "page.col.audience": "For",
+  "page.col.location": "Where",
+  "page.col.price": "Price",
+  "page.factsAria": "At a glance",
+  "page.crossroads": "You may also like",
+  "page.crumb.incubation": "Incubation",
+  "page.serviceName": "AI17 HUB incubation and coworking",
+  "page.workplace.mansarda": "Attic",
+  "page.workplace.supanta": "Mezzanine",
+  "page.apply.direct": "Prefer to talk directly?",
+  "page.apply.email": "Email",
+  "page.apply.phone": "Phone"
 }

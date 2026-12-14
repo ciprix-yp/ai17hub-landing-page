@@ -1,0 +1,28 @@
+---
+// Firimitură vizibilă: Acasă / pagina curentă. Aceleași două intrări ajung și în JSON-LD (BreadcrumbList din seo.ts),
+// deci textul vizibil și datele structurate nu pot diverge.
+import { t, type Lang } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  /** Prima intrare (Acasă) are `href`; ultima (pagina curentă) nu. */
+  items: readonly { name: string; href?: string }[];
+}
+
+const { lang, items } = Astro.props;
+---
+
+<nav aria-label={t(lang, 'breadcrumb.aria')}>
+  <ol class="flex flex-wrap items-center gap-x-2 font-sans text-grey-light" style="font-size: 0.875rem;">
+    {items.map((item, i) => (
+      <li class="flex items-center gap-x-2">
+        {i > 0 && <span aria-hidden="true">/</span>}
+        {item.href === undefined ? (
+          <span aria-current="page" class="text-sand">{item.name}</span>
+        ) : (
+          <a href={item.href} class="inline-flex items-center min-h-[44px] underline underline-offset-2 hover:no-underline">{item.name}</a>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>
