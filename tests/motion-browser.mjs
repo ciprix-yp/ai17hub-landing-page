@@ -675,7 +675,15 @@ const heroShift = `(() => {
 /** Elementul LCP al paginii (tag + dacă e imaginea din hero). */
 const lcpInfo = `new Promise((resolve) => {
   new PerformanceObserver((list) => {
-    resolve(list.getEntries().map((e) => ({ tag: e.element?.tagName, inHero: !!e.element?.closest('header [data-parallax]'), t: Math.round(e.startTime) })));
+    resolve(list.getEntries().map((e) => {
+      const cs = e.element ? getComputedStyle(e.element) : null;
+      return {
+        tag: e.element?.tagName,
+        inHero: !!e.element?.closest('header'),
+        t: Math.round(e.startTime),
+        hidden: cs ? cs.opacity !== '1' || cs.visibility !== 'visible' || cs.clipPath !== 'none' : null,
+      };
+    }));
   }).observe({ type: 'largest-contentful-paint', buffered: true });
 })`;
 const barState = `(() => ({
@@ -735,13 +743,19 @@ test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă �
   if (!needDraftPages(t)) return;
   for (const [w, h, max] of [[1440, 900, 8], [390, 844, 4]]) {
     for (const path of DRAFT_PAGES) {
-      // Imaginea din hero nu e ascunsă și nu e întârziată de parallax: apare printre candidații LCP, înainte de 2,5 s.
+      // Parallax-ul nu trebuie să întârzie sau să ascundă conținutul din hero. Se măsoară ce contează pentru LCP:
+      // candidatul FINAL e un element din hero (imaginea SAU H1-ul), raportat sub 2,5 s și fără opacity < 1 /
+      // visibility / clip-path ascunse. Nu cerem ca tocmai imaginea să fie LCP: browserul atribuie uneori LCP-ul
+      // H1-ului când imaginea (servită de pe disc) e raportată mai târziu, fără nicio pierdere de timp LCP; asertul
+      // pe imagine pica ~1 din 4 rulări, la fel și fără scale-ul parallax.
       await open(path, w, h);
-      await sleep(2000); // imaginea servită de pe disc poate fi raportată după câteva sute de ms
+      await sleep(2000);
       const lcp = await evaluate(lcpInfo);
-      const heroEntry = lcp.find((e) => e.inHero && e.tag === 'IMG');
-      // Pe 390 px imaginea e sub text și sub pliu (nu poate fi LCP); acolo se verifică doar că nu e ascunsă.
-      if (w >= 1024) assert.ok(heroEntry && heroEntry.t < 2500, `${path} @${w}: imaginea hero nu e candidat LCP: ${JSON.stringify(lcp)}`);
+      const finalEntry = lcp[lcp.length - 1];
+      // Pe ecran îngust candidatul final poate fi și paragraful din hero (imaginea e sub text): contează doar `header`.
+      assert.ok(finalEntry?.inHero, `${path} @${w}: LCP-ul final nu e din hero: ${JSON.stringify(lcp)}`);
+      assert.ok(finalEntry.t < 2500, `${path} @${w}: LCP ${finalEntry.t} ms: ${JSON.stringify(lcp)}`);
+      assert.equal(finalEntry.hidden, false, `${path} @${w}: elementul LCP e ascuns: ${JSON.stringify(lcp)}`);
       assert.equal(await evaluate(`getComputedStyle(${HERO_IMG}).opacity + getComputedStyle(${HERO_IMG}).visibility`), '1visible', `${path} @${w}: imaginea hero ascunsă`);
       const start = await evaluate(heroShift);
       assert.equal(start.none, false, `${path} @${w}: fără scale static`);
@@ -765,6 +779,50 @@ test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă �
   await evaluate('window.scrollTo(0, 500)');
   await sleep(1500);
   assert.ok(Math.abs((await evaluate(heroShift)).percent) < 0.01, 'pauză: imaginea trebuie să rămână la 0');
+});
+
+test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime înainte și după apariție la 360-1440 px, fără CLS la scroll lent la 390', { timeout: 240_000 }, async () => {
+  const titleBox = `(() => { const t = document.getElementById('form-title'); return { h: t.getBoundingClientRect().height, lines: t.querySelectorAll('.reveal-line').length, done: t.style.opacity === '' && t.querySelectorAll('.reveal-line').length === 0 }; })()`;
+  for (const w of [360, 390, 430, 600, 1440]) {
+    await open('/', w, 900);
+    await sleep(800);
+    const before = await evaluate(titleBox); // titlu încă nedeclanșat (sub pliu): splitat pe 1440, simplu (ascuns) mai jos
+    const top = await evaluate(`document.getElementById('form-title').getBoundingClientRect().top + window.scrollY`);
+    await evaluate(`window.scrollTo(0, ${Math.round(top - 500)})`);
+    await sleep(2500);
+    const after = await evaluate(titleBox);
+    assert.equal(after.lines, 0, `@${w}: titlul a rămas splitat`);
+    assert.ok(Math.abs(before.h - after.h) <= 0.5, `@${w}: înălțimea titlului s-a schimbat ${before.h} -> ${after.h}`);
+    assert.equal(await evaluate(`getComputedStyle(document.getElementById('form-title')).opacity`), '1', `@${w}: titlul rămas ascuns`);
+  }
+  await open('/', 390, 844);
+  await sleep(800);
+  const total = await evaluate('document.documentElement.scrollHeight');
+  for (let y = 0; y < total; y += 120) {
+    await evaluate(`window.scrollTo(0, ${y})`);
+    await sleep(60);
+  }
+  await sleep(1500);
+  const m = await evaluate('window.__motion');
+  assert.ok(m.cls <= 0.01, `Acasă @390: CLS la scroll lent ${m.cls.toFixed(4)}`);
+});
+
+test('f8e. tipărire după derularea parțială: imaginile E3 încă neapărute și hero-ul nu rămân mărite sau tăiate', { timeout: 120_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const path of DRAFT_PAGES) {
+    await open(path, 1440, 900);
+    await sleep(600);
+    await evaluate('window.scrollTo(0, 600)');
+    await sleep(1200);
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+    try {
+      await sleep(200);
+      const bad = await evaluate(`[...document.querySelectorAll('[data-reveal-media], [data-reveal-media] img, [data-parallax] img')].filter((e) => { const cs = getComputedStyle(e); return cs.transform !== 'none' || cs.clipPath !== 'none'; }).length`);
+      assert.equal(bad, 0, `${path}: elemente cu transform/clip-path la tipărire`);
+    } finally {
+      await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+    }
+  }
 });
 
 test('f8c. E7: aria-current urmărește secțiunea (exact un link), indicatorul stă sub el, pe 390 px linkul activ e vizibil și pagina nu sare', { timeout: 240_000 }, async (t) => {
