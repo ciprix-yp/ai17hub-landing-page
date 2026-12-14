@@ -412,14 +412,18 @@ function needDraftPages(t) {
   return true;
 }
 
-test('f1. tipărire din prima: titlurile și eyebrow-urile sunt neatinse (fără split, fără mască)', { timeout: 120_000 }, async (t) => {
-  if (!needDraftPages(t)) return;
+/** Paginile cu titluri pe rânduri: cele ciornă (dacă există în build) plus Acasă și Evenimente (Motion v1, același sistem). */
+const LINES_PAGES = [...DRAFT_PAGES, '/', '/evenimente/'];
+/** Acasă nu are linie de hero (HeroSlideshow); Evenimentele și paginile ciornă au (PageHero / InfiniteLine hero). */
+const hasHeroLine = (path) => path !== '/';
+
+test('f1. tipărire din prima: titlurile și eyebrow-urile sunt neatinse (fără split, fără mască)', { timeout: 120_000 }, async () => {
   await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
   try {
-    for (const path of DRAFT_PAGES) {
+    for (const path of LINES_PAGES) {
       await open(path, 1440, 900);
       await sleep(500);
-      assert.ok((await evaluate(`${TITLES}.length`)) >= 3, `${path}: titluri [data-reveal-lines] prezente`);
+      assert.ok((await evaluate(`${TITLES}.length`)) >= (DRAFT_PAGES.includes(path) ? 3 : 2), `${path}: titluri [data-reveal-lines] prezente`);
       assert.equal(await evaluate(touchedTitles), 0, `${path}: titluri atinse la tipărire`);
       assert.equal(await evaluate(touchedEyebrows), 0, `${path}: eyebrow-uri atinse la tipărire`);
       assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), false, `${path}: js-motion la tipărire`);
@@ -429,9 +433,8 @@ test('f1. tipărire din prima: titlurile și eyebrow-urile sunt neatinse (fără
   }
 });
 
-test('f2. tipărire după încărcarea pe ecran: titlurile împărțite se văd întregi (fără mască, fără transformare)', { timeout: 120_000 }, async (t) => {
-  if (!needDraftPages(t)) return;
-  for (const path of DRAFT_PAGES) {
+test('f2. tipărire după încărcarea pe ecran: titlurile împărțite se văd întregi (fără mască, fără transformare)', { timeout: 120_000 }, async () => {
+  for (const path of LINES_PAGES) {
     await open(path, 1440, 900);
     await sleep(600);
     const split = await evaluate(`document.querySelectorAll('.reveal-line').length`);
@@ -449,11 +452,10 @@ test('f2. tipărire după încărcarea pe ecran: titlurile împărțite se văd 
   }
 });
 
-test('f3. reduced-motion: titluri, eyebrow-uri și linii neatinse, totul vizibil', { timeout: 120_000 }, async (t) => {
-  if (!needDraftPages(t)) return;
+test('f3. reduced-motion: titluri, eyebrow-uri și linii neatinse, totul vizibil', { timeout: 120_000 }, async () => {
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   try {
-    for (const path of DRAFT_PAGES) {
+    for (const path of LINES_PAGES) {
       await open(path, 390, 844);
       await sleep(600);
       assert.equal(await evaluate(touchedTitles), 0, `${path}: titluri atinse`);
@@ -467,9 +469,8 @@ test('f3. reduced-motion: titluri, eyebrow-uri și linii neatinse, totul vizibil
   }
 });
 
-test('f4. pauză: titlurile ajung instant la text simplu, fără cadre la jumătate', { timeout: 120_000 }, async (t) => {
-  if (!needDraftPages(t)) return;
-  for (const path of DRAFT_PAGES) {
+test('f4. pauză: titlurile ajung instant la text simplu, fără cadre la jumătate', { timeout: 120_000 }, async () => {
+  for (const path of LINES_PAGES) {
     await open(path, 1440, 900);
     await evaluate(`document.getElementById('motion-toggle').click()`);
     await sleep(100);
@@ -483,17 +484,18 @@ test('f4. pauză: titlurile ajung instant la text simplu, fără cadre la jumăt
   }
 });
 
-test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca nu schimbă înălțimea; fără CLS; coregrafia chiar rulează', { timeout: 180_000 }, async (t) => {
-  if (!needDraftPages(t)) return;
+test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca nu schimbă înălțimea; fără CLS; coregrafia chiar rulează', { timeout: 180_000 }, async () => {
   for (const [w, h] of VIEWPORTS) {
-    for (const path of DRAFT_PAGES) {
+    for (const path of LINES_PAGES) {
       await open(path, w, h);
       await sleep(1900); // linia din hero: delay 0,5 s + 1,1 s, plus coada expo.out
       const m0 = await evaluate('window.__motion');
       assert.deepEqual(m0.titleDips, [], `${path} @${w}: titluri din viewport împărțite (ar trece prin ascuns)`);
       assert.deepEqual(m0.dips, [], `${path} @${w}: elemente din viewport sub opacity 1`);
-      assert.ok(m0.heroMax > 50 && m0.heroMax <= 100, `${path} @${w}: linia din hero pornește nedesenată (max offset ${m0.heroMax})`);
-      assert.equal(m0.heroLast, 0, `${path} @${w}: linia din hero e desenată după ~1,1 s + 0,5 s`);
+      if (hasHeroLine(path)) {
+        assert.ok(m0.heroMax > 50 && m0.heroMax <= 100, `${path} @${w}: linia din hero pornește nedesenată (max offset ${m0.heroMax})`);
+        assert.equal(m0.heroLast, 0, `${path} @${w}: linia din hero e desenată după ~1,1 s + 0,5 s`);
+      }
 
       // Înălțimea unui titlu împărțit = înălțimea aceluiași text nesplit (clonă măsurată în același loc).
       const heights = await evaluate(`(() => {
@@ -543,14 +545,15 @@ test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca n
   }
 });
 
-test('f6. fără JS: titluri text simplu, linia din hero se desenează din CSS, celelalte linii sunt desenate', { timeout: 120_000 }, async (t) => {
-  if (!needDraftPages(t)) return;
+test('f6. fără JS: titluri text simplu, linia din hero se desenează din CSS, celelalte linii sunt desenate', { timeout: 120_000 }, async () => {
   await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
   try {
-    for (const path of DRAFT_PAGES) {
+    for (const path of LINES_PAGES) {
       await open(path, 1440, 900);
-      const anim = await cdp.send('Runtime.evaluate', { expression: `document.getAnimations().filter((a) => a.animationName && a.animationName.includes('lineDraw')).length`, returnByValue: true });
-      assert.ok(anim.result.value >= 1, `${path}: animația CSS a liniei din hero pornește fără JS`);
+      if (hasHeroLine(path)) {
+        const anim = await cdp.send('Runtime.evaluate', { expression: `document.getAnimations().filter((a) => a.animationName && a.animationName.includes('lineDraw')).length`, returnByValue: true });
+        assert.ok(anim.result.value >= 1, `${path}: animația CSS a liniei din hero pornește fără JS`);
+      }
       await sleep(2000);
       const r = await cdp.send('Runtime.evaluate', {
         expression: `JSON.stringify({ touched: ${touchedTitles}, hidden: ${hiddenCount}, undrawn: ${undrawnLines}, jsMotion: document.documentElement.classList.contains('js-motion') })`,
@@ -579,7 +582,7 @@ const MEDIA_DONE = { frames: 0, images: 0, captions: 0, rows: 0, hairlines: 0 };
 
 test('f7a. E3-E5 la tipărire, cu reduced-motion și fără JS: imagini întregi, rânduri vizibile, hairline desenat', { timeout: 180_000 }, async (t) => {
   if (!needDraftPages(t)) return;
-  const pages = [...DRAFT_PAGES, '/'];
+  const pages = [...DRAFT_PAGES, '/', '/evenimente/'];
   await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
   try {
     for (const path of pages) {

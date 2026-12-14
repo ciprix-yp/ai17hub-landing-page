@@ -1,0 +1,50 @@
+# Motion v1: sistemul comun de mișcare
+
+Mișcarea site-ului e unitară: aceleași efecte pe Acasă, Evenimente, Incubare și Spații, prin atribute HTML citite de `src/lib/motion-system.ts` (un singur `<script>` în `BaseLayout`, compatibil cu CSP). Valorile numerice stau în obiectele `REVEAL` și `MOTION` din acel fișier; tabelul de mai jos le reproduce, iar `tests/motion-system.test.mjs` păzește potrivirea cu CSS-ul.
+
+## Efectele
+
+| Efect | Atribut | Unde se aplică | Durată / easing | Reduced-motion, pauză, fără JS, tipărire |
+|---|---|---|---|---|
+| Apariție standard | `data-reveal`, `data-reveal-stagger`, `data-reveal-item`, `data-reveal-y` | blocuri de conținut, liste de carduri | y 28 px, 0,65 s, `power3.out`, start `top 88%`, decalaj 0,08 s | vezi regulile comune de mai jos |
+| E1 titluri pe rânduri | `data-reveal-lines` (+ `data-reveal-eyebrow` pe eyebrow) | H2 de secțiune (nu H1) | rândurile urcă 105 % dintr-o mască, 0,9 s, `expo.out`, decalaj 0,1 s, start `top 85%`; eyebrow y 12, 0,6 s, cu 0,1 s înaintea primului rând | titlul rămâne text simplu (fără split) |
+| E2 linia infinită | `InfiniteLine` cu `sync` (sub titlu); `hero` (în hero, doar CSS) | sub fiecare titlu E1; sub H1 | linia sincronizată pornește la 0,35 s după primul rând, 1,1 s; linia din hero: delay 0,5 s, 1,1 s, din CSS | linia apare desenată |
+| E3 imagini | `data-reveal-media` pe cadru, `data-reveal-caption` pe legendă | imagini non-eager (`MediaFigure`, fotografiile din arhivă) | cadrul: clip-path de sus în jos, 1,1 s; imaginea: scale 1,14 la 1, 1,6 s; legenda după 0,3 s (y 8, 0,5 s); start `top 88%` | imagine întreagă, legendă vizibilă |
+| E4 rânduri | `data-reveal-preset="rows"` pe containerul stagger | rânduri de tabel și de liste | y 16, 0,55 s, decalaj 0,06 s | rânduri vizibile |
+| E5 banda de cifre | `data-reveal-preset="facts"`; `data-reveal-hairline` pe linia fină | `FactsBand`, `StatsBar` | y 28, 0,8 s, decalaj 0,12 s; hairline scaleX 0 la 1, 1,0 s | cifre vizibile, hairline desenat |
+| E6 parallax hero | `data-parallax` pe cadrul imaginii hero | doar hero-ul paginilor `PageHero` | scale static 1,1, deplasare până la 8 % (4 % sub 640 px), `scrub` 0,6 | fără deplasare, imaginea rămâne normală |
+| E7 bara de ancore | `data-anchor-bar` | bara de ancore a paginilor lungi | indicatorul alunecă 0,45 s; secțiunea e activă după ce trece peste `top 30%` | `aria-current` doar din JS; linkurile funcționează oricum |
+
+## Reguli comune de degradare
+
+- Starea ascunsă (`opacity: 0`, clip-path) există în CSS doar sub `html.js-motion`, clasă pusă de script după ce GSAP s-a încărcat, doar pe ecran și fără `prefers-reduced-motion`.
+- Fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează: tot conținutul e vizibil, titlurile sunt text simplu, liniile sunt desenate.
+- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare.
+- Elementele deja în viewport la încărcare (sau deasupra lui) rămân vizibile, fără animație: nimic nu dispare ca să reapară.
+
+## Cum adaugi un efect pe o pagină nouă
+
+- Titlu de secțiune: folosește `src/components/page/SectionHeading.astro` (eyebrow + H2 cu `data-reveal-lines` + `InfiniteLine sync` în același bloc). Dacă markup-ul e propriu, pune cele trei atribute în același părinte direct al H2.
+- Imagine: `MediaFigure` (pune singur `data-reveal-media`). Pentru o imagine proprie, un wrapper cu `overflow-hidden` și `data-reveal-media`, imaginea prin `astro:assets`, `loading="lazy"`.
+- Listă sau tabel: `data-reveal-stagger` pe container, plus `data-reveal-preset="rows"` pentru rânduri; `facts` pentru o bandă de cifre.
+- Hero: H1 și imaginea de hero nu primesc niciun `data-reveal*`; intră prin `page-enter` (CSS), imaginea poate avea `data-parallax`.
+
+## Reguli
+
+1. LCP și CLS: nimic din primul ecran nu pornește ascuns; imaginea eager nu primește `data-reveal-media`; masca titlurilor nu schimbă înălțimea (verificat în test). CLS sub 0,02 la 390 și 1440 px.
+2. Un element are un singur mecanism. Un titlu cu `data-reveal-lines` nu are `data-reveal` și nu stă în același element cu o clasă locală `.reveal-*`; wrapperul lui nu e animat de un tween local. Secțiunile cu GSAP local (`.reveal-s`, `.reveal-m`, `.reveal-t`, `.reveal-j`, `.reveal-item`) animă doar elementele rămase în afara antetului.
+3. Nimic nu e ascuns fără fallback: orice stare ascunsă vine din CSS sub `html.js-motion`.
+4. Formularele (câmpuri, butoane) nu primesc nicio animație; titlul lor poate primi E1.
+5. Valori noi: întâi în `MOTION`, apoi atributul; textele vin din i18n.
+
+## Teste
+
+- Contract pe sursă (rapide, intră în `node --test tests/*.test.mjs`): `tests/motion-system.test.mjs`, `tests/motion-media-contract.test.mjs`, `tests/motion-parallax-anchors-contract.test.mjs`, `tests/motion-home-events-contract.test.mjs`.
+- Browser real: `tests/motion-browser.mjs` (Chrome/Chromium prin CDP; nu are sufixul `.test.mjs`). Cere un build cu paginile ciornă pentru Incubare și Spații:
+
+```
+AI17_DRAFT_PAGES=1 pnpm build
+AI17_DIST=dist node --test tests/motion-browser.mjs
+```
+
+Durează peste 2 minute: rulează-l în fundal (`nohup ... > log 2>&1 &`) și citește logul. Fără `AI17_DRAFT_PAGES=1` testele pentru paginile ciornă sunt sărite, iar Acasă și Evenimente rămân verificate.

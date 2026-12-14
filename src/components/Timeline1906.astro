@@ -1,5 +1,6 @@
 ---
 import RichText from './RichText.astro';
+import InfiniteLine from './InfiniteLine.astro';
 import { t, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -19,15 +20,17 @@ const events = [
 <section id="poveste" class="bg-ink py-20 md:py-28" aria-labelledby="timeline-title">
   <div class="section-container">
 
-    <div class="mb-14 text-center reveal-t">
-      <p class="eyebrow mb-4">{t(lang, 'timeline.eyebrow')}</p>
+    <div class="mb-14 text-center">
+      <p class="eyebrow mb-4" data-reveal-eyebrow>{t(lang, 'timeline.eyebrow')}</p>
       <h2
         id="timeline-title"
         class="font-editorial text-sand"
+        data-reveal-lines
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
         <RichText lang={lang} k="timeline.title" />
       </h2>
+      <InfiniteLine width="200px" class="mx-auto mt-5" sync />
     </div>
 
     <!-- Timeline desktop: orizontal / mobile: vertical -->

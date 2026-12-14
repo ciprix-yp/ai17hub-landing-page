@@ -64,17 +64,18 @@ const floors = [
 <section id="spatii" class="bg-ink py-20 md:py-28" aria-labelledby="spaces-title">
   <div class="section-container">
 
-    <div class="mb-12 text-center reveal-s">
-      <p class="eyebrow mb-4">{t(lang, 'spaces.eyebrow')}</p>
+    <div class="mb-12 text-center">
+      <p class="eyebrow mb-4" data-reveal-eyebrow>{t(lang, 'spaces.eyebrow')}</p>
       <h2
         id="spaces-title"
         class="font-editorial text-sand"
+        data-reveal-lines
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
         <RichText lang={lang} k="spaces.title" />
       </h2>
-      <InfiniteLine width="200px" class="mx-auto mt-5" />
-      <p class="font-sans text-grey mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
+      <InfiniteLine width="200px" class="mx-auto mt-5" sync />
+      <p class="reveal-s font-sans text-grey mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
         <RichText lang={lang} k="spaces.intro" />
       </p>
     </div>
