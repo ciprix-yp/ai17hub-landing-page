@@ -24,7 +24,8 @@ test('scale-ul static al imaginii există doar sub screen + no-preference + html
   const rule = block.indexOf('html.js-motion [data-parallax] img');
   assert.ok(rule > 0, 'regula lipsește sau nu e în blocul screen + no-preference');
   assert.ok(block.indexOf('transform: scale(1.1)', rule) > rule);
-  assert.equal(CSS.split('[data-parallax]').length - 1, 1, 'o singură regulă cu [data-parallax]');
+  // Regula de scale e unică; în afară de ea, doar anularea la tipărire (@media print, `transform: none`).
+  assert.equal(CSS.replace(/@media print \{[\s\S]*?\n\}\n/, '').split('[data-parallax]').length - 1, 1, 'o singură regulă cu [data-parallax]');
   assert.match(LIB, /parallax: \{ scale: 1\.1, yPercent: 8, yPercentSmall: 4, smallBelow: 640, scrub: 0\.6, start: 'top top', end: 'bottom top' \}/);
 });
 

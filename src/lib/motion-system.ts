@@ -325,6 +325,52 @@ function settleHeading({ eyebrow, svg, path }: HeadingParts): void {
 
 type SplitTextClass = typeof import('gsap/SplitText').SplitText;
 
+/** True dacă titlul conține un `<br>` fără caseta de afișare (display: none) la momentul inițializării. */
+function hasHiddenBreak(title: HTMLElement): boolean {
+  return Array.from(title.querySelectorAll('br')).some((br) => getComputedStyle(br).display === 'none');
+}
+
+/**
+ * Varianta fără split pentru titlurile cu `<br>` ascuns: titlul (ca un tot) urcă cu fade + MOTION.eyebrow.y, odată,
+ * la același prag ca titlurile splitate. Înălțimea nu se schimbă (nu există nicio înfășurare), deci fără CLS.
+ * Pauza: apariția în curs se termină pe loc; una nedeclanșată încă apare instant.
+ */
+function revealPlainTitle(title: HTMLElement, parts: HeadingParts, running: Set<gsap.core.Animation>): void {
+  let done = false;
+  gsap.set(title, { opacity: 0, y: MOTION.eyebrow.y });
+  if (parts.eyebrow) gsap.set(parts.eyebrow, { opacity: 0, y: MOTION.eyebrow.y });
+  const finish = (): void => {
+    done = true;
+    gsap.set(title, { clearProps: 'opacity,transform' });
+    settleHeading(parts);
+  };
+  ScrollTrigger.create({
+    trigger: title,
+    start: MOTION.lines.start,
+    once: true,
+    onEnter: () => {
+      if (done) return;
+      if (isPaused()) {
+        finish();
+        return;
+      }
+      const tl = gsap.timeline({
+        defaults: { ease: MOTION.ease },
+        onComplete: () => {
+          running.delete(tl);
+          finish();
+        },
+      });
+      if (parts.eyebrow) tl.to(parts.eyebrow, { opacity: 1, y: 0, duration: MOTION.eyebrow.duration }, 0);
+      tl.to(title, { opacity: 1, y: 0, duration: MOTION.lines.duration }, parts.eyebrow ? MOTION.eyebrow.lead : 0);
+      if (parts.path) {
+        tl.fromTo(parts.path, { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: MOTION.line.duration }, MOTION.line.delay + (parts.eyebrow ? MOTION.eyebrow.lead : 0));
+      }
+      running.add(tl);
+    },
+  });
+}
+
 /**
  * E1 + E2: titlul urcă pe rânduri dintr-o mască, eyebrow-ul îl precede cu MOTION.eyebrow.lead, linia se desenează
  * la MOTION.line.delay după primul rând. O singură dată, la `top 85%`.
@@ -339,6 +385,14 @@ function revealTitle(title: HTMLElement, SplitText: SplitTextClass, running: Set
   const parts = headingParts(title);
   if (alreadyReached(parts.eyebrow ?? title)) {
     settleHeading(parts);
+    return;
+  }
+
+  // SplitText tratează un <br> ascuns prin CSS (display: none, ex. `hidden md:block`) ca rând forțat: titlul splitat
+  // iese mai înalt decât textul simplu și conținutul de sub el sare la revert (CLS). Nu putem garanta aceeași înălțime,
+  // așa că un astfel de titlu urcă simplu (fade + y, ca eyebrow-ul), fără split pe rânduri.
+  if (hasHiddenBreak(title)) {
+    revealPlainTitle(title, parts, running);
     return;
   }
 

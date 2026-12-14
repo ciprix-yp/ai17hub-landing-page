@@ -433,4 +433,16 @@ section[id] {
     stroke-dashoffset: 0 !important;
     transition: none !important;
   }
+  /* Imaginile încă neapărute (E3: scale inline din gsap.set) și hero-ul cu parallax (E6: scale 1,1) ies la tipar
+     la dimensiunea normală, necropite. */
+  html.js-motion [data-reveal-lines] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  html.js-motion [data-reveal-media],
+  html.js-motion [data-reveal-media] img,
+  html.js-motion [data-parallax] img {
+    transform: none !important;
+    clip-path: none !important;
+  }
 }
