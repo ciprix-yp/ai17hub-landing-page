@@ -15,15 +15,11 @@ test('formularele (CaptureForm) nu au niciun atribut de apariție pe câmpuri sa
   assert.doesNotMatch(form, /data-reveal|reveal-(s|m|t|j|item)\b|class:list=\{\[[^\]]*reveal/);
 });
 
-test('revealTitle: un titlu cu <br> ascuns prin CSS trece pe apariția simplă, înainte de SplitText.create', () => {
+test('revealTitle: titlul se împachetează (copiii mutați, nu clonați), fără split pe rânduri, deci <br> ascuns nu schimbă înălțimea', () => {
   const src = read('src/lib/motion-system.ts');
-  const start = src.indexOf('function revealTitle(');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  const guard = body.indexOf('hasHiddenBreak(title)');
-  assert.ok(guard > 0, 'revealTitle nu verifică <br>-urile ascunse');
-  assert.ok(body.indexOf('revealPlainTitle(') > guard, 'revealTitle nu apelează apariția simplă');
-  assert.ok(guard < body.indexOf('SplitText.create('), 'verificarea trebuie să vină înaintea split-ului');
-  assert.match(src, /querySelectorAll\('br'\)[\s\S]{0,120}getComputedStyle\(br\)\.display === 'none'/);
+  assert.doesNotMatch(src, /SplitText|hasHiddenBreak|revealPlainTitle/);
+  assert.match(src, /inner\.append\(\.\.\.Array\.from\(title\.childNodes\)\)/);
+  assert.match(src, /mask\.replaceWith\(\.\.\.Array\.from\(inner\.childNodes\)\)/);
 });
 
 test('la tipărire transformul și clip-path-ul inline ale imaginilor (E3, E6) și ale titlurilor sunt anulate', () => {
@@ -44,8 +40,7 @@ test('toate ScrollTrigger-ele de apariție au once: true (apariția se întâmpl
     ['ScrollTrigger.batch(items, {', 80], // grupuri
     ['trigger: frame,\n      start: MOTION.media.start,', 80], // imagini E3
     ['trigger: line.parentElement ?? line,', 120], // hairline
-    ['ScrollTrigger.create({ trigger: title, start: MOTION.lines.start,', 80], // titlu cu split
-    ['trigger: title,\n    start: MOTION.lines.start,', 80], // titlu simplu
+    ['ScrollTrigger.create({ trigger: title, start: MOTION.lines.start,', 80], // titlu
   ];
   for (const [marker, span] of sites) {
     const at = src.indexOf(marker);

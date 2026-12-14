@@ -56,7 +56,7 @@ const SAMPLER = `(() => {
     for (const t of document.querySelectorAll('[data-reveal-lines]')) {
       let s = seen.get(t);
       if (!s) { s = { inView: t.getBoundingClientRect().top < innerHeight }; seen.set(t, s); }
-      if (s.inView && t.querySelector('.reveal-line,.reveal-line-mask')) state.titleDips.push(describe(t));
+      if (s.inView && t.querySelector('.reveal-title-mask')) state.titleDips.push(describe(t));
     }
     for (const p of document.querySelectorAll('[data-line-hero] .infinite-line-path')) {
       const off = parseFloat(getComputedStyle(p).strokeDashoffset);
@@ -404,7 +404,7 @@ test('e. pauză apăsată: aparițiile sunt instant (niciun element la jumătate
 const TITLES = '[...document.querySelectorAll("[data-reveal-lines]")]';
 /** Titlurile care nu sunt text simplu (împărțite, cu aria-label pus de SplitText) + mășile rămase în DOM. */
 // Titlurile cu RichText au copii legitimi (<br>, <em>), deci „atins” = aria-label pus de SplitText sau rânduri/măști în DOM.
-const touchedTitles = `(${TITLES}.filter((t) => t.hasAttribute('aria-label')).length + document.querySelectorAll('.reveal-line,.reveal-line-mask').length)`;
+const touchedTitles = `(${TITLES}.filter((t) => t.hasAttribute('aria-label')).length + document.querySelectorAll('.reveal-title-mask').length)`;
 /** Titluri cu markup bogat (RichText): compararea înălțimii cu o clonă din text simplu nu are sens la ele. */
 const RICH_TITLES = ['spaces-title', 'timeline-title', 'masstudio-title', 'form-title', 'what-is-title'];
 /** Eyebrow-uri cu stil inline de la animație (opacity/transform rămase). */
@@ -443,13 +443,13 @@ test('f2. tipărire după încărcarea pe ecran: titlurile împărțite se văd 
   for (const path of LINES_PAGES) {
     await open(path, 1440, 900);
     await sleep(600);
-    const split = await evaluate(`document.querySelectorAll('.reveal-line').length`);
+    const split = await evaluate(`document.querySelectorAll('.reveal-title-inner').length`);
     assert.ok(split > 0, `${path}: titluri încă nedeclanșate (împărțite) sub pliu, ca testul să aibă sens`);
     await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
     try {
       await sleep(200);
-      assert.equal(await evaluate(`[...document.querySelectorAll('.reveal-line')].filter((l) => getComputedStyle(l).transform !== 'none').length`), 0, `${path}: rânduri translatate la tipărire`);
-      assert.equal(await evaluate(`[...document.querySelectorAll('.reveal-line-mask')].filter((m) => getComputedStyle(m).overflow !== 'visible').length`), 0, `${path}: măști care taie la tipărire`);
+      assert.equal(await evaluate(`[...document.querySelectorAll('.reveal-title-inner')].filter((l) => getComputedStyle(l).transform !== 'none').length`), 0, `${path}: rânduri translatate la tipărire`);
+      assert.equal(await evaluate(`[...document.querySelectorAll('.reveal-title-mask')].filter((m) => getComputedStyle(m).overflow !== 'visible').length`), 0, `${path}: măști care taie la tipărire`);
       assert.equal(await evaluate(`[...document.querySelectorAll('[data-reveal-eyebrow]')].filter((e) => getComputedStyle(e).opacity !== '1' || getComputedStyle(e).transform !== 'none').length`), 0, `${path}: eyebrow ascuns la tipărire`);
       assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate la tipărire`);
     } finally {
@@ -507,7 +507,7 @@ test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca n
       const heights = await evaluate(`(() => {
         const out = [];
         for (const t of ${TITLES}) {
-          if (!t.querySelector('.reveal-line') || ${JSON.stringify(RICH_TITLES)}.includes(t.id)) continue;
+          if (!t.querySelector('.reveal-title-inner') || ${JSON.stringify(RICH_TITLES)}.includes(t.id)) continue;
           const clone = t.cloneNode(false);
           clone.textContent = t.textContent;
           clone.removeAttribute('id');
@@ -524,7 +524,7 @@ test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca n
 
       // Coregrafia rulează: la derularea spre primul titlu nedeclanșat, rândurile se mișcă, linia încă așteaptă (+0,35 s).
       const target = await evaluate(`(() => {
-        const t = ${TITLES}.find((x) => x.querySelector('.reveal-line'));
+        const t = ${TITLES}.find((x) => x.querySelector('.reveal-title-inner'));
         t.dataset.probe = '1';
         return t.getBoundingClientRect().top + scrollY - innerHeight * 0.6;
       })()`);
@@ -532,7 +532,7 @@ test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca n
       await sleep(180);
       const mid = await evaluate(`(() => {
         const t = document.querySelector('[data-probe]');
-        const moving = [...t.querySelectorAll('.reveal-line')].some((l) => getComputedStyle(l).transform !== 'none');
+        const moving = [...t.querySelectorAll('.reveal-title-inner')].some((l) => getComputedStyle(l).transform !== 'none');
         const path = t.parentElement.querySelector('.infinite-line-path');
         return { moving, lineOffset: parseFloat(getComputedStyle(path).strokeDashoffset) };
       })()`);
@@ -785,16 +785,20 @@ test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă �
 });
 
 test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime înainte și după apariție la 360-1440 px, fără CLS la scroll lent la 390', { timeout: 240_000 }, async () => {
-  const titleBox = `(() => { const t = document.getElementById('form-title'); return { h: t.getBoundingClientRect().height, lines: t.querySelectorAll('.reveal-line').length, done: t.style.opacity === '' && t.querySelectorAll('.reveal-line').length === 0 }; })()`;
+  const titleBox = `(() => { const t = document.getElementById('form-title'); return { h: t.getBoundingClientRect().height, lines: t.querySelectorAll('.reveal-title-inner').length, done: t.style.opacity === '' && t.querySelectorAll('.reveal-title-inner').length === 0 }; })()`;
   for (const w of [360, 390, 430, 600, 1440]) {
     await open('/', w, 900);
     await sleep(800);
-    const before = await evaluate(titleBox); // titlu încă nedeclanșat (sub pliu): splitat pe 1440, simplu (ascuns) mai jos
+    const before = await evaluate(titleBox); // titlu încă nedeclanșat (sub pliu): învelit în mască, ascuns sub ea
+    assert.ok(before.lines > 0, `@${w}: titlul trebuie să fie învelit înainte de declanșare`);
     const top = await evaluate(`document.getElementById('form-title').getBoundingClientRect().top + window.scrollY`);
     await evaluate(`window.scrollTo(0, ${Math.round(top - 500)})`);
-    await sleep(2500);
+    await sleep(350);
+    const mid = await evaluate(titleBox); // în timpul animației
+    await sleep(2300);
     const after = await evaluate(titleBox);
-    assert.equal(after.lines, 0, `@${w}: titlul a rămas splitat`);
+    assert.equal(after.lines, 0, `@${w}: învelișul titlului nu s-a desfăcut`);
+    assert.ok(Math.abs(before.h - mid.h) <= 0.5, `@${w}: înălțimea titlului în timpul animației ${before.h} -> ${mid.h}`);
     assert.ok(Math.abs(before.h - after.h) <= 0.5, `@${w}: înălțimea titlului s-a schimbat ${before.h} -> ${after.h}`);
     assert.equal(await evaluate(`getComputedStyle(document.getElementById('form-title')).opacity`), '1', `@${w}: titlul rămas ascuns`);
   }
@@ -844,6 +848,31 @@ test('f9a. reload cu pagina deja derulată: fără excepții, js-motion prezent,
     assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), true, `${path}: js-motion lipsește după reload`);
     assert.equal(await evaluate(`document.querySelectorAll('[data-anchor-bar] [aria-current]').length`), 1, `${path}: aria-current după reload`);
   }
+});
+
+test('f9b. numele accesibil al titlurilor învelite = textul întreg (rândurile separate prin spațiu), fără aria-label pus de noi (390 și 1440)', { timeout: 240_000 }, async () => {
+  await cdp.send('Accessibility.enable');
+  const pages = ['/', '/en/', ...DRAFT_PAGES, ...['/en/incubation/', '/en/spaces/'].filter((p) => existsSync(join(DIST, p, 'index.html')))];
+  let checked = 0;
+  for (const w of [390, 1440]) {
+    for (const path of pages) {
+      await open(path, w, 900);
+      await sleep(500);
+      const count = await evaluate(`document.querySelectorAll('[data-reveal-lines]').length`);
+      for (let i = 0; i < count; i++) {
+        const info = await evaluate(`(() => { const t = document.querySelectorAll('[data-reveal-lines]')[${i}]; return { wrapped: !!t.querySelector('.reveal-title-mask'), label: t.getAttribute('aria-label'), text: t.innerText.replace(/\\s+/g, ' ').trim() }; })()`);
+        assert.equal(info.label, null, `${path} @${w} #${i}: aria-label pe titlu`);
+        if (!info.wrapped) continue; // deja în viewport: neatins
+        const obj = await cdp.send('Runtime.evaluate', { expression: `document.querySelectorAll('[data-reveal-lines]')[${i}]` });
+        const tree = await cdp.send('Accessibility.getPartialAXTree', { objectId: obj.result.objectId, fetchRelatives: false });
+        const node = tree.nodes[0];
+        assert.equal(node?.role?.value, 'heading', `${path} @${w} #${i}: rol`);
+        assert.equal(String(node?.name?.value ?? '').replace(/\s+/g, ' ').trim(), info.text, `${path} @${w} #${i}: nume accesibil`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 8, `prea puține titluri verificate: ${checked}`);
 });
 
 test('f8c. E7: aria-current urmărește secțiunea (exact un link), indicatorul stă sub el, pe 390 px linkul activ e vizibil și pagina nu sare', { timeout: 240_000 }, async (t) => {

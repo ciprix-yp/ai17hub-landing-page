@@ -226,12 +226,12 @@ function withoutPrintBlocks(css) {
   return out;
 }
 
-test('MOTION: valorile din specificație (expo.out; rânduri 105 %, 0,9 s, 0,1 s, top 85 %; eyebrow 12 px, 0,6 s, cu 0,1 s înainte; linie +0,35 s, 1,1 s; hero 0,5 s, 1,1 s)', () => {
+test('MOTION: valorile din specificație (expo.out; titlu 120 %, 0,9 s, top 85 %; eyebrow 12 px, 0,6 s, cu 0,1 s înainte; linie +0,35 s, 1,1 s; hero 0,5 s, 1,1 s)', () => {
   const m = LIB.match(/export const MOTION = \{([\s\S]*?)\n\} as const;/);
   assert.ok(m, 'obiectul MOTION lipsește');
   const body = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(body, /ease: 'expo\.out'/);
-  assert.match(body, /lines: \{ yPercent: 105, duration: 0\.9, stagger: 0\.1, start: 'top 85%' \}/);
+  assert.match(body, /lines: \{ yPercent: 120, duration: 0\.9, start: 'top 85%' \}/);
   assert.match(body, /eyebrow: \{ y: 12, duration: 0\.6, lead: 0\.1 \}/);
   assert.match(body, /line: \{ delay: 0\.35, duration: 1\.1 \}/);
   assert.match(body, /heroLine: \{ delay: 0\.5, duration: 1\.1 \}/);
@@ -246,19 +246,22 @@ test('SectionHeading: h2 cu data-reveal-lines, eyebrow animat separat, linia sin
   assert.doesNotMatch(src.replace(/data-reveal-(lines|eyebrow)/g, ''), /data-reveal/);
 });
 
-test('SplitText: import dinamic (doar pe paginile cu titluri), nu static; mască pe rânduri, autoSplit, un singur apel de declanșare', () => {
-  assert.match(LIB, /import\('gsap\/SplitText'\)/);
-  assert.doesNotMatch(LIB, /^import [^\n]*SplitText/m);
-  assert.match(LIB, /type: 'lines'/);
-  assert.match(LIB, /mask: 'lines'/);
-  assert.match(LIB, /autoSplit: true/);
-  assert.match(LIB, /titles\.length > 0/);
+test('titlurile urcă dintr-o mască fără SplitText (semgrep pe dist): înveliș din două blocuri, un singur apel de declanșare', () => {
+  assert.doesNotMatch(LIB, /SplitText/);
+  assert.doesNotMatch(read('package.json'), /SplitText/);
+  assert.match(LIB, /className = 'reveal-title-mask'/);
+  assert.match(LIB, /className = 'reveal-title-inner'/);
+  assert.match(LIB, /mask\.replaceWith\(/);
   assert.match(LIB, /ScrollTrigger\.create\(\{ trigger: title, start: MOTION\.lines\.start, once: true/);
 });
 
-test('titlurile: starea ascunsă vine doar din JS; nicio regulă CSS în afara @media print nu atinge rândurile sau eyebrow-ul', () => {
+test('titlurile: starea ascunsă vine doar din JS; masca din CSS nu ascunde nimic, iar eyebrow-ul nu e atins în afara @media print', () => {
   const css = withoutPrintBlocks(CSS);
   assert.doesNotMatch(css, /reveal-line/);
+  const mask = css.match(/\.reveal-title-mask \{([^}]*)\}/);
+  assert.ok(mask, 'regula măștii lipsește');
+  assert.doesNotMatch(mask[1], /opacity|transform|visibility|display:\s*none/);
+  assert.match(mask[1], /overflow: clip/);
   assert.doesNotMatch(css, /data-reveal-lines/);
   assert.doesNotMatch(css, /data-reveal-eyebrow/);
   // nici în stilul componentelor (InfiniteLine, SectionHeading)
@@ -269,18 +272,18 @@ test('titlurile: starea ascunsă vine doar din JS; nicio regulă CSS în afara @
   // singurul loc cu stil pe rânduri e @media print, care anulează stilul inline (mască, transformare, eyebrow, linie)
   const print = CSS.match(/@media print \{([\s\S]*?)\n\}\n?$/);
   assert.ok(print, 'blocul @media print lipsește');
-  assert.match(print[1], /\.reveal-line \{\s*transform: none !important;/);
-  assert.match(print[1], /\.reveal-line-mask \{\s*overflow: visible !important;/);
+  assert.match(print[1], /\.reveal-title-inner \{\s*transform: none !important;/);
+  assert.match(print[1], /\.reveal-title-mask \{\s*overflow: visible !important;/);
   assert.match(print[1], /\.eyebrow \{\s*opacity: 1 !important;/);
   assert.match(print[1], /\.infinite-line-path \{\s*stroke-dashoffset: 0 !important;/);
 });
 
-test('initMotion iese la reduced-motion ÎNAINTE de orice atingere a DOM-ului sau încărcare de SplitText', () => {
+test('initMotion iese la reduced-motion ÎNAINTE de orice atingere a DOM-ului (înveliș de titlu inclus)', () => {
   const body = LIB.slice(LIB.indexOf('export function initMotion'));
   const guard = body.indexOf("if (prefersReducedMotion() || window.matchMedia('print').matches) return;");
   assert.ok(guard > -1, 'garda lipsește');
   assert.ok(guard < body.indexOf('querySelectorAll'), 'garda vine după prima interogare DOM');
-  assert.ok(guard < body.indexOf("import('gsap/SplitText')"), 'garda vine după încărcarea SplitText');
+  assert.ok(guard < body.indexOf('titles.forEach'), 'garda vine după învelirea titlurilor');
   assert.ok(guard < body.indexOf('classList.add(MOTION_CLASS)'));
 });
 
@@ -291,7 +294,7 @@ test('pauza: coregrafiile de titlu în curs intră în `running` (progress(1) la
   // declanșare sub pauză: finish() direct, fără timeline
   assert.match(LIB, /if \(isPaused\(\)\) \{\s*finish\(\);\s*return;\s*\}/);
   // la final titlul revine la text simplu (fără mască rămasă)
-  assert.match(LIB, /split\.kill\(\);\s*split\.revert\(\);/);
+  assert.match(LIB, /state = 'done';\s*mask\.replaceWith\(/);
 });
 
 test('hero-ul nu primește data-reveal*: H1, imaginea și linia intră prin page-enter / CSS', () => {

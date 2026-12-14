@@ -415,14 +415,30 @@ section[id] {
   pointer-events: none;
 }
 
-/* Titlurile pe rânduri și eyebrow-urile lor (motion-system.ts) ascund prin stil inline, setat din JS după split, deci
-   nu există nicio regulă CSS de ascundere. La tipărire (Salvează ca PDF) stilul inline e anulat aici: titlul se vede
-   întreg, fără mască, eyebrow-ul vizibil, linia desenată. */
+/* Titlurile cu apariție (E1, motion-system.ts): JS-ul împachetează copiii h2-ului într-o mască și un interior; starea
+   ascunsă (transform) vine doar din JS, deci nu există nicio regulă CSS de ascundere. Masca taie doar ce iese pe
+   verticală; padding-ul compensat de marginea negativă lasă loc diacriticelor și descendentelor fără să schimbe
+   înălțimea titlului (zero CLS). Înveliș-ul se desface la final. */
+.reveal-title-mask {
+  display: block;
+  overflow: clip;
+  padding: 0.18em 0;
+  margin: -0.18em 0;
+}
+.reveal-title-inner {
+  display: block;
+}
+.is-title-masked {
+  display: flow-root;
+}
+
+/* La tipărire (Salvează ca PDF) stilul inline e anulat aici: titlul se vede întreg, fără mască, eyebrow-ul vizibil,
+   linia desenată. */
 @media print {
-  .reveal-line {
+  .reveal-title-inner {
     transform: none !important;
   }
-  .reveal-line-mask {
+  .reveal-title-mask {
     overflow: visible !important;
   }
   .eyebrow {

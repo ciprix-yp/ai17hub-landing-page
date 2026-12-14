@@ -11,8 +11,8 @@
 //                               ([data-reveal-caption], frate al cadrului) apare după ea. data-reveal-hairline: linie
 //                               fină care crește scaleX 0 -> 1 odată cu secțiunea părinte.
 //   data-reveal-y="px"        distanța de urcare, pe element sau pe containerul stagger (implicit REVEAL.y).
-//   data-reveal-lines           un titlu (h2/h3) care urcă pe rânduri dintr-o mască (GSAP SplitText, încărcat doar pe
-//                               paginile care au atributul). În același bloc (părintele titlului): [data-reveal-eyebrow]
+//   data-reveal-lines           un titlu (h2/h3) care urcă dintr-o mască (înveliș din două blocuri, fără split; vezi
+//                               revealTitle). În același bloc (părintele titlului): [data-reveal-eyebrow]
 //                               (estompare + y) și o InfiniteLine `sync`, care se desenează ca parte din coregrafie.
 //                               Un element are un singur mecanism: titlul cu data-reveal-lines nu are și data-reveal.
 //                               Hero-ul (H1, imaginea) nu primește niciun data-reveal*: intră prin `page-enter` (CSS).
@@ -48,7 +48,7 @@ export const REVEAL = {
 export const MOTION = {
   ease: 'expo.out',
   /** E1: titlul urcă pe rânduri, dintr-o mască (`data-reveal-lines`). */
-  lines: { yPercent: 105, duration: 0.9, stagger: 0.1, start: 'top 85%' },
+  lines: { yPercent: 120, duration: 0.9, start: 'top 85%' },
   /** Eyebrow-ul de deasupra titlului: pornește cu `lead` secunde înaintea primului rând. */
   eyebrow: { y: 12, duration: 0.6, lead: 0.1 },
   /** E2: linia de sub titlu pornește la `delay` secunde după primul rând. */
@@ -246,18 +246,7 @@ export function initMotion(): void {
   // După js-motion: scale-ul static din CSS e deja aplicat când GSAP citește transformarea imaginii.
   parallaxFrames.forEach((frame) => initParallax(frame));
 
-  // SplitText se încarcă doar pe paginile cu titluri [data-reveal-lines]. Dacă încărcarea eșuează, titlurile rămân
-  // text simplu (nu s-a atins nimic), iar liniile de sub ele se desenează direct.
-  if (titles.length > 0) {
-    void import('gsap/SplitText')
-      .then(({ SplitText }) => {
-        gsap.registerPlugin(SplitText);
-        titles.forEach((title) => revealTitle(title, SplitText, running));
-      })
-      .catch(() => {
-        titles.forEach((title) => settleHeading(headingParts(title)));
-      });
-  }
+  titles.forEach((title) => revealTitle(title, running));
 }
 
 /**
@@ -320,92 +309,42 @@ function settleHeading({ eyebrow, svg, path }: HeadingParts): void {
   path?.style.removeProperty('stroke-dashoffset');
 }
 
-type SplitTextClass = typeof import('gsap/SplitText').SplitText;
-
-/** True dacă titlul conține un `<br>` fără caseta de afișare (display: none) la momentul inițializării. */
-function hasHiddenBreak(title: HTMLElement): boolean {
-  return Array.from(title.querySelectorAll('br')).some((br) => getComputedStyle(br).display === 'none');
-}
-
 /**
- * Varianta fără split pentru titlurile cu `<br>` ascuns: titlul (ca un tot) urcă cu fade + MOTION.eyebrow.y, odată,
- * la același prag ca titlurile splitate. Înălțimea nu se schimbă (nu există nicio înfășurare), deci fără CLS.
- * Pauza: apariția în curs se termină pe loc; una nedeclanșată încă apare instant.
- */
-function revealPlainTitle(title: HTMLElement, parts: HeadingParts, running: Set<gsap.core.Animation>): void {
-  gsap.set(title, { opacity: 0, y: MOTION.eyebrow.y });
-  if (parts.eyebrow) gsap.set(parts.eyebrow, { opacity: 0, y: MOTION.eyebrow.y });
-  const finish = (): void => {
-    gsap.set(title, { clearProps: 'opacity,transform' });
-    settleHeading(parts);
-  };
-  ScrollTrigger.create({
-    trigger: title,
-    start: MOTION.lines.start,
-    once: true,
-    onEnter: () => {
-      if (isPaused()) {
-        finish();
-        return;
-      }
-      const tl = gsap.timeline({
-        defaults: { ease: MOTION.ease },
-        onComplete: () => {
-          running.delete(tl);
-          finish();
-        },
-      });
-      if (parts.eyebrow) tl.to(parts.eyebrow, { opacity: 1, y: 0, duration: MOTION.eyebrow.duration }, 0);
-      tl.to(title, { opacity: 1, y: 0, duration: MOTION.lines.duration }, parts.eyebrow ? MOTION.eyebrow.lead : 0);
-      if (parts.path) {
-        tl.fromTo(parts.path, { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: MOTION.line.duration }, MOTION.line.delay + (parts.eyebrow ? MOTION.eyebrow.lead : 0));
-      }
-      running.add(tl);
-    },
-  });
-}
-
-/**
- * E1 + E2: titlul urcă pe rânduri dintr-o mască, eyebrow-ul îl precede cu MOTION.eyebrow.lead, linia se desenează
- * la MOTION.line.delay după primul rând. O singură dată, la `top 85%`.
- * - Deja în viewport la inițializare: rămâne text simplu, nesplitat, fără animație.
- * - Starea ascunsă (yPercent, opacity) există doar din JS, după split; la final titlul revine la text simplu
- *   (revert), deci după apariție nu rămâne nicio mască sau transformare.
- * - Înainte de declanșare, autoSplit refăcut la resize și după încărcarea fonturilor; liniile noi se ascund din nou.
+ * E1 + E2: titlul urcă dintr-o mască (fără bibliotecă de split), eyebrow-ul îl precede cu MOTION.eyebrow.lead, linia
+ * se desenează la MOTION.line.delay după el. O singură dată, la `top 85%`.
+ * - Deja în viewport la inițializare: rămâne text simplu, neatins, fără animație.
+ * - Copiii h2-ului se împachetează în două blocuri: o mască (`.reveal-title-mask`, overflow: clip, cu padding/margin
+ *   compensate din CSS) și un interior (`.reveal-title-inner`) care pornește sub mască (yPercent) și urcă la 0. Un titlu
+ *   pe mai multe rânduri se citește ca o cascadă (rândurile de sus ies primele din marginea măștii).
+ * - Blocurile nu schimbă înălțimea titlului (același line-height, `<br>` ascuns rămâne ascuns), deci fără CLS; la final
+ *   înveliș-ul se desface și titlul revine la markup-ul original.
  * - Pauza: coregrafia în curs se termină pe loc (running + progress(1)), una nedeclanșată încă apare instant.
- * Masca și `display: block` pe rânduri nu schimbă înălțimea blocului (același line-height), deci fără CLS.
  */
-function revealTitle(title: HTMLElement, SplitText: SplitTextClass, running: Set<gsap.core.Animation>): void {
+function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): void {
   const parts = headingParts(title);
   if (alreadyReached(parts.eyebrow ?? title)) {
     settleHeading(parts);
     return;
   }
 
-  // SplitText tratează un <br> ascuns prin CSS (display: none, ex. `hidden md:block`) ca rând forțat: titlul splitat
-  // iese mai înalt decât textul simplu și conținutul de sub el sare la revert (CLS). Nu putem garanta aceeași înălțime,
-  // așa că un astfel de titlu urcă simplu (fade + y, ca eyebrow-ul), fără split pe rânduri.
-  if (hasHiddenBreak(title)) {
-    revealPlainTitle(title, parts, running);
-    return;
-  }
+  const mask = document.createElement('span');
+  mask.className = 'reveal-title-mask';
+  const inner = document.createElement('span');
+  inner.className = 'reveal-title-inner';
+  inner.append(...Array.from(title.childNodes));
+  mask.append(inner);
+  title.append(mask);
+  // flow-root: marginile negative ale măștii nu se mai contopesc cu ale titlului, deci înălțimea titlului rămâne aceeași.
+  title.classList.add('is-title-masked');
 
   let state: 'idle' | 'playing' | 'done' = 'idle';
-  const split = SplitText.create(title, {
-    type: 'lines',
-    mask: 'lines',
-    linesClass: 'reveal-line',
-    autoSplit: true,
-    onSplit: (self) => {
-      if (state === 'idle') gsap.set(self.lines, { yPercent: MOTION.lines.yPercent });
-    },
-  });
+  gsap.set(inner, { yPercent: MOTION.lines.yPercent });
   if (parts.eyebrow) gsap.set(parts.eyebrow, { opacity: 0, y: MOTION.eyebrow.y });
 
   const finish = (): void => {
     state = 'done';
-    split.kill();
-    split.revert();
+    mask.replaceWith(...Array.from(inner.childNodes));
+    title.classList.remove('is-title-masked');
     settleHeading(parts);
   };
 
@@ -425,7 +364,7 @@ function revealTitle(title: HTMLElement, SplitText: SplitTextClass, running: Set
       },
     });
     if (parts.eyebrow) tl.to(parts.eyebrow, { opacity: 1, y: 0, duration: MOTION.eyebrow.duration }, 0);
-    tl.to(split.lines, { yPercent: 0, duration: MOTION.lines.duration, stagger: MOTION.lines.stagger }, titleAt);
+    tl.to(inner, { yPercent: 0, duration: MOTION.lines.duration }, titleAt);
     if (parts.path) {
       tl.fromTo(parts.path, { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: MOTION.line.duration }, titleAt + MOTION.line.delay);
     }
