@@ -11,7 +11,12 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'astro/zod';
 import { parseFrontmatter } from 'astro/markdown';
 import { COLLECTIONS, makeSchemas } from '../src/lib/content-schemas.ts';
-import { keyFromFilePath, langFromFilePath, validateContent } from '../src/lib/content-validate.ts';
+import { entryInfo } from '../src/lib/content-entry.ts';
+import { keyFromFilePath, langFromFilePath, PAGE_COLLECTIONS, validateContent } from '../src/lib/content-validate.ts';
+import { ROUTES } from '../src/i18n/routes.ts';
+
+/** Starea reală a rutelor (implicit din `ROUTES`); `contentProblems` o primește ca parametru pentru teste cu hartă sintetică. */
+const statusOf = (key, lang) => ROUTES[key]?.[lang].status;
 
 const CONTENT_ROOT = fileURLToPath(new URL('../src/content/', import.meta.url));
 // `image()` din Astro nu rulează în node --test: înlocuitor care acceptă un string (calea).
@@ -25,9 +30,6 @@ function requiredFields(collection) {
   const shape = schema.shape ?? schema._def?.schema?.shape ?? schema.def?.in?.shape ?? {};
   return new Set(Object.keys(shape).filter((name) => !shape[name].safeParse(undefined).success));
 }
-
-/** Data ca `AAAA-LL-ZZ` (YAML nequotat produce `Date`), restul ca text; identic cu paritatea de la build. */
-const asText = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
 
 /** Început de etichetă HTML, de comentariu, de declarație sau de instrucțiune (`<a`, `</a`, `<!--`, `<?`). */
 const RAW_HTML = /<[a-zA-Z/!?]/;
@@ -91,8 +93,9 @@ const fieldOf = (issue) => (issue.path.length > 0 ? issue.path.join('.') : '(obi
 /**
  * Toate problemele conținutului de sub `root`, ca texte `fișier — LIMBĂ — câmp: motiv` (listă goală = valid).
  * @param {string} root directorul `content/` (cu un subdirector pe colecție)
+ * @param {(key: string, lang: 'ro' | 'en') => string | undefined} [statusFn] starea rutelor (implicit harta reală)
  */
-export function contentProblems(root) {
+export function contentProblems(root, statusFn = statusOf) {
   const problems = [];
   const entries = [];
   /** Fișierele cu YAML stricat: lipsesc din `entries`, deci „lipsește perechea” ar dubla mesajul real. */
@@ -152,18 +155,14 @@ export function contentProblems(root) {
       if (BODY_REQUIRED.has(collection) && parsed.content.trim() === '') {
         problems.push(`${file} — ${LANG} — câmpul „body”: câmp obligatoriu, lipsește (conținutul paginii e gol)`);
       }
-      const photos = Array.isArray(data.photos) ? data.photos.map((p) => String(p?.image ?? '')) : [];
-      entries.push({
-        collection,
-        key,
-        lang,
-        slug: asText(data.slug),
-        ...(collection === 'archive' ? { parity: { kind: asText(data.kind), date: asText(data.date), photos: photos.join(' | ') } } : {}),
-      });
+      if (Object.hasOwn(PAGE_COLLECTIONS, collection) && parsed.content.trim() !== '') {
+        problems.push(`${file} — ${LANG} — corp markdown interzis: textul paginii stă doar în frontmatter, în câmpuri structurate`);
+      }
+      entries.push(entryInfo(collection, name, data));
     }
   }
-  // Perechea ro/en, slug-uri duplicate, slug-ul din harta de rute, câmpuri identice între limbi (la `archive`).
-  for (const message of validateContent(entries)) {
+  // Perechea ro/en, slug-uri duplicate, slug-ul din harta de rute, câmpuri identice între limbi (`archive`, paginile din PAGE_COLLECTIONS).
+  for (const message of validateContent(entries, statusFn)) {
     const skip =
       unreadable.some((file) => message.startsWith(`${file}:`)) ||
       slugReported.some((file) => message.startsWith(`${file}: slug „`) && message.includes('” invalid'));
@@ -352,4 +351,31 @@ test('reguli de markdown: H1, note de subsol, scheme cu majuscule, `//`, imagini
     verifica('## Titlu\n\n[a](https://exemplu.ro) [b](mailto:x@exemplu.ro) [c](tel:+40700000000) [d](/ro/contact)\n\n![ok](../../assets/uploads/x.jpg)\n\n```\n# comentariu în cod\n[^1] ![x](//y)\n```\n'),
     [],
   );
+});
+
+// --- colecțiile de pagini (Incubare, Spații): fără corp, cu stare de rută injectabilă ------------------------------------------
+
+test('paginile din PAGE_COLLECTIONS: corpul markdown e interzis, iar câmpurile necunoscute (slug) sunt prinse de schemă', () => {
+  const real = (lang) => readFileSync(new URL(`../src/content/incubation-page/incubation.${lang}.md`, import.meta.url), 'utf8');
+  const problems = withContent(
+    {
+      'incubation-page/incubation.ro.md': `${real('ro')}Text în plus.\n`,
+      'incubation-page/incubation.en.md': real('en').replace('---\ntitle:', '---\nslug: incubation\ntitle:'),
+    },
+    contentProblems,
+  );
+  const text = problems.join('\n');
+  assert.match(text, /incubation-page\/incubation\.ro\.md — RO — corp markdown interzis/);
+  assert.match(text, /incubation-page\/incubation\.en\.md — EN — câmpul „\(obiectul\)”: .*slug/);
+});
+
+test('paginile din PAGE_COLLECTIONS: o rută live cu placeholder-e în conținut e prinsă, cu fișier și limbă', () => {
+  const files = Object.fromEntries(
+    ['ro', 'en'].map((lang) => [`incubation-page/incubation.${lang}.md`, readFileSync(new URL(`../src/content/incubation-page/incubation.${lang}.md`, import.meta.url), 'utf8')]),
+  );
+  assert.deepEqual(withContent(files, contentProblems), [], 'harta reală: preview');
+  const live = withContent(files, (root) => contentProblems(root, () => 'live'));
+  assert.equal(live.length, 2, live.join('\n'));
+  assert.match(live.join('\n'), /src\/content\/incubation-page\/incubation\.ro\.md: ruta „incubation” e live în RO/);
+  assert.match(live.join('\n'), /src\/content\/incubation-page\/incubation\.en\.md: ruta „incubation” e live în EN/);
 });
