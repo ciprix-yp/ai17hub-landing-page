@@ -9,6 +9,9 @@ const TAG_NAMES = [
   'h2', 'h3', 'h4', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img', 'code', 'pre', 'sup',
 ];
 
+/** Protocol-santinelă pentru `src`: nicio adresă reală nu îl are, deci rămân doar adresele relative. */
+export const NO_PROTOCOL = 'md-fara-protocol';
+
 export const MARKDOWN_SCHEMA = {
   ...defaultSchema,
   tagNames: TAG_NAMES,
@@ -18,11 +21,18 @@ export const MARKDOWN_SCHEMA = {
     img: ['src', 'alt', 'title', 'width', 'height'],
     th: ['align'],
     td: ['align'],
+    // Doar titlurile au `id` (pus de rehypeMarkdownHeadingIds); sanitizarea îl prefixează cu `md-` (clobber).
+    h2: ['id'],
+    h3: ['id'],
+    h4: ['id'],
   },
-  // Adresele relative trec; `javascript:`, `data:` etc. sunt respinse.
+  // Adresele relative trec; `javascript:`, `data:` etc. sunt respinse. Imaginile: doar adrese relative (fără protocol),
+  // fiindcă CSP-ul (`img-src 'self' data:`) ar bloca oricum imaginile externe.
+  // ATENȚIE: `src: []` NU interzice protocoalele (hast-util-sanitize tratează lista goală ca „fără verificare”, deci
+  // `javascript:` și `data:` ar trece); de aceea lista are un protocol-santinelă care nu apare în practică.
   protocols: {
     href: ['http', 'https', 'mailto', 'tel'],
-    src: ['http', 'https'],
+    src: [NO_PROTOCOL],
   },
   clobberPrefix: 'md-',
   // Elementele de mai jos se scot cu tot conținutul (restul etichetelor nepermise se desfac, păstrând textul).

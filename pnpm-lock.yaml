@@ -189,6 +189,9 @@ importers:
       decap-cms:
         specifier: 3.18.0
         version: 3.18.0(@types/hoist-non-react-statics@3.3.7(@types/react@19.3.2))(@types/node@26.6.6)(@types/react@19.3.2)(common-tags@1.8.2)(decap-cms-lib-util@3.9.2(common-tags@1.8.2)(immutable@4.3.9)(lodash@4.18.1))(graphql@15.11.0)(immer@10.2.0)(immutable@4.3.9)(lodash@4.18.1)(scheduler@0.28.0)(supports-color@8.1.1)(use-sync-external-store@1.4.0(react@19.3.1))(webpack@5.113.0(csso@5.0.5)(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.5(@types/node@26.6.6))(svgo@4.1.0))
+      github-slugger:
+        specifier: 2.0.0
+        version: 2.0.0
       gsap:
         specifier: ^3.15.1
         version: 3.15.1
