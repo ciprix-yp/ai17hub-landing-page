@@ -254,6 +254,6 @@ test('niciun id static din src/**/*.astro nu începe cu `md-` (spațiul de nume 
   const walk = (dir) =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.astro') ? [join(dir, e.name)] : []));
   const src = fileURLToPath(new URL('../src/', import.meta.url));
-  const found = walk(src).filter((f) => /\bid\s*=\s*["'{`]\s*md-/.test(readFileSync(f, 'utf8')));
+  const found = walk(src).filter((f) => /\bid\s*=\s*\{?\s*["'`]?md-/.test(readFileSync(f, 'utf8')));
   assert.deepEqual(found, []);
 });

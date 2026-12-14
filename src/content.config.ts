@@ -14,6 +14,8 @@ const contentLoader = (name: CollectionName) =>
   glob({ base: `./src/content/${name}`, pattern: '**/*.{ro,en}.md', generateId: ({ entry }) => entry.replace(/\.md$/, '') });
 
 export const collections = {
+  'incubation-page': defineCollection({ loader: contentLoader('incubation-page'), schema: ({ image }) => makeSchemas(image)['incubation-page'] }),
+  'spaces-page': defineCollection({ loader: contentLoader('spaces-page'), schema: ({ image }) => makeSchemas(image)['spaces-page'] }),
   pages: defineCollection({ loader: contentLoader('pages'), schema: ({ image }) => makeSchemas(image).pages }),
   spaces: defineCollection({ loader: contentLoader('spaces'), schema: ({ image }) => makeSchemas(image).spaces }),
   services: defineCollection({ loader: contentLoader('services'), schema: ({ image }) => makeSchemas(image).services }),

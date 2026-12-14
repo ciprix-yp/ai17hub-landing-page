@@ -10,14 +10,19 @@ import LegalDoc from '../../components/LegalDoc.astro';
 import EventsPage from '../../components/EventsPage.astro';
 import { COOKIES_EN, PRIVACY_EN } from '../../i18n/legal.en.js';
 import { EN_ENABLED } from '../../lib/i18n';
-import { liveRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
+import { builtRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
+import { resolveDraftPages } from '../../lib/site-stage.js';
 
-// Rutele vin din harta `src/i18n/routes.ts`: doar variantele EN `live` și fără segment dinamic generează pagini.
+// Rutele vin din harta `src/i18n/routes.ts`: variantele EN `live` fără segment dinamic. Rutele cu fișier propriu
+// (`src/pages/en/<segment>/[...p].astro`: Incubare, Spații) sunt excluse; ele își generează singure adresa, ca importul
+// componentelor lor să nu lege CSS/JS de paginile existente.
 // Parametrul `slug` e calea fără prefixul `/en/` și fără slash final (`undefined` la pagina principală).
 export function getStaticPaths() {
   if (!EN_ENABLED) return [];
-  return liveRoutes()
-    .filter((r) => r.lang === 'en' && !r.path.includes('{slug}'))
+  // În funcție, nu la nivel de modul: Astro mută `getStaticPaths` în afara scopului componentei.
+  const DEDICATED_KEYS: readonly RouteKey[] = ['incubation', 'spaces'];
+  return builtRoutes(resolveDraftPages(process.env))
+    .filter((r) => r.lang === 'en' && !r.path.includes('{slug}') && !DEDICATED_KEYS.includes(r.key))
     .map((r) => {
       const slug = r.path.replace(/^\/en\/?/, '').replace(/\/$/, '');
       return { params: { slug: slug === '' ? undefined : slug } };
@@ -27,9 +32,9 @@ export function getStaticPaths() {
 const { slug } = Astro.params;
 const match = keyForPath(slug === undefined ? pathFor('home', 'en') : `/en/${slug}`);
 const key: RouteKey | undefined = match?.key;
-// Orice rută EN `live` din hartă trebuie să aibă aici o pagină; altfel build-ul pică, nu se afișează pagina principală.
+// Orice rută EN construită din hartă trebuie să aibă aici o pagină; altfel build-ul pică, nu se afișează pagina principală.
 if (!['404', 'privacy', 'cookies', 'home', 'events'].includes(key ?? '')) {
-  throw new Error(`Ruta EN „${slug ?? '/'}” e live în harta de rute, dar nu are pagină în [...slug].astro`);
+  throw new Error(`Ruta EN „${slug ?? '/'}” e construită din harta de rute, dar nu are pagină în [...slug].astro`);
 }
 ---
 

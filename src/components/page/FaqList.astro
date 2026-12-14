@@ -1,0 +1,59 @@
+---
+// Întrebări frecvente pe fundal crem (blocul crem al paginii): text ink. `<details>`/`<summary>` nativ: funcționează fără JS,
+// de la tastatură și cu cititor de ecran. Linkul din răspuns apare doar dacă ruta-țintă se construiește în acest build.
+import Gaps from './Gaps.astro';
+import type { ResolvedLink } from '../../lib/page-links';
+
+interface Props {
+  items: readonly { q: string; a: string; link?: ResolvedLink }[];
+}
+
+const { items } = Astro.props;
+---
+
+<div class="border-t border-ink/20 max-w-[68ch]">
+  {items.map((item) => (
+    <details class="faq-item border-b border-ink/20">
+      <summary class="faq-summary flex items-center justify-between gap-4 min-h-[56px] py-3 cursor-pointer font-sans font-semibold text-ink" style="font-size: 1.0625rem; line-height: 1.35;">
+        <span><Gaps text={item.q} /></span>
+        <span class="faq-icon" aria-hidden="true"></span>
+      </summary>
+      <div class="pb-5 font-sans text-ink" style="font-size: 1rem; line-height: 1.65;">
+        <p class="m-0"><Gaps text={item.a} /></p>
+        {item.link && <p class="mt-3"><a href={item.link.href} class="inline-flex items-center min-h-[44px] font-semibold underline underline-offset-2 hover:no-underline">{item.link.label}</a></p>}
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .faq-summary {
+    list-style: none;
+  }
+  .faq-summary::-webkit-details-marker {
+    display: none;
+  }
+  /* Plus/minus desenat din două linii, fără font sau imagine. */
+  .faq-icon {
+    position: relative;
+    flex: none;
+    width: 14px;
+    height: 14px;
+  }
+  .faq-icon::before,
+  .faq-icon::after {
+    content: '';
+    position: absolute;
+    background: currentColor;
+    inset: 6px 0 auto 0;
+    height: 2px;
+  }
+  .faq-icon::after {
+    inset: 0 6px 0 6px;
+    width: 2px;
+    height: auto;
+  }
+  .faq-item[open] .faq-icon::after {
+    display: none;
+  }
+</style>

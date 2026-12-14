@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { z } from 'astro/zod';
 import { COLLECTIONS, makeSchemas } from '../src/lib/content-schemas.ts';
-import { langFromFilePath, keyFromFilePath, validateContent } from '../src/lib/content-validate.ts';
+import { langFromFilePath, keyFromFilePath, PAGE_COLLECTIONS, validateContent } from '../src/lib/content-validate.ts';
 
 const FIXTURES = new URL('./fixtures/content/', import.meta.url);
+/** Colecțiile cu fixture-uri: paginile din PAGE_COLLECTIONS se verifică pe conținutul real (tests/page-content.test.mjs). */
+const FIXTURE_COLLECTIONS = COLLECTIONS.filter((c) => !Object.hasOwn(PAGE_COLLECTIONS, c));
 // `image()` din Astro nu rulează în node --test: înlocuitor care acceptă un string (calea).
 const schemas = makeSchemas(() => z.string());
 
@@ -24,7 +26,7 @@ function parseFrontmatter(text) {
 
 function loadFixtures() {
   const out = [];
-  for (const collection of COLLECTIONS) {
+  for (const collection of FIXTURE_COLLECTIONS) {
     for (const name of readdirSync(new URL(`${collection}/`, FIXTURES))) {
       const filePath = `${collection}/${name}`;
       out.push({ collection, filePath, data: parseFrontmatter(readFileSync(new URL(filePath, FIXTURES), 'utf8')) });
@@ -37,7 +39,7 @@ const fixtures = loadFixtures();
 const dataOf = (collection) => fixtures.find((f) => f.collection === collection && f.filePath.endsWith('.ro.md')).data;
 
 test('fiecare colecție are fixture-uri și toate trec schema', () => {
-  for (const c of COLLECTIONS) assert.ok(fixtures.some((f) => f.collection === c), `fără fixture pentru ${c}`);
+  for (const c of FIXTURE_COLLECTIONS) assert.ok(fixtures.some((f) => f.collection === c), `fără fixture pentru ${c}`);
   for (const f of fixtures) {
     const r = schemas[f.collection].safeParse(f.data);
     assert.ok(r.success, `${f.filePath}: ${r.error?.message}`);
@@ -55,7 +57,7 @@ test('slug cu diacritice sau majuscule e respins', () => {
 });
 
 test('lipsa title sau description e respinsă', () => {
-  for (const c of COLLECTIONS) {
+  for (const c of FIXTURE_COLLECTIONS) {
     const { title: _t, ...noTitle } = dataOf(c);
     const { description: _d, ...noDesc } = dataOf(c);
     assert.equal(schemas[c].safeParse(noTitle).success, false, `${c} fără title`);
@@ -111,8 +113,8 @@ test('getContent: fără fallback la entry.id, cere filePath', () => {
 test('content.config.ts: colecții explicite, fără wrapper de loader', () => {
   const src = readFileSync(new URL('../src/content.config.ts', import.meta.url), 'utf8');
   assert.ok(!src.includes('readdirSync') && !src.includes('Object.fromEntries'));
-  for (const n of ['pages', 'spaces', 'services', 'packages', 'partners', 'journal', 'incubatees', 'archive']) {
-    assert.match(src, new RegExp(`\\b${n}: defineCollection\\(`), n);
+  for (const n of COLLECTIONS) {
+    assert.match(src, new RegExp(`(?:\\b|')${n}'?: defineCollection\\(`), n);
   }
 });
 

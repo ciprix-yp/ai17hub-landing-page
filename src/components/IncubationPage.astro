@@ -1,0 +1,264 @@
+---
+// Pagina Incubare (/incubare/, /en/incubation/), randată din colecția `incubation-page`. Starea `preview`: se construiește
+// doar în build-urile cu „drafts”; BaseLayout îi pune singur `noindex` și marcajul de stare.
+//
+// Textele vin din conținut și se afișează DOAR ca text escapat (fără `set:html`); etichetele de interfață vin din i18n.
+// Ritm de fundal: ink / charcoal alternativ, UN singur bloc crem (întrebările frecvente), text ink pe crem.
+// Verdele apare doar pe acțiuni (butoane) și pe linia infinită.
+//
+// NOTĂ TEHNICĂ: formularul de aplicare cu încărcare de PDF-uri NU e aici. Secțiunea `#aplica` trimite la formularul
+// existent de pe pagina principală (`<pagina principală>#aplica`) și arată emailul și telefonul. Formularul propriu al
+// paginii (componenta `IncubationForm.astro`, cu PDF-uri) vine în pasul 3; până atunci un test (tests/page-links.test.mjs)
+// oprește trecerea rutei în `live` fără el.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavBar from './NavBar.astro';
+import Footer from './Footer.astro';
+import PageHero from './page/PageHero.astro';
+import FactsBand from './page/FactsBand.astro';
+import SectionHeading from './page/SectionHeading.astro';
+import MediaFigure from './page/MediaFigure.astro';
+import FaqList from './page/FaqList.astro';
+import CrossroadsCards from './page/CrossroadsCards.astro';
+import Gaps from './page/Gaps.astro';
+import { getPageEntry } from '../lib/content';
+import { resolveLink, formatAmount } from '../lib/page-links';
+import { resolveDraftPages } from '../lib/site-stage.js';
+import { CONTACT_EMAIL, CONTACT_TELEPHONE } from '../lib/contact';
+import { SITE_ORIGIN, breadcrumbList, offer, service, type JsonLdNode } from '../lib/seo';
+import { pathFor } from '../i18n/routes.ts';
+import { t, tf, homePath, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const drafts = resolveDraftPages(process.env);
+const entry = await getPageEntry('incubation-page', lang);
+const data = entry.data;
+
+const pageName = t(lang, 'page.crumb.incubation');
+const pageUrl = `${SITE_ORIGIN}${pathFor('incubation', lang)}`;
+const crumbs = [{ name: t(lang, 'breadcrumb.home'), href: homePath(lang) }, { name: pageName }];
+
+// JSON-LD: aceleași două intrări ca firimitura vizibilă; Service cu un Offer doar pentru pachetele cu preț.
+const offers: JsonLdNode[] = data.packages.items.flatMap((p) =>
+  p.price === undefined ? [] : [offer({ name: p.name, price: p.price, priceMax: p.priceMax, url: `${pageUrl}#aplica` })],
+);
+const jsonLd: JsonLdNode[] = [
+  breadcrumbList(crumbs.map((c) => ({ name: c.name, url: c.href === undefined ? pageUrl : `${SITE_ORIGIN}${c.href}` }))),
+  service({ id: `${pageUrl}#service`, name: t(lang, 'page.serviceName'), description: data.description, url: pageUrl, offers }),
+];
+
+const heroCta = resolveLink(data.hero.cta, lang, drafts);
+const heroCtaSecondary = resolveLink(data.hero.ctaSecondary, lang, drafts);
+const packagesCta = resolveLink(data.packages.cta, lang, drafts);
+const workplacesLink = resolveLink(data.workplaces.link, lang, drafts);
+const applyCta = resolveLink(data.apply.cta, lang, drafts);
+const faqItems = data.faq.items.map((item) => ({ q: item.q, a: item.a, link: item.link === undefined ? undefined : resolveLink(item.link, lang, drafts) }));
+const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
+---
+
+<BaseLayout lang={lang} title={data.title} description={data.description} jsonLd={jsonLd}>
+  <NavBar lang={lang} />
+
+  <main id="main-content">
+    <PageHero lang={lang} eyebrow={data.hero.eyebrow} h1={data.hero.h1} text={data.hero.text} image={data.hero.image} cta={heroCta} ctaSecondary={heroCtaSecondary} crumbs={crumbs} />
+
+    <FactsBand lang={lang} facts={data.facts} />
+
+    <section id="pachete" class="bg-ink py-16 md:py-24" aria-labelledby="pachete-titlu">
+      <div class="section-container">
+        <SectionHeading id="pachete-titlu" eyebrow={data.packages.eyebrow} title={data.packages.title} />
+        <table class="pkg-table w-full font-sans" role="table">
+          <caption class="text-left text-grey-light pb-4" style="font-size: 0.9375rem;">{data.packages.caption}</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">{t(lang, 'page.col.package')}</th>
+              <th scope="col" role="columnheader">{t(lang, 'page.col.audience')}</th>
+              <th scope="col" role="columnheader">{t(lang, 'page.col.location')}</th>
+              <th scope="col" role="columnheader">{t(lang, 'page.col.price')}</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {data.packages.items.map((p) => (
+              <tr role="row">
+                <th scope="row" role="rowheader">{p.name}</th>
+                <td role="cell" data-label={t(lang, 'page.col.audience')}><Gaps text={p.audience} /></td>
+                <td role="cell" data-label={t(lang, 'page.col.location')}><Gaps text={p.location} /></td>
+                <td role="cell" data-label={t(lang, 'page.col.price')} class="pkg-price">
+                  {p.price === undefined ? <span class="page-gap">{t(lang, 'page.priceGap')}</span> : tf(lang, 'page.price', { price: formatAmount(lang, p.price, p.priceMax) })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="font-sans text-grey-light mt-6 max-w-[60ch]" style="font-size: 1rem; line-height: 1.6;"><Gaps text={data.packages.note} /></p>
+        {packagesCta && <p class="mt-6"><a href={packagesCta.href} class="btn-primary min-h-[48px]">{packagesCta.label}</a></p>}
+      </div>
+    </section>
+
+    <section id="inclus" class="bg-charcoal py-16 md:py-24" aria-labelledby="inclus-titlu">
+      <div class="section-container">
+        <SectionHeading id="inclus-titlu" title={data.included.title} />
+        <ul class="list-none m-0 border-t border-white/10 max-w-[68ch]">
+          {data.included.items.map((item) => (
+            <li class="font-sans text-sand border-b border-white/10 py-3" style="font-size: 1.0625rem; line-height: 1.5;"><Gaps text={item} /></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section id="comunitate" class="bg-ink py-16 md:py-24" aria-labelledby="comunitate-titlu">
+      <div class="section-container">
+        <SectionHeading id="comunitate-titlu" eyebrow={data.extras.eyebrow} title={data.extras.title} />
+        <p class="font-sans text-sand/90 max-w-[62ch] mb-10" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={data.extras.text} /></p>
+        <ul class="grid gap-5 md:grid-cols-2 lg:grid-cols-3 list-none m-0" data-reveal-stagger data-reveal-y="28">
+          {data.extras.items.map((item) => (
+            <li data-reveal-item class="card-surface bg-charcoal p-6 md:p-8">
+              <h3 class="font-editorial text-sand" style="font-size: 1.375rem;">{item.title}</h3>
+              <p class="font-sans text-grey-light mt-3 max-w-[48ch]" style="font-size: 1rem; line-height: 1.6;"><Gaps text={item.text} /></p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section id="unde" class="bg-charcoal py-16 md:py-24" aria-labelledby="unde-titlu">
+      <div class="section-container">
+        <SectionHeading id="unde-titlu" title={data.workplaces.title} />
+        <ul class="grid gap-10 md:grid-cols-2 list-none m-0" data-reveal-stagger data-reveal-y="28">
+          {data.workplaces.items.map((item) => (
+            <li data-reveal-item>
+              <MediaFigure lang={lang} media={item.image} sizes="(min-width: 768px) 540px, calc(100vw - 48px)" />
+              <h3 class="font-editorial text-sand mt-5" style="font-size: 1.5rem;">{item.level === 'mansarda' ? t(lang, 'page.level.mansarda') : t(lang, 'page.level.supanta')}</h3>
+              <p class="font-sans text-grey-light mt-2 max-w-[52ch]" style="font-size: 1rem; line-height: 1.6;"><Gaps text={item.text} /></p>
+            </li>
+          ))}
+        </ul>
+        {workplacesLink && <p class="mt-8"><a href={workplacesLink.href} class="btn-outline min-h-[48px]">{workplacesLink.label}</a></p>}
+      </div>
+    </section>
+
+    <section id="cum-aplici" class="bg-ink py-16 md:py-24" aria-labelledby="cum-aplici-titlu">
+      <div class="section-container">
+        <SectionHeading id="cum-aplici-titlu" eyebrow={data.steps.eyebrow} title={data.steps.title} />
+        <ol class="grid gap-8 md:grid-cols-2 lg:grid-cols-4 list-none m-0" data-reveal-stagger data-reveal-y="28">
+          {data.steps.items.map((step, i) => (
+            <li data-reveal-item class="border-t border-white/15 pt-5">
+              <p class="font-editorial text-sand/60" style="font-size: 2.5rem; line-height: 1;" aria-hidden="true">{i + 1}</p>
+              <h3 class="font-sans font-bold text-sand mt-3" style="font-size: 1.25rem;">{step.title}</h3>
+              <p class="font-sans text-grey-light mt-2" style="font-size: 1rem; line-height: 1.6;"><Gaps text={step.text} /></p>
+            </li>
+          ))}
+        </ol>
+        <p class="font-sans text-sand mt-10 max-w-[60ch]" style="font-size: 1.0625rem;"><Gaps text={data.steps.note} /></p>
+      </div>
+    </section>
+
+    <section id="aplica" class="bg-charcoal py-16 md:py-24" aria-labelledby="aplica-titlu">
+      <div class="section-container">
+        <SectionHeading id="aplica-titlu" eyebrow={data.apply.eyebrow} title={data.apply.title} />
+        <p class="font-sans text-sand/90 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={data.apply.intro} /></p>
+        <h3 class="font-editorial text-sand mt-10" style="font-size: 1.5rem;">{data.apply.fallbackTitle}</h3>
+        <p class="font-sans text-grey-light mt-2 max-w-[60ch]" style="font-size: 1rem; line-height: 1.6;"><Gaps text={data.apply.fallbackText} /></p>
+        {applyCta && <p class="mt-6"><a href={applyCta.href} class="btn-primary min-h-[48px]">{applyCta.label}</a></p>}
+        <p class="font-sans text-sand mt-10" style="font-size: 1rem;">{t(lang, 'page.apply.direct')}</p>
+        <ul class="list-none m-0 mt-2 font-sans text-sand" style="font-size: 1rem;">
+          <li>{t(lang, 'page.apply.email')}: <a href={`mailto:${CONTACT_EMAIL}`} class="inline-flex items-center min-h-[44px] underline underline-offset-2 hover:no-underline">{CONTACT_EMAIL}</a></li>
+          <li>{t(lang, 'page.apply.phone')}: <a href={phoneHref} class="inline-flex items-center min-h-[44px] underline underline-offset-2 hover:no-underline">{CONTACT_TELEPHONE}</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="intrebari" class="on-cream py-16 md:py-24" aria-labelledby="intrebari-titlu">
+      <div class="section-container">
+        <SectionHeading id="intrebari-titlu" title={data.faq.title} cream />
+        <FaqList items={faqItems} />
+      </div>
+    </section>
+
+    <CrossroadsCards lang={lang} drafts={drafts} items={data.crossroads} />
+  </main>
+
+  <Footer lang={lang} compact />
+</BaseLayout>
+
+<style>
+  /* Tabelul pachetelor. Peste 768 px: tabel obișnuit. Sub 768 px: rânduri stivuite (fiecare pachet un bloc, fără scroll
+     orizontal); rolurile ARIA din markup păstrează semantica de tabel când `display` o schimbă. */
+  .pkg-table {
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .pkg-table th,
+  .pkg-table td {
+    padding: 1.1rem 1rem 1.1rem 0;
+    vertical-align: top;
+  }
+  .pkg-table thead th {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-grey-light);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  }
+  .pkg-table tbody tr {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .pkg-table tbody th {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 400;
+    font-size: 1.375rem;
+    color: var(--color-sand);
+  }
+  .pkg-table td {
+    color: var(--color-sand);
+    font-size: 1rem;
+  }
+  .pkg-table .pkg-price {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.25rem;
+  }
+  @media (max-width: 767.98px) {
+    .pkg-table,
+    .pkg-table tbody,
+    .pkg-table tr,
+    .pkg-table th,
+    .pkg-table td {
+      display: block;
+    }
+    .pkg-table caption {
+      display: block;
+      width: 100%;
+    }
+    .pkg-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .pkg-table tbody tr {
+      padding: 1.25rem 0;
+    }
+    .pkg-table th,
+    .pkg-table td {
+      padding: 0.2rem 0;
+    }
+    .pkg-table td {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .pkg-table td::before {
+      content: attr(data-label);
+      color: var(--color-grey-light);
+      flex: none;
+    }
+    .pkg-table td {
+      text-align: right;
+    }
+  }
+</style>
