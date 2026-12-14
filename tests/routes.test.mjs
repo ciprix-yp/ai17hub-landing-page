@@ -173,6 +173,19 @@ test('rutele EN live (statice) au o ramură în catch-all; altfel ar randa pagin
   }
 });
 
+test('rutele preview au pagină în catch-all-ul limbii lor (RO: src/pages/[...slug].astro, EN: src/pages/en/[...slug].astro)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const files = { ro: '../src/pages/[...slug].astro', en: '../src/pages/en/[...slug].astro' };
+  for (const lang of ['ro', 'en']) {
+    const src = readFileSync(new URL(files[lang], import.meta.url), 'utf8');
+    const m = /const DRAFT_KEYS = \[([^\]]*)\]/.exec(src);
+    assert.ok(m, `lipsește lista DRAFT_KEYS în ${files[lang]}`);
+    const allowed = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
+    const preview = ROUTE_KEYS.filter((k) => ROUTES[k][lang].status === 'preview' && !ROUTES[k][lang].path.includes('{slug}')).sort();
+    assert.deepEqual(allowed, preview, `${files[lang]}: lista DRAFT_KEYS nu coincide cu rutele preview ${lang} din hartă`);
+  }
+});
+
 test('keyForPath: două treceri, rutele statice au prioritate; pathFor respinge slug-uri care ar coliziona cu o rută statică', () => {
   // Toate adresele statice din hartă se rezolvă la ele însele, nu la o rută dinamică cu același prefix.
   for (const key of ROUTE_KEYS) {

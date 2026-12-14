@@ -9,7 +9,7 @@
 import roJson from '../i18n/ro.json' with { type: 'json' };
 import enJson from '../i18n/en.json' with { type: 'json' };
 
-import { alternatesFor, isLive, keyForPath, pathFor } from '../i18n/routes.ts';
+import { ROUTES, alternatesFor, isLive, keyForPath, pathFor } from '../i18n/routes.ts';
 
 export type Lang = 'ro' | 'en';
 export const LANGS: readonly Lang[] = ['ro', 'en'];
@@ -112,6 +112,20 @@ export type LegalPage = 'privacy' | 'cookies' | 'terms';
 export function legalLink(lang: Lang, page: LegalPage): { href: string; romanian: boolean } {
   if (lang === 'en' && isLive(page, 'en')) return { href: pathFor(page, 'en'), romanian: false };
   return { href: pathFor(page, 'ro'), romanian: lang === 'en' };
+}
+
+/**
+ * Perechea RO/EN a unei pagini `preview` (doar pentru comutatorul de limbă al paginii însăși, fără hreflang): `null`
+ * dacă pagina curentă nu e `preview` sau cealaltă variantă nu e `preview` în aceeași cheie. Nu se folosește pe paginile
+ * `live`: ele nu trimit niciodată spre o pagină `preview` (`alternateUrl` rămâne pe `isLive`).
+ */
+export function previewAlternateUrl(lang: Lang, pathname: string): string | null {
+  if (!EN_ENABLED) return null;
+  const match = keyForPath(pathname);
+  if (match === null || match.lang !== lang || match.slug !== undefined) return null;
+  const other: Lang = lang === 'ro' ? 'en' : 'ro';
+  if (ROUTES[match.key][lang].status !== 'preview' || ROUTES[match.key][other].status !== 'preview') return null;
+  return pathFor(match.key, other);
 }
 
 /**

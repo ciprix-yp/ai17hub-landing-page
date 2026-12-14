@@ -42,6 +42,7 @@ node --test tests/*.test.mjs
 # 6b. Build-uri de test rulate și singure (sunt importate și din tests/capture-form.test.mjs, deci intră în comanda de mai sus):
 #     node tests/legal-build.mjs                    # date firmă, texte legale
 #     node tests/events-build.mjs                   # pagina Evenimente: H1, hreflang, breadcrumb, sitemap, antet, CTA (structural)
+#     node --test tests/drafts-build.mjs            # paginile `preview` (Incubare, Spații): absente din producție, noindex cu drafts
 #     node --test tests/awards-presence-build.mjs   # prezența ȘI absența premiilor: copie temporară a proiectului cu arhivă controlată,
 #                                                   # fără să atingă src/content/ sau node_modules/.astro (~13 s)
 #     pnpm build && node --test tests/nav-height-browser.mjs
@@ -165,6 +166,12 @@ Atenție: variabila de build și verificările de producție din `guard-build` c
 - Implicit engleza e **deschisă**. Pentru a o închide fără cod: setează `PUBLIC_EN_ENABLED=0` (la fel `false`, `off`, `no`) în variabilele de **build** Cloudflare Pages și redeploy; `check:deploy` cere atunci `ALLOW_NO_EN=1`.
 - Închisă: nu se generează nicio pagină `/en/**`, dispar comutatorul de limbă, `hreflang="en"` și intrările `/en/` din sitemap; HTML-ul românesc rămâne cel de dinainte de EN.
 - Deschisă, o valoare EN goală oprește build-ul și numește cheia.
+
+## Pagini în lucru (`preview`)
+
+- Rutele cu starea `preview` din `src/i18n/routes.ts` (azi Incubare și Spații, RO și EN) se construiesc doar cu „drafts”: `AI17_DRAFT_PAGES=1` (local: `AI17_DRAFT_PAGES=1 pnpm dev`), `cms-sandbox` sau un preview Pages pe alt branch decât `main`. `AI17_DRAFT_PAGES=0` le oprește; orice altă valoare oprește build-ul.
+- Build-ul de producție (fără `CF_*`, fără flag) nu le conține. Verifici: lipsesc `dist/incubare`, `dist/spatii`, `dist/en/incubation`, `dist/en/spaces`, iar `pnpm check:deploy` trece. Pe un dist cu drafts `check:deploy` pică.
+- Paginile au `noindex` și marcajul `ai17-route-status`, nu apar în sitemap și nu sunt legate din paginile `live`. Detalii și pașii de promovare în `live`: [ADR 0008](docs/adr/0008-publicare-ci-securitate.md).
 
 ---
 

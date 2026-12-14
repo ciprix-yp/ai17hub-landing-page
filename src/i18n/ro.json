@@ -245,5 +245,12 @@
   "events.ctaButton": "Scrie-ne",
   "awards.eventsLink": "Evenimente și premii →",
   "events.backHome": "Înapoi la pagina principală",
-  "events.contactLead": "Sau contactează-ne direct:"
+  "events.contactLead": "Sau contactează-ne direct:",
+  "draft.eyebrow": "Pagină în lucru",
+  "draft.placeholder": "[de completat]",
+  "draft.backHome": "Înapoi la pagina principală",
+  "draft.incubation.title": "Incubare",
+  "draft.incubation.intro": "Pachete de spațiu de lucru și comunitate, în clădirea din 1906.",
+  "draft.spaces.title": "Spații",
+  "draft.spaces.intro": "Cele trei niveluri ale clădirii: parter, supantă și mansardă."
 }

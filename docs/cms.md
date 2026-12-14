@@ -170,6 +170,7 @@ Decap nu validează câmpurile obligatorii din limba non-implicită (EN) și nic
 ## Sandbox vs. producție
 
 - Funcțiile `functions/api/cms/*` se publică și pe producție, dar răspund 404 (identic) pe orice origine în afară de cea a editorului (`ai17hub-cms.pages.dev`) / localhost și fără ambele credențiale OAuth. Nu depind de `PUBLIC_SITE_STAGE`.
+- Paginile `preview` (Incubare, Spații) se construiesc pe `cms-sandbox` și pe preview-urile Pages (`AI17_DRAFT_PAGES`, vezi [ADR 0008](adr/0008-publicare-ci-securitate.md)); sandbox-ul CMS le conține deci, cu `noindex`, iar `check:deploy` pică pe el oricum.
 - `scripts/guard-build.mjs` oprește build-ul de producție pe Pages (branch `main`) dacă etapa rezolvată nu e `production`; integrarea `cms-admin` pică dacă `dist/admin` apare într-un build de producție.
 - Sandbox-ul e `noindex` prin antet (doar pe etapa `preview`); `robots.txt` și, pe producție, `_headers` rămân cele din `public/`.
 - `pnpm check:deploy` oprește artefactul cu o linie de antet `X-Robots-Tag` în `_headers`, cu `dist/admin`, marcaje `decap-cms`, `/api/cms`, `ai-text`, `cms/admin`, un fișier `config.yml`, sau dacă etapa rezolvată din mediu nu e `production` (`PUBLIC_SITE_STAGE=preview`, valoare necunoscută sau `CF_PAGES_BRANCH=cms-sandbox`).

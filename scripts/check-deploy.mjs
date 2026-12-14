@@ -72,21 +72,6 @@ if (key === '') fail('PUBLIC_TURNSTILE_SITE_KEY lipseste din mediu.');
 if (key === TEST_SITE_KEY) fail('PUBLIC_TURNSTILE_SITE_KEY este cheia de test Cloudflare; foloseste cheia reala.');
 if (!existsSync(assetsDir)) fail(`nu exista ${assetsDir}; ruleaza intai pnpm build.`);
 
-// Nicio ruta statica ne-`live` (preview sau planned) nu are voie sa fi generat pagina in dist/.
-const strayRoutes = [];
-for (const key of ROUTE_KEYS) {
-  if (isDynamicRoute(key)) continue;
-  for (const lang of ROUTE_LANGS) {
-    const { path, status } = ROUTES[key][lang];
-    if (status === 'live') continue;
-    const page = join(distDir, ...path.split('/').filter(Boolean), 'index.html');
-    if (existsSync(page)) strayRoutes.push(`${page} (${key}/${lang}, ${status})`);
-  }
-}
-if (strayRoutes.length > 0) {
-  fail(`dist/ contine pagini ale unor rute care nu sunt live (build cu paginile preview?); reconstruieste fara AI17_DRAFT_PAGES si nu pe un branch de preview:\n  ${strayRoutes.join('\n  ')}`);
-}
-
 // Editorul CMS nu are voie in productie: nici dist/admin, nici marcajele lui in fisierele publicate.
 if (existsSync(join(distDir, 'admin'))) {
   fail(`exista ${join(distDir, 'admin')}: editorul CMS e doar pentru stage preview (etapa vine din PUBLIC_SITE_STAGE sau din CF_PAGES_BRANCH=cms-sandbox); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.`);
@@ -121,6 +106,22 @@ if (cmsTraces.length > 0) {
 // nu are voie in productie, altfel ai17hub.ro ar iesi din index. robots.txt nu se verifica (sandbox-ul nu il schimba).
 if (existsSync(join(distDir, '_headers')) && /^\s*x-robots-tag\s*:/im.test(readFileSync(join(distDir, '_headers'), 'utf8'))) {
   fail('dist/_headers contine o linie X-Robots-Tag: dist-ul e construit pentru sandbox (noindex); reconstruieste fara PUBLIC_SITE_STAGE si nu pe branch-ul cms-sandbox.');
+}
+
+// Nicio ruta statica ne-`live` (preview sau planned) nu are voie sa fi generat pagina in dist/. (Dupa verificarile CMS:
+// un dist de sandbox, care are si paginile preview, pica mai intai pe urmele editorului.)
+const strayRoutes = [];
+for (const key of ROUTE_KEYS) {
+  if (isDynamicRoute(key)) continue;
+  for (const lang of ROUTE_LANGS) {
+    const { path, status } = ROUTES[key][lang];
+    if (status === 'live') continue;
+    const page = join(distDir, ...path.split('/').filter(Boolean), 'index.html');
+    if (existsSync(page)) strayRoutes.push(`${page} (${key}/${lang}, ${status})`);
+  }
+}
+if (strayRoutes.length > 0) {
+  fail(`dist/ contine pagini ale unor rute care nu sunt live (build cu paginile preview?); reconstruieste fara AI17_DRAFT_PAGES si nu pe un branch de preview:\n  ${strayRoutes.join('\n  ')}`);
 }
 
 // Functia /api/lead se publica din radacina repo-ului (wrangler pages deploy ia functions/ din directorul curent);

@@ -245,5 +245,12 @@
   "events.ctaButton": "Write to us",
   "awards.eventsLink": "Events & awards →",
   "events.backHome": "Back to home",
-  "events.contactLead": "Or reach us directly:"
+  "events.contactLead": "Or reach us directly:",
+  "draft.eyebrow": "Page in progress",
+  "draft.placeholder": "[to be completed]",
+  "draft.backHome": "Back to home",
+  "draft.incubation.title": "Incubation",
+  "draft.incubation.intro": "Workspace packages and a community, in the 1906 building.",
+  "draft.spaces.title": "Spaces",
+  "draft.spaces.intro": "The three levels of the building: ground floor, mezzanine and attic."
 }
