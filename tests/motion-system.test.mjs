@@ -66,7 +66,8 @@ test('doar transform și opacity: fără transition: all, fără proprietăți d
   const card = CSS.match(/\.card-surface \{([\s\S]*?)\n  \}/)[1];
   assert.doesNotMatch(card, /transition:\s*all/);
   assert.match(card, /transform 0\.3s[\s\S]*box-shadow 0\.3s[\s\S]*border-color 0\.25s/);
-  assert.doesNotMatch(LIB, /\b(top|left|width|height|margin)\s*:/);
+  // Fără prefix cu cratimă: `(max-width: …)` din media query-uri nu e o proprietate animată.
+  assert.doesNotMatch(LIB, /(?<![-\w])(top|left|width|height|margin)\s*:/);
 });
 
 test('.card-lift: ridicare la hover doar pe dispozitive cu hover; fără ridicare la reduced-motion', () => {

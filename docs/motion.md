@@ -19,7 +19,7 @@ Mișcarea site-ului e unitară: aceleași efecte pe Acasă, Evenimente, Incubare
 
 - Starea ascunsă (`opacity: 0`, clip-path) există în CSS doar sub `html.js-motion`, clasă pusă de script după ce GSAP s-a încărcat, doar pe ecran și fără `prefers-reduced-motion`.
 - Fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează: tot conținutul e vizibil, titlurile sunt text simplu, liniile sunt desenate.
-- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare.
+- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare, dar doar pentru sistemul comun (atributele `data-reveal*` și `data-parallax`, citite de `motion-system.ts`). Nu acoperă aparițiile locale mai vechi din `HomePage` (clasele `.reveal-s`, `.reveal-t`, `.reveal-j`, `.reveal-m`, `.reveal-item`, GSAP local), care nu ascultă pauza. Pe Acasă, `WhatIsAI17` nu are E1 (titlurile pe rânduri). Mutarea secțiunilor Acasă pe sistemul comun e o propunere, nefăcută.
 - Elementele deja în viewport la încărcare (sau deasupra lui) rămân vizibile, fără animație: nimic nu dispare ca să reapară.
 
 ## Cum adaugi un efect pe o pagină nouă

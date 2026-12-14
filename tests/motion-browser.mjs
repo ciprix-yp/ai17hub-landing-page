@@ -40,6 +40,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 const SAMPLER = `(() => {
   const state = { dips: [], regress: [], earlyLines: [], enter: [], titleDips: [], midAnimation: 0, frames: 0, cls: 0, heroMax: 0, heroLast: null };
   window.__motion = state;
+  state.errors = [];
+  addEventListener('error', (e) => state.errors.push(String(e.message)));
+  addEventListener('unhandledrejection', (e) => state.errors.push(String(e.reason)));
   const seen = new WeakMap();
   const describe = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + String(el.className).slice(0, 40);
   try {
@@ -822,6 +825,24 @@ test('f8e. tipărire după derularea parțială: imaginile E3 încă neapărute 
     } finally {
       await cdp.send('Emulation.setEmulatedMedia', { media: '' });
     }
+  }
+});
+
+test('f9a. reload cu pagina deja derulată: fără excepții, js-motion prezent, exact un aria-current (bara de ancore)', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  const paths = ['/spatii/', '/en/spaces/'].filter((p) => existsSync(join(DIST, p, 'index.html')));
+  assert.ok(paths.length > 0);
+  for (const path of paths) {
+    await open(path, 1440, 900);
+    await evaluate('window.scrollTo(0, 4000)');
+    await sleep(800);
+    const loaded = cdp.once('Page.loadEventFired');
+    await cdp.send('Page.reload');
+    await loaded;
+    await sleep(2000);
+    assert.deepEqual(await evaluate('window.__motion.errors'), [], `${path}: excepții la reload derulat`);
+    assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), true, `${path}: js-motion lipsește după reload`);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-anchor-bar] [aria-current]').length`), 1, `${path}: aria-current după reload`);
   }
 });
 

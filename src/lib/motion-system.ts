@@ -37,8 +37,6 @@ export const REVEAL = {
   duration: 0.65,
   ease: 'power3.out',
   start: 'top 88%',
-  /** Fracțiunea din înălțimea viewportului la care „start” se declanșează (88%); nu se folosește la „deja vizibil”. */
-  startRatio: 0.88,
   stagger: 0.08,
 } as const;
 
@@ -55,7 +53,7 @@ export const MOTION = {
   eyebrow: { y: 12, duration: 0.6, lead: 0.1 },
   /** E2: linia de sub titlu pornește la `delay` secunde după primul rând. */
   line: { delay: 0.35, duration: 1.1 },
-  /** E2: linia din hero (CSS pur, fără JS). */
+  /** E2: linia din hero (CSS pur, fără JS). Doar documentare: CSS-ul e sursa de adevăr, valoarea e păzită de test. */
   heroLine: { delay: 0.5, duration: 1.1 },
   /**
    * E3: imaginile din conținut (`data-reveal-media`, doar cele non-eager). Cadrul se dezvăluie de sus în jos
@@ -104,8 +102,7 @@ function offsetFor(el: HTMLElement): number {
 
 /**
  * Elementul e vizibil acum (oriunde în viewport, inclusiv banda 88-100% de jos) sau deasupra lui (ancoră, scroll
- * restaurat): se vede deja la prima desenare, deci nu are voie să fie ascuns. `startRatio` (88%) rămâne doar pentru
- * momentul declanșării aparițiilor la scroll.
+ * restaurat): se vede deja la prima desenare, deci nu are voie să fie ascuns. Declanșarea la scroll folosește `REVEAL.start` (top 88%).
  */
 function alreadyReached(el: HTMLElement): boolean {
   return el.getBoundingClientRect().top < window.innerHeight;
@@ -336,11 +333,9 @@ function hasHiddenBreak(title: HTMLElement): boolean {
  * Pauza: apariția în curs se termină pe loc; una nedeclanșată încă apare instant.
  */
 function revealPlainTitle(title: HTMLElement, parts: HeadingParts, running: Set<gsap.core.Animation>): void {
-  let done = false;
   gsap.set(title, { opacity: 0, y: MOTION.eyebrow.y });
   if (parts.eyebrow) gsap.set(parts.eyebrow, { opacity: 0, y: MOTION.eyebrow.y });
   const finish = (): void => {
-    done = true;
     gsap.set(title, { clearProps: 'opacity,transform' });
     settleHeading(parts);
   };
@@ -349,7 +344,6 @@ function revealPlainTitle(title: HTMLElement, parts: HeadingParts, running: Set<
     start: MOTION.lines.start,
     once: true,
     onEnter: () => {
-      if (done) return;
       if (isPaused()) {
         finish();
         return;
@@ -454,7 +448,8 @@ function initParallax(frame: HTMLElement): void {
   const mm = gsap.matchMedia();
   mm.add(
     // Ambele condiții sunt necesare: matchMedia rulează funcția doar dacă cel puțin una e adevărată.
-    { small: `(width < ${p.smallBelow}px)`, large: `(width >= ${p.smallBelow}px)` },
+    // Sintaxă clasică (nu de range), pentru Safari < 16.4.
+    { small: `(max-width: ${p.smallBelow - 0.02}px)`, large: `(min-width: ${p.smallBelow}px)` },
     (context) => {
       const small = context.conditions?.small === true;
       gsap.set(image, { yPercent: 0, transformOrigin: '50% 100%' });
@@ -503,8 +498,10 @@ function initAnchorBar(): void {
   if (pairs.length === 0) return;
 
   gsap.registerPlugin(ScrollTrigger);
-  const indicator = document.createElement('span');
+  // <li> decorativ (poziționat absolut din CSS): singurul copil valid al unui <ul> în afară de <li>.
+  const indicator = document.createElement('li');
   indicator.className = 'anchor-indicator';
+  indicator.setAttribute('role', 'presentation');
   indicator.setAttribute('aria-hidden', 'true');
   list.append(indicator);
   gsap.set(indicator, { opacity: 0 });
@@ -530,6 +527,15 @@ function initAnchorBar(): void {
     }
   };
 
+  // Declarat înaintea lui `recompute`: la reload cu pagina derulată, ScrollTrigger cheamă `onToggle` sincron din
+  // `create` (înainte ca `triggers` să fie populat); lista goală face apelul inofensiv, iar `recompute(false)` final
+  // stabilește starea.
+
+  // Declarat înaintea lui `recompute`: la reload cu pagina derulată, ScrollTrigger cheamă `onToggle` sincron din
+  // `create` (înainte ca `triggers` să fie populat); lista goală face apelul inofensiv, iar `recompute(false)` final
+  // stabilește starea.
+  let triggers: ScrollTrigger[] = [];
+
   const recompute = (animate: boolean): void => {
     let next = -1;
     triggers.forEach((st, i) => {
@@ -544,7 +550,7 @@ function initAnchorBar(): void {
     place(animate);
   };
 
-  const triggers = pairs.map(({ section }) =>
+  triggers = pairs.map(({ section }) =>
     ScrollTrigger.create({ trigger: section, start: MOTION.anchors.line, onToggle: () => recompute(true) }),
   );
   // După refresh (resize, fonturi) geometria s-a schimbat: poziția se reface fără tranziție.
