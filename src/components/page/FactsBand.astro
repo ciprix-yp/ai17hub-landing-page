@@ -13,7 +13,7 @@ const { lang, facts } = Astro.props;
 ---
 
 <section class="bg-charcoal py-10 md:py-14" aria-label={t(lang, 'page.factsAria')}>
-  <ul class="section-container grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 list-none m-0">
+  <ul class="section-container grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 list-none my-0">
     {facts.map((fact) => (
       <li data-reveal data-reveal-y="20">
         <p class="font-editorial text-sand m-0" style="font-size: clamp(1.5rem, 4.4vw, 2.25rem); line-height: 1.1;"><Gaps text={fact.value} /></p>
