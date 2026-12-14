@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'astro/zod';
 import { parseFrontmatter } from 'astro/markdown';
@@ -58,11 +58,31 @@ function markdownRuleProblems(body) {
   for (const m of text.matchAll(/\]\(\s*<?(https?|mailto|tel):/gi)) {
     if (m[1] !== m[1].toLowerCase()) reasons.push(`schemă de link cu majuscule („${m[1]}:”): scrie schema cu litere mici`);
   }
-  if (/!?\[[^\]]*\]\(\s*<?\/\//.test(text)) reasons.push('link sau imagine care începe cu `//`: scrie adresa completă (https://) sau o cale care începe cu `/`');
-  for (const m of text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) {
-    if (!m[1].startsWith(UPLOADS_PREFIX)) reasons.push(`imagine „${m[1]}”: imaginile se iau doar din src/assets/uploads/ (cale „${UPLOADS_PREFIX}nume.jpg”)`);
+  for (const m of text.matchAll(/(!?)\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) {
+    const isImage = m[1] === '!';
+    const url = decodeEntities(m[2]);
+    if (url.startsWith('//')) {
+      reasons.push(`${isImage ? 'imagine' : 'link'} care începe cu \`//\` („${m[2]}”): scrie ${isImage ? `o cale din src/assets/uploads/ („${UPLOADS_PREFIX}nume.jpg”)` : 'adresa completă (https://) sau o cale care începe cu `/`'}`);
+    } else if (isImage && !isUploadsPath(url)) {
+      reasons.push(`imagine „${m[2]}”: imaginile se iau doar din src/assets/uploads/ (cale „${UPLOADS_PREFIX}nume.jpg”), fără \`..\` după prefix`);
+    }
   }
   return reasons;
+}
+
+/** Entitățile HTML numerice și `&sol;` din adresa unui link, ca `&#47;&#47;` să fie citit ca `//` (cum îl vede parserul). */
+function decodeEntities(url) {
+  return url
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replaceAll('&sol;', '/');
+}
+
+/** Calea normalizată rămâne sub `src/assets/uploads/` (respinge `..` după prefix) și arată spre un fișier. */
+function isUploadsPath(url) {
+  if (!url.startsWith(UPLOADS_PREFIX)) return false;
+  const normalized = posix.normalize(url);
+  return normalized.startsWith(UPLOADS_PREFIX) && normalized.length > UPLOADS_PREFIX.length;
 }
 
 /** Câmpul cu problema dintr-o eroare zod: calea întreagă, cu puncte (ex. `photos.0.alt`); `(obiectul)` la erori pe obiect. */
@@ -313,10 +333,16 @@ test('reguli de markdown: H1, note de subsol, scheme cu majuscule, `//`, imagini
     ['[a](HTTP://exemplu.ro)', /scrie schema cu litere mici/],
     ['[a](Https://exemplu.ro)', /scrie schema cu litere mici/],
     ['[a](MAILTO:x@exemplu.ro)', /scrie schema cu litere mici/],
-    ['[a](//rau.example/x)', /începe cu `\/\/`/],
-    ['![a](//rau.example/x.png)', /începe cu `\/\/`/],
+    ['[a](//rau.example/x)', /link care începe cu `\/\/`/],
+    ['[a](&#47;&#47;rau.example/x)', /link care începe cu `\/\/`/],
+    ['![a](//rau.example/x.png)', /imagine care începe cu `\/\/`/],
+    ['![a](&#47;&#47;rau.example/x.png)', /imagine care începe cu `\/\/`/],
+    ['![a](&#x2f;&#x2F;rau.example/x.png)', /imagine care începe cu `\/\/`/],
     ['![a](https://exemplu.ro/x.png)', /doar din src\/assets\/uploads/],
     ['![a](/imagini/x.png)', /doar din src\/assets\/uploads/],
+    ['![a](../../assets/uploads/../x.png)', /doar din src\/assets\/uploads/],
+    ['![a](../../assets/uploads/a/../../../secret.png)', /doar din src\/assets\/uploads/],
+    ['![a](../../assets/uploads/)', /doar din src\/assets\/uploads/],
   ]) {
     const problems = verifica(body);
     assert.ok(problems.length > 0 && problems.every((p) => p.startsWith('src/content/pages/proba.ro.md — RO — ')), `${body}: ${problems}`);
