@@ -89,9 +89,10 @@ test('offer: UnitPriceSpecification lunar, fără TVA', () => {
 });
 
 test('service: furnizor prin @id, oferte atașate', () => {
-  const s = service({ name: 'Serviciu de exemplu', description: 'Descriere', offers: [offer({ price: 50 })] });
+  const s = service({ name: 'Serviciu de exemplu', description: 'Descriere', id: 'https://ai17hub.ro/x/#service', offers: [offer({ price: 50 })] });
   assert.equal(s['@type'], 'Service');
-  assert.deepEqual(s.provider, { '@id': ORGANIZATION_ID });
+  assert.equal(s['@id'], 'https://ai17hub.ro/x/#service');
+  assert.deepEqual(s.provider, { '@id': BUSINESS_ID });
   assert.equal(s.offers.length, 1);
   assert.equal(s.offers[0].priceSpecification.valueAddedTaxIncluded, false);
   assert.throws(() => service({ name: ' ', description: 'x' }), /name/);

@@ -163,20 +163,23 @@ export function offer({ name, price, priceMax, unit = 'month', currency = 'EUR',
 export interface ServiceInput {
   name: string;
   description: string;
+  /** `@id` al serviciului (ex. `<url pagină>#service`). */
+  id?: string;
   url?: string;
   offers?: readonly JsonLdNode[];
 }
 
-/** Serviciu oferit de operatorul juridic (referit prin `@id`). */
-export function service({ name, description, url, offers }: ServiceInput): JsonLdNode {
+/** Serviciu oferit de hub (nodul LocalBusiness de pe aceeași pagină, referit prin `@id`). */
+export function service({ name, description, id, url, offers }: ServiceInput): JsonLdNode {
   if (name.trim() === '') throw new Error('service: name nu poate fi gol');
   return {
     '@context': CONTEXT,
     '@type': 'Service',
+    ...(id === undefined ? {} : { '@id': id }),
     name,
     description,
     ...(url === undefined ? {} : { url }),
-    provider: { '@id': ORGANIZATION_ID },
+    provider: { '@id': BUSINESS_ID },
     ...(offers === undefined || offers.length === 0 ? {} : { offers: [...offers] }),
   };
 }
