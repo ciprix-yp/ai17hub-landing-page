@@ -4,15 +4,18 @@
 // `tests/routes.test.mjs` păstrează un snapshot al întregului tabel și pică la orice diferență.
 //
 // - `live`: pagina există și își generează ruta, intră în sitemap și în hreflang.
+// - `preview`: pagina se construiește DOAR când build-ul are „drafts” activ (preview-uri, vezi
+//   `resolveDraftPages` din `lib/site-stage.js`); în producție nu se generează, iar paginile `live` nu trimit
+//   spre ea (nav, subsol, comutator de limbă, hreflang și sitemap rămân pe `isLive`, strict).
 // - `planned`: adresa e rezervată, dar nu se generează nicio rută și nu apare în sitemap.
 // - Rutele dinamice au un placeholder `{slug}` (vezi `pathFor`, `keyForPath`).
 //
-// Fără importuri și fără `astro:*`: fișierul e importat și din `astro.config.mjs` (Node simplu, la încărcarea
-// configului). `RouteLang` are aceeași valoare ca `Lang` din `lib/i18n.ts` (structural compatibile),
+// Fără importuri și fără `astro:*`: fișierul e importat și din `astro.config.mjs` și din `scripts/` (Node simplu,
+// la încărcarea configului); „drafts” vine ca parametru. `RouteLang` are aceeași valoare ca `Lang` din `lib/i18n.ts` (structural compatibile),
 // ca modulul să rămână fără dependențe circulare.
 
 export type RouteLang = 'ro' | 'en';
-export type RouteStatus = 'live' | 'planned';
+export type RouteStatus = 'live' | 'preview' | 'planned';
 
 export interface RouteVariant {
   /** Adresa cu slash final (excepție: 404); `{slug}` marchează segmentul dinamic. */
@@ -26,12 +29,13 @@ export interface RouteEntry {
 }
 
 const live = (path: string): RouteVariant => ({ path, status: 'live' });
+const preview = (path: string): RouteVariant => ({ path, status: 'preview' });
 const planned = (path: string): RouteVariant => ({ path, status: 'planned' });
 
 export const ROUTES = {
   home: { ro: live('/'), en: live('/en/') },
-  incubation: { ro: planned('/incubare/'), en: planned('/en/incubation/') },
-  spaces: { ro: planned('/spatii/'), en: planned('/en/spaces/') },
+  incubation: { ro: preview('/incubare/'), en: preview('/en/incubation/') },
+  spaces: { ro: preview('/spatii/'), en: preview('/en/spaces/') },
   venue: { ro: planned('/inchiriere-sali/'), en: planned('/en/venue-rental/') },
   lab: { ro: planned('/digital-lab/'), en: planned('/en/digital-lab/') },
   partners: { ro: planned('/parteneri/'), en: planned('/en/partners/') },
@@ -103,6 +107,12 @@ export const isDynamicRoute = (key: RouteKey): boolean => isDynamic(ROUTES[key].
 /** `true` dacă varianta există azi (generează rută, intră în sitemap). */
 export const isLive = (key: RouteKey, lang: RouteLang): boolean => ROUTES[key][lang].status === 'live';
 
+/** `true` dacă varianta se construiește: `live`, sau `preview` când build-ul are „drafts” activ. */
+export const isBuilt = (key: RouteKey, lang: RouteLang, drafts: boolean): boolean => {
+  const { status } = ROUTES[key][lang];
+  return status === 'live' || (drafts && status === 'preview');
+};
+
 export interface LiveRoute {
   readonly key: RouteKey;
   readonly lang: RouteLang;
@@ -110,16 +120,19 @@ export interface LiveRoute {
   readonly path: string;
 }
 
-/** Toate variantele `live`, pentru generarea rutelor și a sitemap-ului. */
-export function liveRoutes(): LiveRoute[] {
+/** Variantele care se construiesc (`live`, plus `preview` cu „drafts”), pentru generarea rutelor. */
+export function builtRoutes(drafts: boolean): LiveRoute[] {
   const out: LiveRoute[] = [];
   for (const key of ROUTE_KEYS) {
     for (const lang of ROUTE_LANGS) {
-      if (isLive(key, lang)) out.push({ key, lang, path: ROUTES[key][lang].path });
+      if (isBuilt(key, lang, drafts)) out.push({ key, lang, path: ROUTES[key][lang].path });
     }
   }
   return out;
 }
+
+/** Toate variantele `live`, pentru sitemap și hreflang. */
+export const liveRoutes = (): LiveRoute[] => builtRoutes(false);
 
 /** Perechile hreflang ale unei chei, doar între variantele `live`. */
 export function alternatesFor(key: RouteKey, params: RouteParams = {}): Alternates {

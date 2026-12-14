@@ -52,9 +52,16 @@ function goodPages(escaped = ESCAPED) {
 const SCRIPT_SRC = readFileSync(SCRIPT, 'utf8');
 const STAGE_SRC = readFileSync(fileURLToPath(new URL('../src/lib/site-stage.js', import.meta.url)), 'utf8');
 
+const ROUTES_SRC = readFileSync(fileURLToPath(new URL('../src/i18n/routes.ts', import.meta.url)), 'utf8');
+const PLACEHOLDERS_SRC = readFileSync(fileURLToPath(new URL('../src/lib/placeholders.js', import.meta.url)), 'utf8');
+
 function sandbox(root, script, firmSource) {
   mkdirSync(join(root, 'scripts'), { recursive: true });
   mkdirSync(join(root, 'src', 'lib'), { recursive: true });
+  mkdirSync(join(root, 'src', 'i18n'), { recursive: true });
+  // Harta de rute si lista de marcaje „de completat” reale: garda le importa relativ la propria locatie.
+  writeFileSync(join(root, 'src', 'i18n', 'routes.ts'), ROUTES_SRC);
+  writeFileSync(join(root, 'src', 'lib', 'placeholders.js'), PLACEHOLDERS_SRC);
   writeFileSync(join(root, 'scripts', 'check-deploy.mjs'), script);
   writeFileSync(join(root, 'src', 'lib', 'firm.js'), FIRM_MODULE);
   writeFileSync(join(root, 'src', 'lib', 'firm-fixture.json'), JSON.stringify(firmSource));
@@ -147,7 +154,7 @@ test('{{...}} intr-un .js din dist => esec', () => {
 });
 
 test('dist curat (html + js fara {{...}}) => ok', () => {
-  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'legal/cookies/index.html': '{ nu e camp }', 'despre/index.html': '<p>CUI RO123</p>' });
+  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'legal/cookies/index.html': '{ nu e camp }', 'legal/termeni/index.html': '<p>CUI RO123</p>' });
   assert.equal(r.code, 0);
 });
 
@@ -163,7 +170,7 @@ test('AI17_FIRM_TEST sau FIRM_* in mediu => esec', () => {
 test('mutatie: fara scanarea {{...}} testele de mai sus pica', () => {
   const mutant = SCRIPT_SRC.replace('unfilled.length > 0', 'false');
   assert.notEqual(mutant, SCRIPT_SRC);
-  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'despre/index.html': '{{FIRMA_CUI}}' }, { script: mutant });
+  const r = run({ 'a.js': REAL_KEY }, { PUBLIC_TURNSTILE_SITE_KEY: REAL_KEY }, { 'legal/termeni/index.html': '{{FIRMA_CUI}}' }, { script: mutant });
   assert.equal(r.code, 0, 'mutantul (fara scanare) trece => testele reale detecteaza lipsa scanarii');
 });
 
@@ -446,4 +453,58 @@ test('noindex: robots.txt nu se verifica (Disallow: / pentru * nu opreste check:
 
 test('noindex: fara _headers si fara robots.txt in dist => check:deploy nu se plange de noindex', () => {
   assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK).code, 0);
+});
+
+// Paginile `preview` (drafts): nu au voie in artefactul de productie.
+test('drafts: dist curat (fara pagini preview, fara marcaje) trece', () => {
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK).code, 0);
+});
+
+test('drafts: dist/incubare/index.html (ruta preview) => esec, numeste fisierul', () => {
+  for (const page of ['incubare/index.html', 'spatii/index.html', 'en/incubation/index.html', 'en/spaces/index.html']) {
+    const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { [page]: '<h1>x</h1>' });
+    assert.equal(r.code, 1, page);
+    assert.match(r.out, /nu sunt live/);
+    assert.ok(r.out.includes(page.split('/')[0]) || r.out.includes('index.html'), page);
+  }
+});
+
+test('drafts: o ruta planned generata in dist => esec', () => {
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, { 'digital-lab/index.html': '<h1>x</h1>' }).code, 1);
+});
+
+test('drafts: marcajul ai17-route-status in HTML => esec', () => {
+  const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { 'oarecare/index.html': '<head><meta name="ai17-route-status" content="preview"></head>' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /ai17-route-status/);
+});
+
+test('drafts: [de completat] / [to be completed] in HTML sau JS => esec; o pagina fara ele trece', () => {
+  for (const [name, content] of [
+    ['oarecare/index.html', '<p>Pret: [de completat]</p>'],
+    ['en/oarecare/index.html', '<p>Price: [to be completed]</p>'],
+    ['en/oarecare/index.html', '<p>Price: [To Be Completed]</p>'],
+  ]) {
+    const r = run({ 'a.js': REAL_KEY }, PAGES_OK, { [name]: content });
+    assert.equal(r.code, 1, content);
+    assert.match(r.out, /texte de completat/);
+  }
+  assert.equal(run({ 'a.js': `${REAL_KEY};"[de completat]"` }, PAGES_OK).code, 1, 'in JS');
+  assert.equal(run({ 'a.js': REAL_KEY }, PAGES_OK, { 'oarecare/index.html': '<p>Pret: 10 lei</p>' }).code, 0);
+});
+
+test('drafts: AI17_DRAFT_PAGES setat (orice valoare nevida) => esec, fara a afisa valoarea', () => {
+  for (const value of ['1', '0', 'weird-secret']) {
+    const r = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, AI17_DRAFT_PAGES: value });
+    assert.equal(r.code, 1, value);
+    assert.match(r.out, /AI17_DRAFT_PAGES/);
+    assert.ok(!r.out.includes('weird-secret'));
+  }
+  assert.equal(run({ 'a.js': REAL_KEY }, { ...PAGES_OK, AI17_DRAFT_PAGES: '' }).code, 0, 'gol = nesetat');
+});
+
+test('drafts: mediu de preview Pages (CF_PAGES=1, branch feat/x) => esec', () => {
+  const r = run({ 'a.js': REAL_KEY }, { ...PAGES_OK, CF_PAGES: '1', CF_PAGES_BRANCH: 'feat/x' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /paginile `preview`/);
 });

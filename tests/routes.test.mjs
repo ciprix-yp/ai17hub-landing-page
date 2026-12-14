@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUTES, ROUTE_KEYS, pathFor, pathForIn, alternatesFor, keyForPath, liveRoutes, isLive } from '../src/i18n/routes.ts';
+import { ROUTES, ROUTE_KEYS, pathFor, pathForIn, alternatesFor, keyForPath, liveRoutes, isLive, isBuilt, builtRoutes } from '../src/i18n/routes.ts';
 
 const SAMPLE_SLUG = 'conferinta-2026';
 const params = (key) => (ROUTES[key].ro.path.includes('{slug}') ? { slug: SAMPLE_SLUG } : undefined);
@@ -8,8 +8,8 @@ const params = (key) => (ROUTES[key].ro.path.includes('{slug}') ? { slug: SAMPLE
 // Snapshot: cheie, RO, EN, stare RO, stare EN.
 const SNAPSHOT = [
   ['home', '/', '/en/', 'live', 'live'],
-  ['incubation', '/incubare/', '/en/incubation/', 'planned', 'planned'],
-  ['spaces', '/spatii/', '/en/spaces/', 'planned', 'planned'],
+  ['incubation', '/incubare/', '/en/incubation/', 'preview', 'preview'],
+  ['spaces', '/spatii/', '/en/spaces/', 'preview', 'preview'],
   ['venue', '/inchiriere-sali/', '/en/venue-rental/', 'planned', 'planned'],
   ['lab', '/digital-lab/', '/en/digital-lab/', 'planned', 'planned'],
   ['partners', '/parteneri/', '/en/partners/', 'planned', 'planned'],
@@ -85,6 +85,36 @@ test('stări: live pentru ce există azi, planned restul', () => {
   assert.deepEqual(live, ['404:en', '404:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'privacy:en', 'privacy:ro', 'terms:ro']);
   assert.equal(isLive('terms', 'ro'), true);
   assert.equal(isLive('terms', 'en'), false);
+});
+
+const LIVE_KEYS = ['404:en', '404:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'privacy:en', 'privacy:ro', 'terms:ro'];
+const PREVIEW_KEYS = ['incubation:en', 'incubation:ro', 'spaces:en', 'spaces:ro'];
+const tags = (routes) => routes.map((r) => `${r.key}:${r.lang}`).sort();
+
+test('preview: isLive rămâne strict (doar live); isBuilt include preview doar cu drafts', () => {
+  for (const key of ['incubation', 'spaces']) {
+    for (const lang of ['ro', 'en']) {
+      assert.equal(ROUTES[key][lang].status, 'preview');
+      assert.equal(isLive(key, lang), false, `${key}/${lang}`);
+      assert.equal(isBuilt(key, lang, false), false, `${key}/${lang} fără drafts`);
+      assert.equal(isBuilt(key, lang, true), true, `${key}/${lang} cu drafts`);
+    }
+  }
+  // `planned` nu se construiește niciodată; `live` se construiește mereu.
+  assert.equal(isBuilt('lab', 'ro', true), false);
+  assert.equal(isBuilt('home', 'ro', false), true);
+  assert.equal(isBuilt('terms', 'en', true), false);
+});
+
+test('builtRoutes(false) = liveRoutes(); builtRoutes(true) adaugă exact rutele preview', () => {
+  assert.deepEqual(tags(builtRoutes(false)), LIVE_KEYS);
+  assert.deepEqual(tags(liveRoutes()), LIVE_KEYS);
+  assert.deepEqual(tags(builtRoutes(true)), [...LIVE_KEYS, ...PREVIEW_KEYS].sort());
+});
+
+test('paginile live nu trimit spre preview: alternatesFor nu include variantele preview', () => {
+  assert.deepEqual(alternatesFor('incubation'), {});
+  assert.deepEqual(alternatesFor('spaces'), {});
 });
 
 test('pathFor: rute statice și dinamice', () => {
