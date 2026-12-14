@@ -10,7 +10,7 @@ import LegalDoc from '../../components/LegalDoc.astro';
 import EventsPage from '../../components/EventsPage.astro';
 import { COOKIES_EN, PRIVACY_EN } from '../../i18n/legal.en.js';
 import { EN_ENABLED } from '../../lib/i18n';
-import DraftPage from '../../components/DraftPage.astro';
+import SpacesPage from '../../components/SpacesPage.astro';
 import IncubationPage from '../../components/IncubationPage.astro';
 import { ROUTES, builtRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
 import { resolveDraftPages } from '../../lib/site-stage.js';
@@ -38,7 +38,6 @@ if (key !== undefined && ROUTES[key].en.status === 'preview') {
 } else if (!['404', 'privacy', 'cookies', 'home', 'events'].includes(key ?? '')) {
   throw new Error(`Ruta EN „${slug ?? '/'}” e live în harta de rute, dar nu are pagină în [...slug].astro`);
 }
-const draftKey = key === 'incubation' || key === 'spaces' ? key : undefined;
 ---
 
 {key === '404' ? <NotFoundPage lang="en" />
@@ -47,5 +46,5 @@ const draftKey = key === 'incubation' || key === 'spaces' ? key : undefined;
   : key === 'events' ? <EventsPage lang="en" />
   : key === 'home' ? <HomePage lang="en" />
   : key === 'incubation' ? <IncubationPage lang="en" />
-  : draftKey === 'spaces' ? <DraftPage lang="en" routeKey="spaces" />
+  : key === 'spaces' ? <SpacesPage lang="en" />
   : null}

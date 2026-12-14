@@ -2,7 +2,7 @@
 // Hero comun al paginilor de conținut: firimitură, eyebrow, H1 Georgia, text, două CTA (primar verde, secundar contur),
 // imagine cu legendă. Mobil: text apoi imagine; de la 1024 px: text și imagine alături.
 // Intrarea textului e animația CSS comună (`page-enter`), oprită la reduced-motion.
-import type { CollectionEntry } from 'astro:content';
+import type { PageMedia } from '../../lib/page-media';
 import Breadcrumbs from './Breadcrumbs.astro';
 import Gaps from './Gaps.astro';
 import MediaFigure from './MediaFigure.astro';
@@ -15,14 +15,16 @@ interface Props {
   eyebrow: string;
   h1: string;
   text: string;
-  image: CollectionEntry<'incubation-page'>['data']['hero']['image'];
+  image: PageMedia;
   /** CTA-urile deja rezolvate (`resolveLink`); un link ascuns lipsește. */
   cta?: ResolvedLink;
-  ctaSecondary?: ResolvedLink;
+  /** Unul sau mai multe CTA secundare (contur), deja rezolvate. */
+  ctaSecondary?: ResolvedLink | ResolvedLink[];
   crumbs: readonly { name: string; href?: string }[];
 }
 
 const { lang, eyebrow, h1, text, image, cta, ctaSecondary, crumbs } = Astro.props;
+const secondary = ctaSecondary === undefined ? [] : Array.isArray(ctaSecondary) ? ctaSecondary : [ctaSecondary];
 ---
 
 <header class="bg-ink pt-[calc(var(--nav-h)+1rem)] md:pt-[calc(var(--nav-h)+2rem)] pb-14 md:pb-20">
@@ -33,10 +35,10 @@ const { lang, eyebrow, h1, text, image, cta, ctaSecondary, crumbs } = Astro.prop
       <h1 class="page-enter hero-enter enter-title font-editorial text-sand" style="font-size: clamp(2rem, 5.2vw, 3.25rem); max-width: 22ch;">{h1}</h1>
       <InfiniteLine width="200px" class="page-enter hero-enter enter-title mt-5" />
       <p class="page-enter hero-enter enter-body font-sans text-sand/90 mt-5 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={text} /></p>
-      {(cta || ctaSecondary) && (
+      {(cta || secondary.length > 0) && (
         <p class="page-enter hero-enter enter-cta mt-8 flex flex-wrap gap-4">
           {cta && <a href={cta.href} class="btn-primary min-h-[48px]">{cta.label}</a>}
-          {ctaSecondary && <a href={ctaSecondary.href} class="btn-outline min-h-[48px]">{ctaSecondary.label}</a>}
+          {secondary.map((link) => <a href={link.href} class="btn-outline min-h-[48px]">{link.label}</a>)}
         </p>
       )}
     </div>

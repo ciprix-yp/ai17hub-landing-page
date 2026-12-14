@@ -140,9 +140,58 @@ function assertIncubationPages(dir) {
   }
 }
 
+/** Pagina Spații (RO și EN) într-un dist cu drafts. */
+function assertSpacesPages(dir) {
+  const gaps = {};
+  for (const [file, lang] of [['spatii/index.html', 'ro'], ['en/spaces/index.html', 'en']]) {
+    const html = readFileSync(join(dir, file), 'utf8');
+    const path = lang === 'ro' ? '/spatii/' : '/en/spaces/';
+    assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, `${file}: un singur H1`);
+    assert.ok(!/<form[\s>]/.test(html), `${file}: pagina nu are <form>`);
+    assert.ok(!/\[\[|\{\{/.test(html), `${file}: marcaj intern ([[ sau {{) în pagină`);
+    // Trei niveluri cu id unic; bara de ancore are exact aceste ținte (+ facilități), toate prezente în pagină.
+    const ids = [...html.matchAll(/<section\b[^>]*\bid="([\w-]+)"/g)].map((m) => m[1]);
+    for (const id of ['parter', 'supanta', 'mansarda', 'facilitati']) assert.equal(ids.filter((x) => x === id).length, 1, `${file}: secțiunea #${id} lipsește sau e dublată`);
+    const bar = /<nav\b[^>]*id="spatii-ancore"[^>]*aria-label="[^"]+"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+    assert.ok(bar !== '', `${file}: bara de ancore (cu aria-label)`);
+    const targets = [...bar.matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(targets, ['parter', 'supanta', 'mansarda', 'facilitati'], `${file}: ținte ale barei de ancore`);
+    for (const id of targets) assert.ok(ids.includes(id), `${file}: ținta #${id} nu există`);
+    // Imagini: alt nevid, legendă pe fiecare figură; fotografia fațadei are data, randarea cu ferestre în arc nu e în hero.
+    const imgs = [...html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]).filter((i) => !i.includes('nav-logo') && !i.includes('/logo'));
+    assert.ok(imgs.length >= 12, `${file}: imaginile paginii (${imgs.length})`);
+    for (const img of imgs) assert.match(img, /\balt="[^"]{10,}"/, `${file}: <img> fără alt nevid: ${img.slice(0, 80)}`);
+    const label = lang === 'ro' ? 'Randare|Foto, mai 2026' : 'Rendering|Photo, May 2026';
+    const figures = [...html.matchAll(/<figure\b[\s\S]*?<\/figure>/g)].map((m) => m[0]);
+    assert.equal(figures.length, imgs.length, `${file}: o figură pe imagine`);
+    for (const fig of figures) assert.match(fig, new RegExp(`<figcaption[^>]*>(?:${label})</figcaption>`), `${file}: figură fără legendă corectă`);
+    const header = /<header\b[\s\S]*?<\/header>/.exec(html.slice(html.indexOf('<main')))?.[0] ?? '';
+    assert.match(header, new RegExp(`<figcaption[^>]*>${lang === 'ro' ? 'Foto, mai 2026' : 'Photo, May 2026'}</figcaption>`), `${file}: hero-ul e fotografia datată`);
+    assert.ok(!/hub-exterior|render-02/.test(header), `${file}: randarea fațadei nu e imaginea principală`);
+    // JSON-LD: doar firimitura paginii (în afara nodurilor comune ale site-ului).
+    const nodes = jsonLdNodes(html);
+    const crumbs = nodes.find((n) => n['@type'] === 'BreadcrumbList');
+    assert.equal(crumbs?.itemListElement.length, 2, `${file}: BreadcrumbList`);
+    assert.equal(crumbs.itemListElement[1].item, `https://ai17hub.ro${path}`);
+    assert.ok(!nodes.some((n) => n['@type'] === 'Service' || n['@type'] === 'ImageObject' || 'amenityFeature' in n), `${file}: JSON-LD în plus`);
+    // Linkuri: niciun href spre rute ne-construite.
+    for (const href of attrValues(html, 'href')) assert.ok(!UNBUILT_HREF.test(urlPath(href)), `${file}: href spre o rută ne-construită (${href})`);
+    gaps[lang] = gapCount(html);
+  }
+  assert.equal(gaps.ro, gaps.en, 'același număr de marcaje de completat în RO și EN');
+  assert.ok(gaps.ro > 0, 'marcajele de completat rămân vizibile în pagină');
+  // Paginile live nu duc spre Spații.
+  for (const file of ['index.html', 'en/index.html']) {
+    for (const href of attrValues(readFileSync(join(dir, file), 'utf8'), 'href')) {
+      assert.ok(!/\/(?:spatii|spaces)\/?$/.test(urlPath(href)), `${file}: link spre Spații pe o pagină live (${href})`);
+    }
+  }
+}
+
 /** Verificările comune pe un dist cu drafts. */
 function assertDraftDist(dir) {
   assertIncubationPages(dir);
+  assertSpacesPages(dir);
   for (const file of PREVIEW_FILES) {
     const html = readFileSync(join(dir, file), 'utf8');
     assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, `${file}: un singur H1`);

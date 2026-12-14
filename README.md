@@ -171,6 +171,7 @@ Atenție: variabila de build și verificările de producție din `guard-build` c
 
 - Rutele cu starea `preview` din `src/i18n/routes.ts` (azi Incubare și Spații, RO și EN) se construiesc doar cu „drafts”: `AI17_DRAFT_PAGES=1` (local: `AI17_DRAFT_PAGES=1 pnpm dev`), `cms-sandbox` sau un preview Pages pe alt branch decât `main`. `AI17_DRAFT_PAGES=0` le oprește; orice altă valoare oprește build-ul.
 - Build-ul de producție (fără `CF_*`, fără flag) nu le conține. Verifici: lipsesc `dist/incubare`, `dist/spatii`, `dist/en/incubation`, `dist/en/spaces`, iar `pnpm check:deploy` trece. Pe un dist cu drafts `check:deploy` pică.
+- Paginile au componente proprii (`src/components/IncubationPage.astro`, `src/components/SpacesPage.astro`), construite din blocurile comune din `src/components/page/` și din colecțiile `incubation-page` și `spaces-page`; testele lor de build sunt în `tests/drafts-build.mjs`.
 - Paginile au `noindex` și marcajul `ai17-route-status`, nu apar în sitemap și nu sunt legate din paginile `live`. Detalii și pașii de promovare în `live`: [ADR 0008](docs/adr/0008-publicare-ci-securitate.md).
 
 ---

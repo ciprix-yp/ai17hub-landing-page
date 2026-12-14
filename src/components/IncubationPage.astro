@@ -131,7 +131,7 @@ const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
           {data.workplaces.items.map((item) => (
             <li data-reveal-item>
               <MediaFigure lang={lang} media={item.image} sizes="(min-width: 768px) 540px, calc(100vw - 48px)" />
-              <h3 class="font-editorial text-sand mt-5" style="font-size: 1.5rem;">{item.level === 'mansarda' ? t(lang, 'page.workplace.mansarda') : t(lang, 'page.workplace.supanta')}</h3>
+              <h3 class="font-editorial text-sand mt-5" style="font-size: 1.5rem;">{item.level === 'mansarda' ? t(lang, 'page.level.mansarda') : t(lang, 'page.level.supanta')}</h3>
               <p class="font-sans text-grey-light mt-2 max-w-[52ch]" style="font-size: 1rem; line-height: 1.6;"><Gaps text={item.text} /></p>
             </li>
           ))}

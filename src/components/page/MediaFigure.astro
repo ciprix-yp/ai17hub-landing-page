@@ -2,14 +2,14 @@
 // Imagine din conținut (randare din repo sau încărcare), optimizată prin astro:assets, cu legendă generată din tipul ei:
 // „Randare” sau „Foto, mai 2026”. Eticheta vine din i18n, nu din conținut, deci nu poate lipsi și nu poate minți.
 import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
+import type { PageMedia } from '../../lib/page-media';
 import { render } from '../../lib/renders';
 import { formatTaken } from '../../lib/page-links';
 import { t, tf, type Lang } from '../../lib/i18n';
 
 interface Props {
   lang: Lang;
-  media: CollectionEntry<'incubation-page'>['data']['hero']['image'];
+  media: PageMedia;
   /** Atributul `sizes` al imaginii (lățimea reală pe ecran). */
   sizes: string;
   /** `eager` doar pentru imaginea din primul ecran (LCP). */

@@ -3,7 +3,7 @@
 // proprii (index, 404, evenimente/, legal/): aici NU se generează nimic din ele. `getStaticPaths()` ia rutele din harta
 // `src/i18n/routes.ts` prin `builtRoutes(drafts)`; fără „drafts” (build de producție, build local) e gol, deci
 // producția nu conține aceste adrese. „Drafts” se rezolvă fail-closed în `resolveDraftPages` (src/lib/site-stage.js).
-import DraftPage from '../components/DraftPage.astro';
+import SpacesPage from '../components/SpacesPage.astro';
 import IncubationPage from '../components/IncubationPage.astro';
 import { ROUTES, builtRoutes, keyForPath, type RouteKey } from '../i18n/routes.ts';
 import { resolveDraftPages } from '../lib/site-stage.js';
@@ -24,9 +24,8 @@ const key: RouteKey | undefined = match?.lang === 'ro' ? match.key : undefined;
 if (key === undefined || !DRAFT_KEYS.includes(key)) {
   throw new Error(`Ruta RO „${slug ?? '/'}” e construită din harta de rute, dar nu are pagină în [...slug].astro`);
 }
-const draftKey = key === 'incubation' || key === 'spaces' ? key : undefined;
 ---
 
 {key === 'incubation' ? <IncubationPage lang="ro" />
-  : draftKey === 'spaces' ? <DraftPage lang="ro" routeKey="spaces" />
+  : key === 'spaces' ? <SpacesPage lang="ro" />
   : null}
