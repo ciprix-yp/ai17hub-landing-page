@@ -289,6 +289,11 @@ test('schema: „upload” acceptă doar ../../assets/uploads/<fișier> fără �
     assert.match(withUpload(bad), /upload/, `trebuie respinsă: ${bad}`);
   }
   assert.equal(uploadPathProblem('../../assets/uploads/x.png'), undefined);
+  // Cazuri care pică DOAR din cauza prefixului (după prefixul de 21 de caractere nu rămâne nimic suspect).
+  for (const bad of ['../../assets/other/fisier-valid.png', '../../assets/renders/hub-exterior.jpg', 'xxxxxxxxxxxxxxxxxxxxx/fisier-valid.png']) {
+    assert.match(uploadPathProblem(bad) ?? '', /assets\/uploads/, `trebuie respinsă din cauza prefixului: ${bad}`);
+    assert.match(withUpload(bad), /upload/, `schema trebuie să respingă: ${bad}`);
+  }
 });
 
 test('schema Spații: exact trei niveluri în ordine; galerie 1–5; liste cu limite', () => {
