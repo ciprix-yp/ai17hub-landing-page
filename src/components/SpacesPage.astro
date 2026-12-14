@@ -1,0 +1,213 @@
+---
+// Pagina Spații (/spatii/, /en/spaces/), randată din colecția `spaces-page`. Starea `preview`: se construiește doar în
+// build-urile cu „drafts”; BaseLayout îi pune singur `noindex` și marcajul de stare.
+//
+// Textele vin din conținut și se afișează DOAR ca text escapat (fără `set:html`); etichetele de interfață vin din i18n.
+// Ritm de fundal: ink / charcoal alternativ, UN singur bloc crem (întrebările frecvente), text ink pe crem.
+// Verdele apare doar pe acțiuni (butoane) și pe linia infinită.
+// Hero-ul folosește fotografia fațadei (nu randarea cu ferestre în arc). Galeriile sunt grile CSS, fără carusel și fără JS.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavBar from './NavBar.astro';
+import Footer from './Footer.astro';
+import PageHero from './page/PageHero.astro';
+import FactsBand from './page/FactsBand.astro';
+import SectionHeading from './page/SectionHeading.astro';
+import MediaFigure from './page/MediaFigure.astro';
+import FaqList from './page/FaqList.astro';
+import CrossroadsCards from './page/CrossroadsCards.astro';
+import Gaps from './page/Gaps.astro';
+import { getPageEntry } from '../lib/content';
+import { resolveLink } from '../lib/page-links';
+import { resolveDraftPages } from '../lib/site-stage.js';
+import { SITE_ORIGIN, breadcrumbList, type JsonLdNode } from '../lib/seo';
+import { pathFor } from '../i18n/routes.ts';
+import { t, homePath, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const drafts = resolveDraftPages(process.env);
+const entry = await getPageEntry('spaces-page', lang);
+const data = entry.data;
+
+const pageName = t(lang, 'page.crumb.spaces');
+const pageUrl = `${SITE_ORIGIN}${pathFor('spaces', lang)}`;
+const crumbs = [{ name: t(lang, 'breadcrumb.home'), href: homePath(lang) }, { name: pageName }];
+
+// JSON-LD: doar firimitura (amenityFeature/ImageObject vin după confirmarea faptelor din „Facilități și acces”).
+const jsonLd: JsonLdNode[] = [breadcrumbList(crumbs.map((c) => ({ name: c.name, url: c.href === undefined ? pageUrl : `${SITE_ORIGIN}${c.href}` })))];
+
+const heroCta = resolveLink(data.hero.cta, lang, drafts);
+const heroSecondary = data.hero.ctaSecondary.flatMap((l) => resolveLink(l, lang, drafts) ?? []);
+const visitCta = resolveLink(data.visit.cta, lang, drafts);
+const faqItems = data.faq.items.map((item) => ({ q: item.q, a: item.a, link: item.link === undefined ? undefined : resolveLink(item.link, lang, drafts) }));
+const facilityRows = data.facilities.rows.map((row) => ({ ...row, link: row.link === undefined ? undefined : resolveLink(row.link, lang, drafts) }));
+
+// Etichetele nivelurilor (cheile literale, ca testul de i18n să le găsească) și fundalul alternativ al fiecărei secțiuni.
+const LEVEL_LABEL = { parter: t(lang, 'page.level.parter'), supanta: t(lang, 'page.level.supanta'), mansarda: t(lang, 'page.level.mansarda') };
+const levels = data.levels.map((level, i) => ({
+  ...level,
+  label: LEVEL_LABEL[level.id],
+  bg: i % 2 === 0 ? 'bg-ink' : 'bg-charcoal',
+  audience: level.audience.flatMap((a) => {
+    const link = resolveLink(a.link, lang, drafts);
+    return link === undefined ? [] : [{ text: a.text, link }];
+  }),
+}));
+// Bara de ancore: exact țintele care există în pagină, în ordinea lor.
+const anchors = [...levels.map((l) => ({ id: l.id, label: l.label })), { id: 'facilitati', label: data.facilities.title }];
+---
+
+<BaseLayout lang={lang} title={data.title} description={data.description} jsonLd={jsonLd}>
+  <NavBar lang={lang} />
+
+  <main id="main-content">
+    <PageHero lang={lang} eyebrow={data.hero.eyebrow} h1={data.hero.h1} text={data.hero.text} image={data.hero.image} cta={heroCta} ctaSecondary={heroSecondary} crumbs={crumbs} />
+
+    <section id="cladirea" class="bg-ink py-16 md:py-20" aria-labelledby="cladirea-titlu">
+      <div class="section-container">
+        <SectionHeading id="cladirea-titlu" eyebrow={data.building.eyebrow} title={data.building.title} />
+        <p class="font-sans text-sand/90 max-w-[68ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={data.building.text} /></p>
+      </div>
+    </section>
+
+    {data.building.facts.length > 0 && <FactsBand lang={lang} facts={data.building.facts} />}
+
+    <div>
+      <nav id="spatii-ancore" class="anchor-bar" aria-label={t(lang, 'page.spaces.navAria')}>
+        <ul class="section-container flex gap-x-2 list-none my-0 overflow-x-auto">
+          {anchors.map((a) => (
+            <li class="flex-none"><a href={`#${a.id}`} class="inline-flex items-center min-h-[48px] min-w-[44px] justify-center px-3 font-sans font-semibold text-sand underline underline-offset-4 decoration-1 hover:no-underline" style="font-size: 0.9375rem;">{a.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+
+      {levels.map((level) => (
+        <section id={level.id} class={`level-section ${level.bg} py-16 md:py-24`} aria-labelledby={`${level.id}-titlu`}>
+          <div class="section-container">
+            <SectionHeading id={`${level.id}-titlu`} eyebrow={level.eyebrow} title={level.title} />
+            <div class="grid gap-10 lg:grid-cols-12 lg:gap-14">
+              <div class="lg:col-span-5">
+                <p class="font-sans text-sand/90 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={level.text} /></p>
+                <h3 class="font-sans font-bold text-sand mt-8" style="font-size: 1.125rem;">{t(lang, 'page.features')}</h3>
+                <ul class="list-none m-0 mt-3 border-t border-white/10">
+                  {level.features.map((feature) => (
+                    <li class="font-sans text-sand border-b border-white/10 py-3" style="font-size: 1rem; line-height: 1.5;"><Gaps text={feature} /></li>
+                  ))}
+                </ul>
+                {level.audience.length > 0 && (
+                  <>
+                    <h3 class="font-sans font-bold text-sand mt-8" style="font-size: 1.125rem;">{t(lang, 'page.audience')}</h3>
+                    <ul class="list-none m-0 mt-2">
+                      {level.audience.map((a) => (
+                        <li class="font-sans text-grey-light py-1" style="font-size: 1rem; line-height: 1.5;">
+                          <Gaps text={a.text} />{' '}
+                          <a href={a.link.href} class="inline-flex items-center min-h-[44px] font-semibold text-sand underline underline-offset-4 hover:no-underline">{a.link.label}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+              <ul class="lg:col-span-7 grid gap-6 sm:grid-cols-2 list-none m-0 self-start">
+                {level.gallery.map((media, i) => (
+                  <li class={level.gallery.length % 2 === 1 && i === 0 ? 'sm:col-span-2' : ''}>
+                    <MediaFigure lang={lang} media={media} sizes="(min-width: 1024px) 400px, (min-width: 640px) 330px, calc(100vw - 48px)" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      ))}
+
+      <section id="facilitati" class="level-section bg-ink py-16 md:py-24" aria-labelledby="facilitati-titlu">
+        <div class="section-container">
+          <SectionHeading id="facilitati-titlu" title={data.facilities.title} />
+          <dl class="m-0 max-w-[68ch] border-t border-white/10">
+            {facilityRows.map((row) => (
+              <div class="grid gap-1 sm:grid-cols-3 sm:gap-6 border-b border-white/10 py-4">
+                <dt class="font-sans font-bold text-sand" style="font-size: 1rem;">{row.label}</dt>
+                <dd class="m-0 sm:col-span-2 font-sans text-grey-light" style="font-size: 1rem; line-height: 1.6;">
+                  <Gaps text={row.text} />
+                  {row.link && <>{' '}<a href={row.link.href} class="inline-flex items-center min-h-[44px] font-semibold text-sand underline underline-offset-4 hover:no-underline">{row.link.label}</a></>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <section id="intrebari" class="on-cream py-16 md:py-24" aria-labelledby="intrebari-titlu">
+      <div class="section-container">
+        <SectionHeading id="intrebari-titlu" title={data.faq.title} cream />
+        <FaqList items={faqItems} />
+      </div>
+    </section>
+
+    <section id="vizita" class="bg-charcoal py-16 md:py-24" aria-labelledby="vizita-titlu">
+      <div class="section-container">
+        <SectionHeading id="vizita-titlu" title={data.visit.title} />
+        <p class="font-sans text-sand/90 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={data.visit.text} /></p>
+        {visitCta && <p class="mt-6"><a href={visitCta.href} class="btn-primary min-h-[48px]">{visitCta.label}</a></p>}
+      </div>
+    </section>
+
+    <CrossroadsCards lang={lang} drafts={drafts} items={data.crossroads} />
+  </main>
+
+  <Footer lang={lang} compact />
+</BaseLayout>
+
+<script>
+  // Bara de ancore stă lipită sub antet cât timp acesta e vizibil și urcă la marginea ferestrei când antetul se ascunde
+  // (la scroll în jos); altfel antetul fix ar acoperi bara. Fără JS bara rămâne lipită la marginea de sus.
+  const bar = document.getElementById('spatii-ancore');
+  const nav = document.getElementById('navbar');
+  if (bar && nav) {
+    const sync = (): void => {
+      const hidden = nav.style.transform.startsWith('translateY(-');
+      bar.style.top = hidden ? '0px' : `${nav.offsetHeight}px`;
+    };
+    new MutationObserver(sync).observe(nav, { attributes: true, attributeFilter: ['style'] });
+    sync();
+  }
+</script>
+
+<style>
+  /* Bara lipicioasă: o singură linie cu scroll orizontal propriu (nu lărgește pagina), deci pe mobil ocupă 48 px. */
+  .anchor-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(28, 28, 28, 0.96);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    transition: top 0.3s;
+  }
+  .anchor-bar ul {
+    scrollbar-width: thin;
+  }
+  /* Indiciu de derulare, doar CSS: o umbră discretă pe marginea cu conținut ascuns; când ai ajuns la capăt, „stratul local”
+     (culoarea barei) o acoperă. Sub 768 px, unde linkurile nu încap pe un rând. */
+  @media (max-width: 767.98px) {
+    .anchor-bar ul {
+      background:
+        linear-gradient(to right, #1c1c1c 30%, rgba(28, 28, 28, 0)) left center / 2rem 100% no-repeat local,
+        linear-gradient(to left, #1c1c1c 30%, rgba(28, 28, 28, 0)) right center / 2rem 100% no-repeat local,
+        radial-gradient(farthest-side at 0 50%, rgba(232, 221, 208, 0.4), rgba(232, 221, 208, 0)) left center / 0.75rem 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, rgba(232, 221, 208, 0.4), rgba(232, 221, 208, 0)) right center / 0.75rem 100% no-repeat scroll;
+    }
+  }
+  /* Ținta unei ancore rămâne sub antet și sub bară (≈ înălțimea antetului + 48 px − padding-ul de sus al secțiunii). */
+  .level-section {
+    scroll-margin-top: calc(var(--nav-h) - 0.5rem);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .anchor-bar {
+      transition: none;
+    }
+  }
+</style>

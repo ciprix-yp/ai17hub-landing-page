@@ -318,6 +318,24 @@ section[id] {
     color: #00E676;
   }
 
+  /* Paginile de conținut (src/components/page/): marcajul „[de completat]” se vede, dar discret (nu e eroare).
+     Pe fundal crem (#F5F0E8) gri-ul deschis nu trece de 4,5:1, deci blocul crem (.on-cream) îl înlocuiește cu un gri închis
+     (#595959, 6,3:1) și își face focusul ink: verdele de pe crem are contrast sub 2:1. */
+  .page-gap {
+    color: #9b9b9b;
+    font-style: italic;
+  }
+  .on-cream {
+    background-color: #f5f0e8;
+    color: #1c1c1c;
+  }
+  .on-cream .page-gap {
+    color: #595959;
+  }
+  .on-cream :focus-visible {
+    outline-color: #1c1c1c;
+  }
+
   .section-container {
     max-width: 1200px;
     margin: 0 auto;

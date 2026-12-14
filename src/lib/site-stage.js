@@ -39,3 +39,29 @@ export function resolveStage(env) {
   if (explicit !== undefined && explicit !== '') return parseStage(explicit);
   return env?.CF_PAGES_BRANCH === PREVIEW_BRANCH ? 'preview' : 'production';
 }
+
+/**
+ * Se construiesc si paginile `preview` („drafts”)? FAIL-CLOSED: implicit false.
+ * AI17_DRAFT_PAGES: '0' => false; '1' => true, dar pe productia Pages (CF_PAGES=1 si CF_PAGES_BRANCH=main) arunca;
+ * orice alta valoare nevida arunca (fara a afisa valoarea); gol/lipsa => se continua cu deductia:
+ * etapa `preview` (branch cms-sandbox) => true; CF_PAGES=1 cu un branch nevid diferit de `main` => true
+ * (preview-uri Pages); altfel false (inclusiv build local, fara variabile CF_*).
+ * @param {{ AI17_DRAFT_PAGES?: string, PUBLIC_SITE_STAGE?: string, CF_PAGES?: string, CF_PAGES_BRANCH?: string } | null | undefined} env
+ * @returns {boolean}
+ */
+export function resolveDraftPages(env) {
+  const flag = env?.AI17_DRAFT_PAGES;
+  if (flag === '0') return false;
+  if (flag === '1') {
+    if (env?.CF_PAGES === '1' && env?.CF_PAGES_BRANCH === 'main') {
+      throw new Error('AI17_DRAFT_PAGES=1 nu e permis pe build-ul de productie (Pages, branch main); scoate variabila din mediul de build al productiei.');
+    }
+    return true;
+  }
+  if (flag !== undefined && flag !== '') {
+    throw new Error("AI17_DRAFT_PAGES are o valoare necunoscuta; valorile valide sunt: 0, 1 (sau gol).");
+  }
+  if (resolveStage(env) === 'preview') return true;
+  const branch = env?.CF_PAGES_BRANCH;
+  return env?.CF_PAGES === '1' && typeof branch === 'string' && branch !== '' && branch !== 'main';
+}

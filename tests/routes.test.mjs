@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUTES, ROUTE_KEYS, pathFor, pathForIn, alternatesFor, keyForPath, liveRoutes, isLive } from '../src/i18n/routes.ts';
+import { ROUTES, ROUTE_KEYS, pathFor, pathForIn, alternatesFor, keyForPath, liveRoutes, isLive, isBuilt, builtRoutes } from '../src/i18n/routes.ts';
 
 const SAMPLE_SLUG = 'conferinta-2026';
 const params = (key) => (ROUTES[key].ro.path.includes('{slug}') ? { slug: SAMPLE_SLUG } : undefined);
@@ -8,8 +8,8 @@ const params = (key) => (ROUTES[key].ro.path.includes('{slug}') ? { slug: SAMPLE
 // Snapshot: cheie, RO, EN, stare RO, stare EN.
 const SNAPSHOT = [
   ['home', '/', '/en/', 'live', 'live'],
-  ['incubation', '/incubare/', '/en/incubation/', 'planned', 'planned'],
-  ['spaces', '/spatii/', '/en/spaces/', 'planned', 'planned'],
+  ['incubation', '/incubare/', '/en/incubation/', 'preview', 'preview'],
+  ['spaces', '/spatii/', '/en/spaces/', 'preview', 'preview'],
   ['venue', '/inchiriere-sali/', '/en/venue-rental/', 'planned', 'planned'],
   ['lab', '/digital-lab/', '/en/digital-lab/', 'planned', 'planned'],
   ['partners', '/parteneri/', '/en/partners/', 'planned', 'planned'],
@@ -87,6 +87,36 @@ test('stări: live pentru ce există azi, planned restul', () => {
   assert.equal(isLive('terms', 'en'), false);
 });
 
+const LIVE_KEYS = ['404:en', '404:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'privacy:en', 'privacy:ro', 'terms:ro'];
+const PREVIEW_KEYS = ['incubation:en', 'incubation:ro', 'spaces:en', 'spaces:ro'];
+const tags = (routes) => routes.map((r) => `${r.key}:${r.lang}`).sort();
+
+test('preview: isLive rămâne strict (doar live); isBuilt include preview doar cu drafts', () => {
+  for (const key of ['incubation', 'spaces']) {
+    for (const lang of ['ro', 'en']) {
+      assert.equal(ROUTES[key][lang].status, 'preview');
+      assert.equal(isLive(key, lang), false, `${key}/${lang}`);
+      assert.equal(isBuilt(key, lang, false), false, `${key}/${lang} fără drafts`);
+      assert.equal(isBuilt(key, lang, true), true, `${key}/${lang} cu drafts`);
+    }
+  }
+  // `planned` nu se construiește niciodată; `live` se construiește mereu.
+  assert.equal(isBuilt('lab', 'ro', true), false);
+  assert.equal(isBuilt('home', 'ro', false), true);
+  assert.equal(isBuilt('terms', 'en', true), false);
+});
+
+test('builtRoutes(false) = liveRoutes(); builtRoutes(true) adaugă exact rutele preview', () => {
+  assert.deepEqual(tags(builtRoutes(false)), LIVE_KEYS);
+  assert.deepEqual(tags(liveRoutes()), LIVE_KEYS);
+  assert.deepEqual(tags(builtRoutes(true)), [...LIVE_KEYS, ...PREVIEW_KEYS].sort());
+});
+
+test('paginile live nu trimit spre preview: alternatesFor nu include variantele preview', () => {
+  assert.deepEqual(alternatesFor('incubation'), {});
+  assert.deepEqual(alternatesFor('spaces'), {});
+});
+
 test('pathFor: rute statice și dinamice', () => {
   assert.equal(pathFor('home', 'en'), '/en/');
   assert.equal(pathFor('event', 'ro', { slug: 'x' }), '/evenimente/x/');
@@ -136,10 +166,27 @@ test('alternatesFor: pagină planned în ambele limbi nu are alternate', () => {
 test('rutele EN live (statice) au o ramură în catch-all; altfel ar randa pagina principală la adresa lor', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/pages/en/[...slug].astro', import.meta.url), 'utf8');
-  const keys = liveRoutes().filter((r) => r.lang === 'en' && r.key !== 'home' && !r.path.includes('{slug}')).map((r) => r.key);
+  const { existsSync } = await import('node:fs');
+  // Rutele cu fișier propriu (vezi testul următor) nu trec prin catch-all.
+  const keys = liveRoutes()
+    .filter((r) => r.lang === 'en' && r.key !== 'home' && !r.path.includes('{slug}') && !existsSync(new URL(`../src/pages${r.path}[...p].astro`, import.meta.url)))
+    .map((r) => r.key);
   assert.ok(keys.length > 0);
   for (const key of keys) {
     assert.ok(src.includes(`key === '${key}'`), `ruta EN live „${key}” nu are ramură în src/pages/en/[...slug].astro: ar randa pagina principală`);
+  }
+});
+
+test('rutele preview au fișier propriu: src/pages<adresa>[...p].astro, care generează exact cheia lor (nu trec prin catch-all)', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ['ro', 'en']) {
+      const { status, path } = ROUTES[key][lang];
+      if (status !== 'preview' || path.includes('{slug}')) continue;
+      const url = new URL(`../src/pages${path}[...p].astro`, import.meta.url);
+      assert.ok(existsSync(url), `ruta preview ${key}/${lang} (${path}) nu are fișier propriu`);
+      assert.ok(readFileSync(url, 'utf8').includes(`r.key === '${key}' && r.lang === '${lang}'`), `${path}: fișierul nu generează cheia ${key}/${lang}`);
+    }
   }
 });
 

@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import MotionToggle from '../components/MotionToggle.astro';
 import { t, alternateUrl, type Lang } from '../lib/i18n';
+import { ROUTES, keyForPath } from '../i18n/routes.ts';
 import { localBusiness, serializeJsonLd, type JsonLdNode } from '../lib/seo';
 
 interface Props {
@@ -20,9 +21,15 @@ interface Props {
   awards?: readonly string[];
 }
 
+// Starea rutei vine din adresa paginii (harta de rute), nu din prop-uri: orice pagină a unei rute care nu e `live`
+// (preview, planned) iese `noindex` (deci fără canonical, hreflang și og:locale:alternate) și poartă marcajul
+// `ai17-route-status`, pe care `check:deploy` îl respinge într-un artefact de producție.
+const routeMatch = keyForPath(Astro.url.pathname);
+const routeStatus = routeMatch === null ? 'live' : ROUTES[routeMatch.key][routeMatch.lang].status;
+
 const {
   lang = 'ro',
-  noindex = false,
+  noindex: noindexProp = false,
   whatsapp = false,
   jsonLd: extraJsonLd = [],
   awards = [],
@@ -33,6 +40,7 @@ const {
 
 // og:* sunt ale paginii: homepage-ul (fără title/description proprii) folosește textele OG dedicate din i18n,
 // restul paginilor (legal, 404) pe cele proprii.
+const noindex = noindexProp || routeStatus !== 'live';
 const ogTitle = Astro.props.title === undefined ? t(lang, 'meta.ogTitle') : title;
 const ogDescription = Astro.props.description === undefined ? t(lang, 'meta.ogDescription') : description;
 
@@ -59,7 +67,7 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
 
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
+    {noindex && <meta name="robots" content="noindex" />}{routeStatus !== 'live' && <meta name="ai17-route-status" content={routeStatus} />}
     <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- canonical link nu incarca resurse; SRI nu se aplica -->
     {!noindex && <link rel="canonical" href={canonicalURL} />}
     <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- link alternate nu incarca resurse; SRI nu se aplica -->
