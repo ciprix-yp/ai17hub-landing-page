@@ -35,7 +35,16 @@ const RULES = new Map([
   ],
 ]);
 
-const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+// Paginile Incubare si Spatii: doar `title` si `description` in ambele limbi (campuri de SEO, usor de uitat in EN).
+// Restul (liste, id-uri, imagini, placeholder-e, paritate RO/EN) le verifica schema zod si validateContent, la build si in CI.
+const PAGE_RULES = [
+  { name: 'title', label: 'Titlul paginii (SEO)', pattern: /^[\s\S]{30,70}$/, patternMessage: 'Între 30 și 70 de caractere' },
+  { name: 'description', label: 'Descrierea paginii (SEO)', pattern: /^[\s\S]{70,160}$/, patternMessage: 'Între 70 și 160 de caractere' },
+];
+RULES.set('incubation-page', PAGE_RULES);
+RULES.set('spaces-page', PAGE_RULES);
+
+const lowerFirst =(text) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** Problemele unei intrari (lista de texte in romana; goala = valid). `entry` = obiect JS (`entry.toJS()` din Decap). */
 function problemsOf(entry) {

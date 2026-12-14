@@ -188,6 +188,8 @@ Decap nu validează câmpurile obligatorii din limba non-implicită (EN) și nic
 - Cloudflare Access pe `ai17hub-cms.pages.dev` rămâne cerut înainte de editori externi.
 - `img-src` din CSP-ul `/admin/*` include `https://avatars.githubusercontent.com` (avatarul GitHub); paginile publice nu.
 - Decap listează orice `*.md` din folderul colecției ca intrare; de aceea README-ul colecției `pages` stă în `src/content/README.md` (vezi ADR 0002).
+- **Paginile Incubare și Spații** (`incubation-page`, `spaces-page`): câte o colecție `folder` cu frontmatter structurat, fără `body`, `slug` sau `noindex`, cu `create: false` și `delete: false`. Adresa vine din `src/i18n/routes.ts`, iar indexarea din starea rutei. Schema: `src/lib/page-schemas.ts`; `tests/cms-config.test.mjs` verifică recursiv că cheile, opțiunile `select`, limitele listelor și flagurile `i18n` din `config.yml` coincid cu schema zod.
+- **`i18n` pe câmpuri imbricate** (verificat în sursa `decap-cms-core` 3.21, `decap-cms-widget-list` 3.7, `decap-cms-widget-object` 3.8): flagul nu se moștenește, deci fiecare câmp îl are (textele `true`, structura `duplicate`). În EN, câmpurile `duplicate` din obiecte sunt dezactivate și se copiază din RO. Elementele unei liste sunt randate fără flagurile de limbă: sunt editabile în ambele limbi, iar structura (id, preț, imagine, linkuri, număr de elemente) trebuie ținută la fel manual; paritatea o verifică `validateContent` (build și CI). Listele cu lungime fixă au `allow_add/allow_remove/allow_reorder: false`. Neprobat într-un editor real.
 - Endpoint-ul `/api/cms/rewrite` este un stub (întoarce textul prefixat cu `[stub]`, fără cereri externe).
 
 ## Ce lipsește pentru producție
