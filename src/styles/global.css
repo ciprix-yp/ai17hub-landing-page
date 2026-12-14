@@ -379,3 +379,23 @@ section[id] {
     transition: none;
   }
 }
+
+/* Titlurile pe rânduri și eyebrow-urile lor (motion-system.ts) ascund prin stil inline, setat din JS după split, deci
+   nu există nicio regulă CSS de ascundere. La tipărire (Salvează ca PDF) stilul inline e anulat aici: titlul se vede
+   întreg, fără mască, eyebrow-ul vizibil, linia desenată. */
+@media print {
+  .reveal-line {
+    transform: none !important;
+  }
+  .reveal-line-mask {
+    overflow: visible !important;
+  }
+  .eyebrow {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .infinite-line-path {
+    stroke-dashoffset: 0 !important;
+    transition: none !important;
+  }
+}

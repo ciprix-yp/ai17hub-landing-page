@@ -7,6 +7,11 @@
 //                               decalaj între ei (implicit REVEAL.stagger, sau "s" secunde). Elementele care intră în
 //                               viewport împreună (un rând de carduri) apar împreună, decalat.
 //   data-reveal-y="px"          distanța de urcare, pe element sau pe containerul stagger (implicit REVEAL.y).
+//   data-reveal-lines           un titlu (h2/h3) care urcă pe rânduri dintr-o mască (GSAP SplitText, încărcat doar pe
+//                               paginile care au atributul). În același bloc (părintele titlului): [data-reveal-eyebrow]
+//                               (estompare + y) și o InfiniteLine `sync`, care se desenează ca parte din coregrafie.
+//                               Un element are un singur mecanism: titlul cu data-reveal-lines nu are și data-reveal.
+//                               Hero-ul (H1, imaginea) nu primește niciun data-reveal*: intră prin `page-enter` (CSS).
 //
 // Standardul pentru pagini noi este REVEAL (y 28, 0,65 s, power3.out, start „top 88%”, stagger 0,08 s). FourVerticals îl
 // folosește cu y 36; celelalte secțiuni ale paginii principale (Spaces, Timeline1906, WhatIsAI17, JournalSection,
@@ -33,6 +38,23 @@ export const REVEAL = {
   stagger: 0.08,
 } as const;
 
+/**
+ * Mișcarea „de brand” (titluri pe rânduri + linia infinită). Easing-ul `expo.out` e echivalentul GSAP al curbei
+ * cubic-bezier(0.16, 1, 0.3, 1) a site-ului. Linia din hero se desenează din CSS (InfiniteLine.astro: 1,1 s, delay 0,5 s):
+ * valorile din `heroLine` trebuie să rămână identice cu cele din CSS (păzite de tests/motion-system.test.mjs).
+ */
+export const MOTION = {
+  ease: 'expo.out',
+  /** E1: titlul urcă pe rânduri, dintr-o mască (`data-reveal-lines`). */
+  lines: { yPercent: 105, duration: 0.9, stagger: 0.1, start: 'top 85%' },
+  /** Eyebrow-ul de deasupra titlului: pornește cu `lead` secunde înaintea primului rând. */
+  eyebrow: { y: 12, duration: 0.6, lead: 0.1 },
+  /** E2: linia de sub titlu pornește la `delay` secunde după primul rând. */
+  line: { delay: 0.35, duration: 1.1 },
+  /** E2: linia din hero (CSS pur, fără JS). */
+  heroLine: { delay: 0.5, duration: 1.1 },
+} as const;
+
 export const MOTION_CLASS = 'js-motion';
 export const REVEALED_CLASS = 'is-revealed';
 /** Clasa pusă de InfiniteLine.astro pe SVG când linia e desenată. */
@@ -56,7 +78,8 @@ function alreadyReached(el: HTMLElement): boolean {
 }
 
 export function initMotion(): void {
-  if (prefersReducedMotion()) return;
+  // La reduced-motion și când pagina e încărcată direct pentru tipărire nu se atinge nimic: nicio clasă, niciun split.
+  if (prefersReducedMotion() || window.matchMedia('print').matches) return;
 
   const singles = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
   const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-stagger]')).map((group) => {
@@ -69,8 +92,11 @@ export function initMotion(): void {
     const stagger = group.dataset.revealStagger !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : REVEAL.stagger;
     return { items, stagger };
   });
-  const lines = Array.from(document.querySelectorAll<HTMLElement>('.infinite-line-wrapper'));
-  if (lines.length === 0 && singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
+  // Liniile din hero (data-line-hero) se desenează din CSS; cele de sub titluri (data-line-sync) fac parte din
+  // coregrafia titlului. Aici rămân doar liniile cu desenare proprie la IntersectionObserver (InfiniteLine.astro).
+  const lines = Array.from(document.querySelectorAll<HTMLElement>('.infinite-line-wrapper:not([data-line-hero])'));
+  const titles = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-lines]'));
+  if (lines.length === 0 && titles.length === 0 && singles.length === 0 && groups.every((g) => g.items.length === 0)) return;
 
   // Ce e deja în viewport rămâne vizibil: se marchează ÎNAINTE de js-motion, deci nu trece niciodată prin opacity 0.
   const settled = (el: HTMLElement): boolean => {
@@ -85,7 +111,7 @@ export function initMotion(): void {
   const pendingGroups = groups.map(({ items, stagger }) => ({ items: items.filter((el) => !settled(el)), stagger }));
 
   gsap.registerPlugin(ScrollTrigger);
-  const running = new Set<gsap.core.Tween>();
+  const running = new Set<gsap.core.Animation>();
 
   function reveal(els: HTMLElement[], stagger: number): void {
     els.forEach((el, i) => {
@@ -134,4 +160,108 @@ export function initMotion(): void {
   });
 
   document.documentElement.classList.add(MOTION_CLASS);
+
+  // SplitText se încarcă doar pe paginile cu titluri [data-reveal-lines]. Dacă încărcarea eșuează, titlurile rămân
+  // text simplu (nu s-a atins nimic), iar liniile de sub ele se desenează direct.
+  if (titles.length > 0) {
+    void import('gsap/SplitText')
+      .then(({ SplitText }) => {
+        gsap.registerPlugin(SplitText);
+        titles.forEach((title) => revealTitle(title, SplitText, running));
+      })
+      .catch(() => {
+        titles.forEach((title) => settleHeading(headingParts(title)));
+      });
+  }
+}
+
+interface HeadingParts {
+  eyebrow: HTMLElement | null;
+  svg: SVGElement | null;
+  path: SVGPathElement | null;
+}
+
+/** Eyebrow-ul și linia infinită din același bloc cu titlul (părintele lui direct). */
+function headingParts(title: HTMLElement): HeadingParts {
+  const scope = title.parentElement;
+  const wrapper = scope?.querySelector<HTMLElement>('.infinite-line-wrapper[data-line-sync]') ?? null;
+  return {
+    eyebrow: scope?.querySelector<HTMLElement>('[data-reveal-eyebrow]') ?? null,
+    svg: wrapper?.querySelector<SVGElement>('.infinite-line-svg') ?? null,
+    path: wrapper?.querySelector<SVGPathElement>('.infinite-line-path') ?? null,
+  };
+}
+
+/** Starea finală, fără animație: eyebrow vizibil, linia desenată (clasa înlocuiește valoarea inline a tween-ului). */
+function settleHeading({ eyebrow, svg, path }: HeadingParts): void {
+  if (eyebrow) {
+    gsap.set(eyebrow, { clearProps: 'opacity,transform' });
+    eyebrow.classList.add(REVEALED_CLASS);
+  }
+  svg?.classList.add(LINE_DRAWN_CLASS);
+  path?.style.removeProperty('stroke-dashoffset');
+}
+
+type SplitTextClass = typeof import('gsap/SplitText').SplitText;
+
+/**
+ * E1 + E2: titlul urcă pe rânduri dintr-o mască, eyebrow-ul îl precede cu MOTION.eyebrow.lead, linia se desenează
+ * la MOTION.line.delay după primul rând. O singură dată, la `top 85%`.
+ * - Deja în viewport la inițializare: rămâne text simplu, nesplitat, fără animație.
+ * - Starea ascunsă (yPercent, opacity) există doar din JS, după split; la final titlul revine la text simplu
+ *   (revert), deci după apariție nu rămâne nicio mască sau transformare.
+ * - Înainte de declanșare, autoSplit refăcut la resize și după încărcarea fonturilor; liniile noi se ascund din nou.
+ * - Pauza: coregrafia în curs se termină pe loc (running + progress(1)), una nedeclanșată încă apare instant.
+ * Masca și `display: block` pe rânduri nu schimbă înălțimea blocului (același line-height), deci fără CLS.
+ */
+function revealTitle(title: HTMLElement, SplitText: SplitTextClass, running: Set<gsap.core.Animation>): void {
+  const parts = headingParts(title);
+  if (alreadyReached(parts.eyebrow ?? title)) {
+    settleHeading(parts);
+    return;
+  }
+
+  let state: 'idle' | 'playing' | 'done' = 'idle';
+  const split = SplitText.create(title, {
+    type: 'lines',
+    mask: 'lines',
+    linesClass: 'reveal-line',
+    autoSplit: true,
+    onSplit: (self) => {
+      if (state === 'idle') gsap.set(self.lines, { yPercent: MOTION.lines.yPercent });
+    },
+  });
+  if (parts.eyebrow) gsap.set(parts.eyebrow, { opacity: 0, y: MOTION.eyebrow.y });
+
+  const finish = (): void => {
+    state = 'done';
+    split.kill();
+    split.revert();
+    settleHeading(parts);
+  };
+
+  const play = (): void => {
+    if (state !== 'idle') return;
+    if (isPaused()) {
+      finish();
+      return;
+    }
+    state = 'playing';
+    const titleAt = parts.eyebrow ? MOTION.eyebrow.lead : 0;
+    const tl = gsap.timeline({
+      defaults: { ease: MOTION.ease },
+      onComplete: () => {
+        running.delete(tl);
+        finish();
+      },
+    });
+    if (parts.eyebrow) tl.to(parts.eyebrow, { opacity: 1, y: 0, duration: MOTION.eyebrow.duration }, 0);
+    tl.to(split.lines, { yPercent: 0, duration: MOTION.lines.duration, stagger: MOTION.lines.stagger }, titleAt);
+    if (parts.path) {
+      tl.fromTo(parts.path, { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: MOTION.line.duration }, titleAt + MOTION.line.delay);
+    }
+    running.add(tl);
+  };
+
+  ScrollTrigger.create({ trigger: title, start: MOTION.lines.start, once: true, onEnter: play });
 }
