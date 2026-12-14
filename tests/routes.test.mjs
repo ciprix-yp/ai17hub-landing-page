@@ -166,23 +166,27 @@ test('alternatesFor: pagină planned în ambele limbi nu are alternate', () => {
 test('rutele EN live (statice) au o ramură în catch-all; altfel ar randa pagina principală la adresa lor', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/pages/en/[...slug].astro', import.meta.url), 'utf8');
-  const keys = liveRoutes().filter((r) => r.lang === 'en' && r.key !== 'home' && !r.path.includes('{slug}')).map((r) => r.key);
+  const { existsSync } = await import('node:fs');
+  // Rutele cu fișier propriu (vezi testul următor) nu trec prin catch-all.
+  const keys = liveRoutes()
+    .filter((r) => r.lang === 'en' && r.key !== 'home' && !r.path.includes('{slug}') && !existsSync(new URL(`../src/pages${r.path}[...p].astro`, import.meta.url)))
+    .map((r) => r.key);
   assert.ok(keys.length > 0);
   for (const key of keys) {
     assert.ok(src.includes(`key === '${key}'`), `ruta EN live „${key}” nu are ramură în src/pages/en/[...slug].astro: ar randa pagina principală`);
   }
 });
 
-test('rutele preview au pagină în catch-all-ul limbii lor (RO: src/pages/[...slug].astro, EN: src/pages/en/[...slug].astro)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const files = { ro: '../src/pages/[...slug].astro', en: '../src/pages/en/[...slug].astro' };
-  for (const lang of ['ro', 'en']) {
-    const src = readFileSync(new URL(files[lang], import.meta.url), 'utf8');
-    const m = /const DRAFT_KEYS = \[([^\]]*)\]/.exec(src);
-    assert.ok(m, `lipsește lista DRAFT_KEYS în ${files[lang]}`);
-    const allowed = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
-    const preview = ROUTE_KEYS.filter((k) => ROUTES[k][lang].status === 'preview' && !ROUTES[k][lang].path.includes('{slug}')).sort();
-    assert.deepEqual(allowed, preview, `${files[lang]}: lista DRAFT_KEYS nu coincide cu rutele preview ${lang} din hartă`);
+test('rutele preview au fișier propriu: src/pages<adresa>[...p].astro, care generează exact cheia lor (nu trec prin catch-all)', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  for (const key of ROUTE_KEYS) {
+    for (const lang of ['ro', 'en']) {
+      const { status, path } = ROUTES[key][lang];
+      if (status !== 'preview' || path.includes('{slug}')) continue;
+      const url = new URL(`../src/pages${path}[...p].astro`, import.meta.url);
+      assert.ok(existsSync(url), `ruta preview ${key}/${lang} (${path}) nu are fișier propriu`);
+      assert.ok(readFileSync(url, 'utf8').includes(`r.key === '${key}' && r.lang === '${lang}'`), `${path}: fișierul nu generează cheia ${key}/${lang}`);
+    }
   }
 });
 

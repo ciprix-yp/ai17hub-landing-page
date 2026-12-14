@@ -244,8 +244,8 @@ collections:
               - { label: Nume, name: name, widget: string, i18n: true }
               - { label: Pentru cine (capacitate), name: audience, widget: string, i18n: true }
               - { label: Unde (nivelul), name: location, widget: string, i18n: true }
-              - { label: "Preț pe lună (EUR, fără TVA)", name: price, widget: number, value_type: int, min: 0, i18n: duplicate, required: false }
-              - { label: Preț maxim pe lună (la intervale), name: priceMax, widget: number, value_type: int, min: 0, i18n: duplicate, required: false }
+              - { label: "Preț pe lună (EUR, fără TVA)", name: price, widget: number, value_type: int, min: 1, i18n: duplicate, required: false }
+              - { label: Preț maxim pe lună (la intervale), name: priceMax, widget: number, value_type: int, min: 1, i18n: duplicate, required: false }
       - label: Ce e inclus
         name: included
         widget: object

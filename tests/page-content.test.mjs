@@ -265,6 +265,13 @@ test('schema: fotografia cere luna AAAA-LL; pachetele au id-uri exacte, în ordi
   const inc4 = clone('incubation-page', 'incubation', 'ro');
   inc4.packages.items[1].priceMax = 400;
   assert.match(issuesOf('incubation-page', inc4).join('\n'), /priceMax cere price/);
+  // Prețul 0 nu e valid (ar însemna „gratuit” în tabel și un Offer cu preț 0): minim 1.
+  const inc6 = clone('incubation-page', 'incubation', 'ro');
+  inc6.packages.items[0].price = 0;
+  assert.match(issuesOf('incubation-page', inc6).join('\n'), /packages\.items\.0\.price/);
+  inc6.packages.items[0].price = 200;
+  inc6.packages.items[0].priceMax = 0;
+  assert.match(issuesOf('incubation-page', inc6).join('\n'), /packages\.items\.0\.priceMax/);
   const inc5 = clone('incubation-page', 'incubation', 'ro');
   inc5.packages.items.pop();
   assert.match(issuesOf('incubation-page', inc5).join('\n'), /packages\.items/);

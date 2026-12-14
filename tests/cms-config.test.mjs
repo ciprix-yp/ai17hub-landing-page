@@ -115,7 +115,7 @@ function zodTree(schema) {
     case 'enum':
       return { kind: 'enum', optional, values: Object.values(s.def.entries) };
     case 'number':
-      return { kind: 'number', optional };
+      return { kind: 'number', optional, min: checkValue(s, 'greater_than', 'value') ?? 0 };
     default:
       return { kind: 'string', optional };
   }
@@ -153,7 +153,7 @@ function diffs(path, field, node) {
   } else if (node.kind === 'number') {
     if (widget !== 'number') return [`${path}: widget ${widget}, asteptat number`];
     if (required === node.optional) out.push(`${path}: required=${required}, schema optional=${node.optional}`);
-    if (field.value_type !== 'int' || field.min !== 0) out.push(`${path}: numar intreg >= 0 (value_type: int, min: 0)`);
+    if (field.value_type !== 'int' || field.min !== node.min) out.push(`${path}: numar intreg (value_type: int, min: ${node.min} ca in schema)`);
   } else {
     const allowed = path.endsWith('.upload') ? ['image'] : ['string', 'text'];
     if (!allowed.includes(widget)) out.push(`${path}: widget ${widget}, asteptat ${allowed.join('/')}`);

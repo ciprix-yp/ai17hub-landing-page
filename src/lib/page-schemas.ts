@@ -103,9 +103,9 @@ export function makePageSchemas<I extends z.ZodType>(image: () => I) {
             audience: text(60),
             location: text(60),
             /** EUR pe lună, fără TVA. Absent = se afișează placeholder și nu se emite Offer. */
-            price: z.number().int().nonnegative().optional(),
+            price: z.number().int().min(1).optional(),
             /** Limita de sus, la pachetele cu interval de preț. */
-            priceMax: z.number().int().nonnegative().optional(),
+            priceMax: z.number().int().min(1).optional(),
           })
           .refine((p) => p.priceMax === undefined || (p.price !== undefined && p.priceMax >= p.price), {
             message: 'priceMax cere price și trebuie să fie ≥ price',

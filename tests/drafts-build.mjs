@@ -59,6 +59,17 @@ test('producție implicită (mediu curat, fără CF_* și fără flag): fără p
     // Nicio pagină preview nu există în dist.
     for (const file of PREVIEW_FILES) assert.ok(!existsSync(join(r.dir, file)), `${file} nu trebuie să existe în producție`);
     for (const dirName of ['incubare', 'spatii', 'en/incubation', 'en/spaces']) assert.ok(!existsSync(join(r.dir, dirName)), `${dirName}/ nu trebuie să existe`);
+    // Componentele paginilor preview nu lasă nimic în producție: niciun fișier în dist/_astro și nicio pagină existentă
+    // care să le refere CSS-ul sau scriptul.
+    const orphans = readdirSync(join(r.dir, '_astro')).filter((n) => /^(?:IncubationPage|SpacesPage|CrossroadsCards)\./.test(n));
+    assert.deepEqual(orphans, [], 'fișiere ale paginilor preview în dist/_astro');
+    for (const file of htmlFiles(r.dir)) {
+      const html = readFileSync(file, 'utf8');
+      assert.ok(!/IncubationPage|SpacesPage|CrossroadsCards/.test(html), `${rel(r.dir, file)}: referă CSS/JS din paginile preview`);
+      for (const asset of attrValues(html, 'href').concat(attrValues(html, 'src')).filter((u) => u.startsWith('/_astro/'))) {
+        assert.ok(existsSync(join(r.dir, asset.split('?')[0])), `${rel(r.dir, file)}: referă un fișier inexistent (${asset})`);
+      }
+    }
     // Sitemap: doar rute live.
     const locs = sitemapLocs(r.dir);
     assert.ok(locs.length > 0);

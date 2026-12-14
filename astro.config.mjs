@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { rename, rmdir } from 'node:fs/promises';
+import { readdir, rename, rm, rmdir } from 'node:fs/promises';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -89,6 +89,22 @@ export default defineConfig({
       hooks: {
         'astro:build:done': async ({ dir }) => {
           if (DRAFTS) await writeNoindex(fileURLToPath(dir));
+        },
+      },
+    },
+    // Fără „drafts” rutele Incubare/Spații nu generează nimic, dar Astro tot emite CSS-ul și scriptul componentelor lor
+    // (`dist/_astro/IncubationPage.*`, `SpacesPage.*`, `CrossroadsCards.*`), pe care nu le referă nicio pagină. Le ștergem: producția nu
+    // trebuie să conțină fișiere ale paginilor `preview`. Paginile existente nu le referă (tests/drafts-build.mjs).
+    {
+      name: 'drop-unused-preview-assets',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          if (DRAFTS) return;
+          const assets = new URL('_astro/', dir);
+          if (!existsSync(assets)) return;
+          for (const name of await readdir(assets)) {
+            if (/^(?:IncubationPage|SpacesPage|CrossroadsCards)\./.test(name)) await rm(new URL(name, assets));
+          }
         },
       },
     },

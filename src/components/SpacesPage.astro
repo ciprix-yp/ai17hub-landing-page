@@ -190,6 +190,17 @@ const anchors = [...levels.map((l) => ({ id: l.id, label: l.label })), { id: 'fa
   .anchor-bar ul {
     scrollbar-width: thin;
   }
+  /* Indiciu de derulare, doar CSS: o umbră discretă pe marginea cu conținut ascuns; când ai ajuns la capăt, „stratul local”
+     (culoarea barei) o acoperă. Sub 768 px, unde linkurile nu încap pe un rând. */
+  @media (max-width: 767.98px) {
+    .anchor-bar ul {
+      background:
+        linear-gradient(to right, #1c1c1c 30%, rgba(28, 28, 28, 0)) left center / 2rem 100% no-repeat local,
+        linear-gradient(to left, #1c1c1c 30%, rgba(28, 28, 28, 0)) right center / 2rem 100% no-repeat local,
+        radial-gradient(farthest-side at 0 50%, rgba(232, 221, 208, 0.4), rgba(232, 221, 208, 0)) left center / 0.75rem 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, rgba(232, 221, 208, 0.4), rgba(232, 221, 208, 0)) right center / 0.75rem 100% no-repeat scroll;
+    }
+  }
   /* Ținta unei ancore rămâne sub antet și sub bară (≈ înălțimea antetului + 48 px − padding-ul de sus al secțiunii). */
   .level-section {
     scroll-margin-top: calc(var(--nav-h) - 0.5rem);

@@ -10,18 +10,19 @@ import LegalDoc from '../../components/LegalDoc.astro';
 import EventsPage from '../../components/EventsPage.astro';
 import { COOKIES_EN, PRIVACY_EN } from '../../i18n/legal.en.js';
 import { EN_ENABLED } from '../../lib/i18n';
-import SpacesPage from '../../components/SpacesPage.astro';
-import IncubationPage from '../../components/IncubationPage.astro';
-import { ROUTES, builtRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
+import { builtRoutes, pathFor, keyForPath, type RouteKey } from '../../i18n/routes.ts';
 import { resolveDraftPages } from '../../lib/site-stage.js';
 
-// Rutele vin din harta `src/i18n/routes.ts`: variantele EN `live` fără segment dinamic, plus cele `preview` doar când
-// build-ul are „drafts” (`resolveDraftPages`, fail-closed; în producție lista `preview` e goală).
+// Rutele vin din harta `src/i18n/routes.ts`: variantele EN `live` fără segment dinamic. Rutele cu fișier propriu
+// (`src/pages/en/<segment>/[...p].astro`: Incubare, Spații) sunt excluse; ele își generează singure adresa, ca importul
+// componentelor lor să nu lege CSS/JS de paginile existente.
 // Parametrul `slug` e calea fără prefixul `/en/` și fără slash final (`undefined` la pagina principală).
 export function getStaticPaths() {
   if (!EN_ENABLED) return [];
+  // În funcție, nu la nivel de modul: Astro mută `getStaticPaths` în afara scopului componentei.
+  const DEDICATED_KEYS: readonly RouteKey[] = ['incubation', 'spaces'];
   return builtRoutes(resolveDraftPages(process.env))
-    .filter((r) => r.lang === 'en' && !r.path.includes('{slug}'))
+    .filter((r) => r.lang === 'en' && !r.path.includes('{slug}') && !DEDICATED_KEYS.includes(r.key))
     .map((r) => {
       const slug = r.path.replace(/^\/en\/?/, '').replace(/\/$/, '');
       return { params: { slug: slug === '' ? undefined : slug } };
@@ -32,11 +33,8 @@ const { slug } = Astro.params;
 const match = keyForPath(slug === undefined ? pathFor('home', 'en') : `/en/${slug}`);
 const key: RouteKey | undefined = match?.key;
 // Orice rută EN construită din hartă trebuie să aibă aici o pagină; altfel build-ul pică, nu se afișează pagina principală.
-const DRAFT_KEYS = ['incubation', 'spaces'];
-if (key !== undefined && ROUTES[key].en.status === 'preview') {
-  if (!DRAFT_KEYS.includes(key)) throw new Error(`Ruta EN „${slug ?? '/'}” e preview în harta de rute, dar nu are pagină în [...slug].astro`);
-} else if (!['404', 'privacy', 'cookies', 'home', 'events'].includes(key ?? '')) {
-  throw new Error(`Ruta EN „${slug ?? '/'}” e live în harta de rute, dar nu are pagină în [...slug].astro`);
+if (!['404', 'privacy', 'cookies', 'home', 'events'].includes(key ?? '')) {
+  throw new Error(`Ruta EN „${slug ?? '/'}” e construită din harta de rute, dar nu are pagină în [...slug].astro`);
 }
 ---
 
@@ -45,6 +43,4 @@ if (key !== undefined && ROUTES[key].en.status === 'preview') {
   : key === 'cookies' ? <LegalDoc doc={COOKIES_EN} />
   : key === 'events' ? <EventsPage lang="en" />
   : key === 'home' ? <HomePage lang="en" />
-  : key === 'incubation' ? <IncubationPage lang="en" />
-  : key === 'spaces' ? <SpacesPage lang="en" />
   : null}

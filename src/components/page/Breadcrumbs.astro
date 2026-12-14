@@ -20,7 +20,7 @@ const { lang, items } = Astro.props;
         {item.href === undefined ? (
           <span aria-current="page" class="text-sand">{item.name}</span>
         ) : (
-          <a href={item.href} class="inline-flex items-center min-h-[44px] underline underline-offset-2 hover:no-underline">{item.name}</a>
+          <a href={item.href} class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] underline underline-offset-2 hover:no-underline">{item.name}</a>
         )}
       </li>
     ))}
