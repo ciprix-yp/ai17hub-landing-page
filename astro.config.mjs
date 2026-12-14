@@ -3,10 +3,12 @@ import { rename, rmdir } from 'node:fs/promises';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import { unified } from '@astrojs/markdown-remark';
 
 import { ROUTE_KEYS, isDynamicRoute, isLive, pathFor } from './src/i18n/routes.ts';
 import { resolveStage } from './src/lib/site-stage.js';
 import { cmsAdminIntegration } from './scripts/cms-admin-integration.mjs';
+import { MARKDOWN_OPTIONS } from './src/lib/markdown-options.js';
 
 // Etapa (production | preview): PUBLIC_SITE_STAGE explicit, altfel din CF_PAGES_BRANCH (cms-sandbox => preview).
 // O valoare necunoscuta opreste build-ul (fail-closed).
@@ -30,6 +32,15 @@ export default defineConfig({
   // Astro 7 compression drops spaces between words and inline elements
   // (visible in innerText); keep the markup whitespace as authored.
   compressHTML: false,
+  // Markdown din colecții (editat din Decap): fără HTML brut, cu rehype-sanitize ultimul (src/lib/markdown-options.js).
+  // În Astro 7 procesorul implicit e Sätteri, care nu rulează pluginuri rehype; sanitizarea cere procesorul `unified`.
+  markdown: {
+    syntaxHighlight: MARKDOWN_OPTIONS.syntaxHighlight,
+    processor: unified({
+      remarkRehype: MARKDOWN_OPTIONS.remarkRehype,
+      rehypePlugins: MARKDOWN_OPTIONS.rehypePlugins,
+    }),
+  },
   integrations: [
     sitemap({
       // hreflang alternate (xhtml:link) între /… și /en/… ; fără pagini /en/ (EN închis) nu apare nimic.
