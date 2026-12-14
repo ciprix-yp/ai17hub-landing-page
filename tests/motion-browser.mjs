@@ -400,7 +400,10 @@ test('e. pauză apăsată: aparițiile sunt instant (niciun element la jumătate
 
 const TITLES = '[...document.querySelectorAll("[data-reveal-lines]")]';
 /** Titlurile care nu sunt text simplu (împărțite, cu aria-label pus de SplitText) + mășile rămase în DOM. */
-const touchedTitles = `(${TITLES}.filter((t) => t.childElementCount !== 0 || t.hasAttribute('aria-label')).length + document.querySelectorAll('.reveal-line,.reveal-line-mask').length)`;
+// Titlurile cu RichText au copii legitimi (<br>, <em>), deci „atins” = aria-label pus de SplitText sau rânduri/măști în DOM.
+const touchedTitles = `(${TITLES}.filter((t) => t.hasAttribute('aria-label')).length + document.querySelectorAll('.reveal-line,.reveal-line-mask').length)`;
+/** Titluri cu markup bogat (RichText): compararea înălțimii cu o clonă din text simplu nu are sens la ele. */
+const RICH_TITLES = ['spaces-title', 'timeline-title', 'masstudio-title', 'form-title', 'what-is-title'];
 /** Eyebrow-uri cu stil inline de la animație (opacity/transform rămase). */
 const touchedEyebrows = `[...document.querySelectorAll('[data-reveal-eyebrow]')].filter((e) => e.style.opacity !== '' || e.style.transform !== '').length`;
 
@@ -501,7 +504,7 @@ test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca n
       const heights = await evaluate(`(() => {
         const out = [];
         for (const t of ${TITLES}) {
-          if (!t.querySelector('.reveal-line')) continue;
+          if (!t.querySelector('.reveal-line') || ${JSON.stringify(RICH_TITLES)}.includes(t.id)) continue;
           const clone = t.cloneNode(false);
           clone.textContent = t.textContent;
           clone.removeAttribute('id');
