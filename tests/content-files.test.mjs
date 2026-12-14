@@ -29,6 +29,9 @@ function requiredFields(collection) {
 /** Data ca `AAAA-LL-ZZ` (YAML nequotat produce `Date`), restul ca text; identic cu paritatea de la build. */
 const asText = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
 
+/** Început de etichetă HTML, de comentariu, de declarație sau de instrucțiune (`<a`, `</a`, `<!--`, `<?`). */
+const RAW_HTML = /<[a-zA-Z/!?]/;
+
 /** Câmpul cu problema dintr-o eroare zod: calea întreagă, cu puncte (ex. `photos.0.alt`); `(obiectul)` la erori pe obiect. */
 const fieldOf = (issue) => (issue.path.length > 0 ? issue.path.join('.') : '(obiectul)');
 
@@ -62,9 +65,15 @@ export function contentProblems(root) {
         continue;
       }
       const LANG = lang.toUpperCase();
+      const raw = readFileSync(join(root, collection, name), 'utf8');
+      // HTML brut în frontmatter sau în corp: sanitizarea de la randare e a doua linie de apărare, aici se oprește din PR.
+      const html = RAW_HTML.exec(raw);
+      if (html) {
+        problems.push(`${file} — ${LANG} — HTML brut (${JSON.stringify(raw.slice(html.index, html.index + 30))}), interzis în conținut; scrie markdown`);
+      }
       let parsed;
       try {
-        parsed = parseFrontmatter(readFileSync(join(root, collection, name), 'utf8'));
+        parsed = parseFrontmatter(raw);
       } catch (error) {
         problems.push(`${file} — ${LANG} — frontmatter YAML invalid: ${String(error.message).split('\n')[0]}`);
         unreadable.push(`${collection}/${name}`);
@@ -236,4 +245,26 @@ test('câmp gol: „obligatoriu” doar dacă schema îl cere; la unul opțional
   assert.match(text, /packages\/p\.ro\.md — RO — câmpul „price”: câmp obligatoriu, lipsește/);
   assert.match(text, /packages\/p\.en\.md — EN — câmpul „priceMax”: câmp gol \(șterge-l dacă e opțional\)/);
   assert.match(text, /partners\/q\.ro\.md — RO — câmpul „url”: câmp gol \(șterge-l dacă e opțional\)/);
+});
+
+// --- HTML brut în conținut (frontmatter + corp) ------------------------------------------------------------------------------
+
+test('HTML brut în corp sau în frontmatter e prins, cu numele fișierului; markdown-ul obișnuit și `<` izolat trec', () => {
+  const ro = (body, extra = '') => `---\nslug: proba\ntitle: Probă\ndescription: D\n${extra}---\n${body}\n`;
+  const en = ro('Text.').replace('slug: proba', 'slug: proba-en');
+  for (const [nume, body, extra] of [
+    ['script', 'Salut <script>alert(1)</script>', ''],
+    ['iframe', '<iframe src="x"></iframe>', ''],
+    ['atribut on*', '<img src=x onerror=alert(1)>', ''],
+    ['comentariu', 'Text <!-- ascuns -->', ''],
+    ['instrucțiune', '<?php echo 1 ?>', ''],
+    ['etichetă de închidere', 'text </div>', ''],
+    ['în frontmatter', 'Text.', 'summary: "<b>gros</b>"\n'],
+  ]) {
+    const problems = withContent({ 'pages/proba.ro.md': ro(body, extra), 'pages/proba.en.md': en }, contentProblems);
+    assert.ok(problems.some((p) => p.startsWith('src/content/pages/proba.ro.md — RO — HTML brut')), `${nume}: ${problems.join('\n')}`);
+  }
+  const bun = ro('Preț < 100 și > 50; a<3. Un [link](https://exemplu.ro), **bold**, `cod` și autolink-ul <https://exemplu.ro>.');
+  const fara = withContent({ 'pages/proba.ro.md': bun.replace('<https://exemplu.ro>.', 'https://exemplu.ro.'), 'pages/proba.en.md': en }, contentProblems);
+  assert.deepEqual(fara, []);
 });

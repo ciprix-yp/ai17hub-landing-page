@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attrValues, decodeEntities, hasLink, mentionsHost, stripElements, stripHtmlComments } from './html-helpers.mjs';
+import { attrValues, decodeEntities, hasLink, htmlSecurityProblems, mentionsHost, stripElements, stripHtmlComments } from './html-helpers.mjs';
 
 test('stripElements: majuscule, închideri atipice, conținut cu <, neînchis, fără reasamblare', () => {
   const strip = (h) => stripElements(h, ['script', 'style']);
@@ -47,4 +47,26 @@ test('attrValues / hasLink: origine și cale exacte pe URL parsat', () => {
   assert.ok(!hasLink(html, 'href', 'https://wa.me', '/40746123554'));
   assert.ok(!hasLink('<a href="https://evil.example/https://wa.me/40746123553">x</a>', 'href', 'https://wa.me', '/40746123553'));
   assert.ok(!hasLink('<a href="https://wa.me.evil.example/40746123553">x</a>', 'href', 'https://wa.me', '/40746123553'));
+});
+
+test('htmlSecurityProblems: scripturi JSON și /_astro/*.js trec; restul, on*=, javascript:, iframe sunt prinse', () => {
+  const curat =
+    '<script type="application/ld+json">{"a":"javascript:x"}</script><script type="application/json" id="d">{}</script>' +
+    '<script type="module" src="/_astro/Nav.astro_x.Abc-1.js"></script><!-- <iframe onclick="x"> --><a href="/x">ok</a>';
+  assert.deepEqual(htmlSecurityProblems(curat), []);
+  const rau = [
+    ['<script>alert(1)</script>', /<script nepermis/],
+    ['<script type="text/javascript">1</script>', /<script nepermis/],
+    ['<script src="https://rau.example/x.js"></script>', /<script nepermis/],
+    ['<script type="module" src="/_astro/../x.js"></script>', /<script nepermis/],
+    ['<SCRIPT>1</SCRIPT>', /<script nepermis/],
+    ['<img src=x onerror="alert(1)">', /on\*=/],
+    ['<a href="/x"\nONCLICK="1">x</a>', /on\*=/],
+    ['<a href="JaVaScRiPt:alert(1)">x</a>', /javascript:/],
+    ['<iframe src="x"></iframe>', /<iframe/],
+  ];
+  for (const [html, expected] of rau) {
+    const problems = htmlSecurityProblems(html, 'p.html');
+    assert.ok(problems.length > 0 && problems.every((p) => p.startsWith('p.html: ')) && expected.test(problems.join('\n')), `${html} -> ${problems}`);
+  }
 });
