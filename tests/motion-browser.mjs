@@ -981,3 +981,82 @@ test('g3. Acasă la scroll normal: linia de progres ajunge la scaleX 1 și secț
   assert.equal(await evaluate(progressDrawn), true, 'linia de progres după scroll');
   assert.equal(await evaluate(`(${migratedHidden})`), 0, 'secțiuni migrate ascunse după scroll');
 });
+
+// ── Motion v1.1 (T1b): Spații (#spatii) și Jurnal (#jurnal) pe sistemul comun ──
+const SJ = '#spatii, #jurnal';
+const sjHidden = `[...document.querySelectorAll('${SJ.split(', ').map((s) => `${s} [data-reveal],${s} [data-reveal-item],${s} [data-reveal-eyebrow]`).join(',')}')].filter((e) => getComputedStyle(e).opacity !== '1').length`;
+/** Blocurile migrate există (3 + antetul) și nu mai poartă clasele vechi. */
+const sjCount = `[...document.querySelectorAll('#spatii [data-reveal], #jurnal [data-reveal]')].length`;
+
+test('h1. Spații și Jurnal: vizibile la tipărire, cu reduced-motion și fără JS (RO/EN, 390 și 1440)', { timeout: 300_000 }, async () => {
+  const check = async (label) => {
+    for (const path of HOME_PAGES) {
+      for (const [w, h] of HOME_VIEWPORTS) {
+        await open(path, w, h);
+        await sleep(300);
+        const r = await cdp.send('Runtime.evaluate', { expression: `JSON.stringify([${sjCount}, ${sjHidden}, document.querySelectorAll('.reveal-s,.reveal-j').length])`, returnByValue: true });
+        assert.deepEqual(JSON.parse(r.result.value), [6, 0, 0], `${path} @${w}: ${label}`);
+      }
+    }
+  };
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try { await check('tipărire'); } finally { await cdp.send('Emulation.setEmulatedMedia', { media: '' }); }
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try { await check('reduced-motion'); } finally { await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }); }
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try { await check('fără JS'); } finally { await cdp.send('Emulation.setScriptExecutionDisabled', { value: false }); }
+});
+
+test('h2. Spații și Jurnal: cu pauza apăsată înainte de scroll sunt complet vizibile la sosire, fără elemente la jumătate (RO/EN, 390 și 1440)', { timeout: 300_000 }, async () => {
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      await open(path, w, h);
+      await evaluate(`document.getElementById('motion-toggle').click()`);
+      await sleep(100);
+      assert.equal(await evaluate(`document.documentElement.classList.contains('motion-paused')`), true, `${path} @${w}: pauza activă`);
+      for (const id of ['spatii', 'jurnal']) {
+        await evaluate(`document.getElementById('${id}').scrollIntoView()`);
+        await sleep(250);
+        assert.equal(await evaluate(`[...document.querySelectorAll('#${id} [data-reveal],#${id} [data-reveal-item],#${id} [data-reveal-eyebrow]')].filter((e) => e.getBoundingClientRect().top < innerHeight * 0.85 && getComputedStyle(e).opacity !== '1').length`), 0, `${path} @${w} #${id}: elemente din viewport ascunse după pauză`);
+      }
+      const before = await evaluate('window.__motion.midAnimation');
+      await scrollThrough(250, 100);
+      assert.equal((await evaluate('window.__motion.midAnimation')) - before, 0, `${path} @${w}: elemente la jumătate după pauză`);
+    }
+  }
+});
+
+test('h3. Spații și Jurnal la scroll lent: nimic din viewport nu trece prin ascuns, blocurile ajung la 1, CLS ≤ 0,01 (RO/EN, 390 și 1440)', { timeout: 300_000 }, async () => {
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      await open(path, w, h);
+      await sleep(400);
+      assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), true, `${path} @${w}: js-motion`);
+      await scrollThrough(200, 150);
+      const m = await evaluate('window.__motion');
+      assert.deepEqual(m.dips, [], `${path} @${w}: elemente din viewport sub opacity 1 la sosire`);
+      assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
+      assert.equal(await evaluate(`(${sjHidden})`), 0, `${path} @${w}: Spații/Jurnal ascunse după scroll`);
+      assert.ok(m.cls <= 0.01, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+    }
+  }
+});
+
+test('h4. Spații: taburile comută (Supantă, apoi Mansardă, apoi Parter), panoul activ se vede, celelalte sunt ascunse (RO/EN, 390 și 1440)', { timeout: 240_000 }, async () => {
+  const state = `JSON.stringify(['parter', 'supanta', 'mansarda'].map((f) => { const p = document.getElementById('panel-' + f); const cs = getComputedStyle(p); return [f, cs.display !== 'none' && cs.opacity === '1' && p.getBoundingClientRect().height > 0]; }))`;
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      await open(path, w, h);
+      await evaluate(`document.getElementById('spatii').scrollIntoView()`);
+      await sleep(1500);
+      const get = async () => Object.fromEntries(JSON.parse(await evaluate(state)));
+      assert.deepEqual(await get(), { parter: true, supanta: false, mansarda: false }, `${path} @${w}: stare inițială`);
+      for (const [floor, expected] of [['supanta', { parter: false, supanta: true, mansarda: false }], ['mansarda', { parter: false, supanta: false, mansarda: true }], ['parter', { parter: true, supanta: false, mansarda: false }]]) {
+        await evaluate(`document.getElementById('tab-${floor}').click()`);
+        await sleep(600);
+        assert.deepEqual(await get(), expected, `${path} @${w}: după click pe ${floor}`);
+        assert.equal(await evaluate(`document.getElementById('tab-${floor}').getAttribute('aria-selected')`), 'true', `${path} @${w}: aria-selected ${floor}`);
+      }
+    }
+  }
+});

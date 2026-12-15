@@ -27,13 +27,13 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
         {t(lang, 'journal.title')}
       </h2>
       <InfiniteLine width="200px" class="mx-auto mt-5" sync />
-      <p class="reveal-j font-sans text-grey-light mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
+      <p data-reveal data-reveal-y="24" class="font-sans text-grey-light mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
         {t(lang, 'journal.intro')}
       </p>
     </div>
 
     <!-- Slideshow rapid status -->
-    <div class="reveal-j relative mx-auto overflow-hidden" style="max-width: 860px; aspect-ratio: 16/9;">
+    <div data-reveal data-reveal-y="24" class="relative mx-auto overflow-hidden" style="max-width: 860px; aspect-ratio: 16/9;">
       {statusPhotos.map((id, i) => (
         <Image
           src={render(id)}
@@ -70,7 +70,7 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
     </div>
 
     <!-- CTA social -->
-    <div class="mt-10 text-center reveal-j">
+    <div class="mt-10 text-center" data-reveal data-reveal-y="24">
       <p class="font-sans text-grey-light mb-4" style="font-size: 0.9375rem;">
         {t(lang, 'journal.moreOn')}
       </p>
@@ -130,29 +130,5 @@ const statusPhotos = ['status-01', 'status-02', 'status-03', 'status-04', 'statu
       else start();
     });
   }
-
-  // Reveal scroll
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  gsap.registerPlugin(ScrollTrigger);
-
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    gsap.utils.toArray<HTMLElement>('#jurnal .reveal-j').forEach((el) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 24 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.65,
-          ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        }
-      );
-    });
-  } else {
-    document.querySelectorAll<HTMLElement>('#jurnal .reveal-j').forEach((el) => {
-      el.style.opacity = '1';
-    });
-  }
+  // Aparițiile la scroll vin din sistemul comun (data-reveal), nu din acest script.
 </script>

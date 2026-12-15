@@ -154,3 +154,30 @@ test('data-reveal-grow: starea ascunsă doar sub html.js-motion + screen + no-pr
   assert.match(lib, /if \(isPaused\(\)\) \{\s*line\.classList\.add\(REVEALED_CLASS\);\s*return;/);
   assert.match(lib, /clearProps: 'transform'/);
 });
+
+// ── Motion v1.1 (T1b): Spaces și JournalSection pe sistemul comun ──────────────────────────────────────────────────
+test('Spaces și JournalSection: fără GSAP local și fără .reveal-s/.reveal-j; câte 3 blocuri data-reveal cu y 24', () => {
+  for (const f of ['Spaces.astro', 'JournalSection.astro']) {
+    const src = read(f);
+    assert.ok(!/from 'gsap|gsap\.|ScrollTrigger/.test(src), `${f}: GSAP local`);
+    assert.ok(!/\breveal-(?:s|j)\b/.test(src), `${f}: clasă sau selector .reveal-s/.reveal-j`);
+    const tags = [...src.matchAll(/<(?:p|div)\b[^>]*\bdata-reveal(?![-\w])[^>]*>/g)].map((m) => m[0]);
+    assert.equal(tags.length, 3, `${f}: trei blocuri data-reveal (intro, conținut, CTA)`);
+    for (const tag of tags) assert.ok(tag.includes('data-reveal-y="24"'), `${f}: lipsește data-reveal-y="24" pe ${tag}`);
+  }
+});
+
+test('Spaces și JournalSection: elementele cu opacity/display setat de rotator, taburi sau slideshow nu au data-reveal*', () => {
+  const spaces = read('Spaces.astro');
+  const journal = read('JournalSection.astro');
+  const tagsWith = (src, re) => [...src.matchAll(re)].map((m) => m[0]);
+  const owned = [
+    ...tagsWith(spaces, /<div\s+id=\{`panel-[^>]*>/g),
+    ...tagsWith(spaces, /<button\b[^>]*spaces-tab[^>]*>/g),
+    ...tagsWith(spaces, /<Image\b[^>]*floor-slide[^>]*>/g),
+    ...tagsWith(journal, /<Image\b[^>]*journal-slide[^>]*>/g),
+    ...tagsWith(journal, /<span\b[^>]*journal-dot[^>]*>/g),
+  ];
+  assert.ok(owned.length >= 5, 'am găsit elementele păzite');
+  for (const tag of owned) assert.ok(!tag.includes('data-reveal'), `mecanism dublu: ${tag}`);
+});

@@ -21,7 +21,7 @@
 //                               declanșată de părintele ei. Fără JS, la tipărire sau cu reduced-motion linia e desenată.
 //
 // Standardul pentru pagini noi este REVEAL (y 28, 0,65 s, power3.out, start „top 88%”, stagger 0,08 s). FourVerticals îl
-// folosește cu y 36; Spaces și JournalSection (încă pe GSAP local) își păstrează propriile valori.
+// folosește cu y 36; Spaces și JournalSection folosesc data-reveal-y="24" (valorile lor vechi).
 // Starea ascunsă (opacity: 0) se aplică în CSS DOAR sub html.js-motion, pusă de acest script după ce GSAP s-a încărcat,
 // doar pe ecran și fără prefers-reduced-motion: fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează,
 // tot conținutul e vizibil. Elementele deja în viewport la inițializare (sau deasupra lui) rămân vizibile, fără

@@ -20,8 +20,9 @@ Mișcarea site-ului e unitară: aceleași efecte pe Acasă, Evenimente, Incubare
 
 - Starea ascunsă (`opacity: 0`, clip-path) există în CSS doar sub `html.js-motion`, clasă pusă de script după ce GSAP s-a încărcat, doar pe ecran și fără `prefers-reduced-motion`.
 - Fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează: tot conținutul e vizibil, titlurile sunt text simplu, liniile sunt desenate.
-- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare, dar doar pentru sistemul comun (atributele `data-reveal*` și `data-parallax`, citite de `motion-system.ts`). Pe Acasă, `WhatIsAI17`, `MassStudio` și `Timeline1906` (v1.1) sunt pe sistemul comun, deci ascultă pauza; `Spaces` și `JournalSection` mai au GSAP local (clasele `.reveal-s`, `.reveal-j`), care nu ascultă pauza (urmează).
+- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare, dar doar pentru sistemul comun (atributele `data-reveal*` și `data-parallax`, citite de `motion-system.ts`). Pe Acasă, `WhatIsAI17`, `MassStudio`, `Timeline1906`, `Spaces` și `JournalSection` (v1.1) sunt pe sistemul comun, deci ascultă pauza. Au rămas pe GSAP propriu doar `HeroSlideshow` (timeline propriu) și interacțiunile utilizatorului (comutarea taburilor, rotatoarele, slideshow-ul jurnalului cu `setInterval`, care își oprește singur ceasul la pauză).
 - Secțiunile migrate: `WhatIsAI17` (antet E1 + linie sincronizată; paragrafele în cascadă; citatul cu linia-decor ca un singur bloc `data-reveal`), `MassStudio` (paragraful și linkul în cascadă, galeria un bloc `data-reveal`, fără `data-reveal-media`, ca să nu se atingă rotatorul din `BaseLayout`), `Timeline1906` (timeline-ul și citatul `data-reveal`, linia de progres `data-reveal-grow`; fără JS, la tipărire și cu reduced-motion linia e desenată).
+- `Spaces` și `JournalSection` (T1b): antetul E1 neschimbat; paragraful de intro, blocul de conținut și CTA-ul au fiecare `data-reveal data-reveal-y="24"` (valorile vechi, păstrate exact). La `Spaces` blocul de conținut e învelișul exterior al taburilor și panourilor, la `JournalSection` cadrul slideshow-ului 16/9: `opacity`/`display` ale panourilor, taburilor și slide-urilor sunt setate de scripturile lor, deci acele elemente nu primesc `data-reveal*` (un element = un singur mecanism).
 - Elementele deja în viewport la încărcare (sau deasupra lui) rămân vizibile, fără animație: nimic nu dispare ca să reapară.
 
 ## Cum adaugi un efect pe o pagină nouă
@@ -34,7 +35,7 @@ Mișcarea site-ului e unitară: aceleași efecte pe Acasă, Evenimente, Incubare
 ## Reguli
 
 1. LCP și CLS: nimic din primul ecran nu pornește ascuns; imaginea eager nu primește `data-reveal-media`; masca titlurilor nu schimbă înălțimea (verificat în test). CLS sub 0,02 la 390 și 1440 px.
-2. Un element are un singur mecanism. Un titlu cu `data-reveal-lines` nu are `data-reveal` și nu stă în același element cu o clasă locală `.reveal-*`; wrapperul lui nu e animat de un tween local. Secțiunile cu GSAP local (`.reveal-s`, `.reveal-m`, `.reveal-t`, `.reveal-j`, `.reveal-item`) animă doar elementele rămase în afara antetului.
+2. Un element are un singur mecanism. Un titlu cu `data-reveal-lines` nu are `data-reveal` și nu stă în același element cu o clasă locală `.reveal-*`; wrapperul lui nu e animat de un tween local. Pe Acasă nu mai există clase locale `.reveal-*`; orice componentă nouă folosește atributele sistemului comun.
 3. Nimic nu e ascuns fără fallback: orice stare ascunsă vine din CSS sub `html.js-motion`.
 4. Formularele (câmpuri, butoane) nu primesc nicio animație; titlul lor poate primi E1.
 5. Valori noi: întâi în `MOTION`, apoi atributul; textele vin din i18n.
