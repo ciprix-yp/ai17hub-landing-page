@@ -151,6 +151,9 @@ function freePort() {
   });
 }
 
+/** Întârziere (ms) aplicată fișierelor .woff2 de serverul de test; 0 = fără. Folosită de testul de CLS la schimbul de font. */
+let fontDelayMs = 0;
+
 function serve(dir) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -159,7 +162,9 @@ function serve(dir) {
     if (!file.startsWith(dir + sep) && file !== dir) return res.writeHead(403).end();
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
     if (!existsSync(file)) return res.writeHead(404).end('not found');
-    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+    const send = () => res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+    if (fontDelayMs > 0 && file.endsWith('.woff2')) setTimeout(send, fontDelayMs);
+    else send();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
@@ -831,6 +836,22 @@ test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime 
   await sleep(1500);
   const m = await evaluate('window.__motion');
   assert.ok(m.cls <= 0.01, `Acasă @390: CLS la scroll lent ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
+});
+
+test('f8g. fonturile sosesc târziu (1,2 s): schimbul Barlow nu mută pagina (CLS ≤ 0,01) pe Acasă și Evenimente, RO/EN, 390 și 1440', { timeout: 240_000 }, async () => {
+  fontDelayMs = 1200;
+  try {
+    for (const path of ['/', '/en/', '/evenimente/', '/en/events/']) {
+      for (const w of [390, 1440]) {
+        await open(path, w, 900);
+        await sleep(500);
+        const m = await evaluate('window.__motion');
+        assert.ok(m.cls <= 0.01, `${path} @${w}: CLS la schimbul de font ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
+      }
+    }
+  } finally {
+    fontDelayMs = 0;
+  }
 });
 
 test('f8f. focusul dintr-un titlu învelit (link în h2) se păstrează la desfacerea învelișului, fără scroll', { timeout: 120_000 }, async () => {

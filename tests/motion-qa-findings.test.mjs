@@ -38,12 +38,17 @@ test('revealTitle: gardă de idempotență (nu pune mască în mască) și focus
 
 test('rezerva de font pentru Barlow acoperă și Linux (Liberation Sans) și Android (Roboto); toate stivele de font o includ (CLS la schimbul de font)', () => {
   const css = readFileSync(fileURLToPath(new URL('../src/styles/global.css', import.meta.url)), 'utf8');
-  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 400;\s*src: [^;]*local\("Liberation Sans"\)/);
-  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 700;\s*src: [^;]*local\("Liberation Sans Bold"\)/);
+  // Arial (Mac, Windows, iOS): exact ca în baza 8d49faa, fără Liberation în aceeași familie
+  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 400;\s*src: local\("Arial"\);\s*size-adjust: 97\.9%;/);
+  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 600;\s*src: local\("Arial Bold"\), local\("Arial-BoldMT"\);\s*size-adjust: 91\.9%;/);
+  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 700;\s*src: local\("Arial Bold"\), local\("Arial-BoldMT"\);\s*size-adjust: 92\.7%;/);
+  // Linux și Android: familii separate, cu valorile lor
+  assert.match(css, /font-family: "Barlow Fallback Liberation";\s*font-weight: 400;\s*src: local\("Liberation Sans"\)[^;]*;\s*size-adjust: 96\.5%;/);
+  assert.match(css, /font-family: "Barlow Fallback Liberation";\s*font-weight: 700;\s*src: local\("Liberation Sans Bold"\)/);
   assert.match(css, /font-family: "Barlow Fallback Roboto";\s*font-weight: 400;\s*src: local\("Roboto"\)/);
   const stacks = css.match(/"Barlow", "Barlow Fallback"[^;]*;/g) ?? [];
   assert.ok(stacks.length >= 5, `stive de font găsite: ${stacks.length}`);
-  for (const s of stacks) assert.match(s, /"Barlow Fallback", "Barlow Fallback Roboto", Arial/, s);
+  for (const s of stacks) assert.match(s, /"Barlow Fallback", "Barlow Fallback Liberation", "Barlow Fallback Roboto", Arial, sans-serif/, s);
 });
 
 test('masca titlului: fallback hidden înaintea lui clip (Safari < 16), apoi taie doar pe verticală', () => {

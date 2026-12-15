@@ -55,24 +55,44 @@
 @font-face {
   font-family: "Barlow Fallback";
   font-weight: 400;
-  src: local("Arial"), local("Liberation Sans"), local("LiberationSans");
-  size-adjust: 96.5%;
+  src: local("Arial");
+  size-adjust: 97.9%;
 }
 @font-face {
   font-family: "Barlow Fallback";
   font-weight: 600;
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  src: local("Arial Bold"), local("Arial-BoldMT");
   size-adjust: 91.9%;
 }
 @font-face {
   font-family: "Barlow Fallback";
   font-weight: 700;
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  src: local("Arial Bold"), local("Arial-BoldMT");
   size-adjust: 92.7%;
 }
-/* Linux fără Arial are Liberation Sans (aceleași metrici ca Arial, deci aceleași valori), iar Android nu are nici
-   Arial, nici Liberation, ci Roboto (mai îngust: valorile derivate din raportul Roboto / Arial măsurat pe același text).
-   Fără aceste variante, rezerva nu se aplică și schimbul de font mută hero-ul și bara de sus (CLS 0,0138 pe Linux). */
+/* Familii separate pe platformă, fiecare cu valoarea ei: "Barlow Fallback" (Arial: Mac, Windows, iOS) rămâne neschimbat,
+   iar Linux fără Arial (Liberation Sans, aceleași metrici ca Arial) și Android (Roboto, mai îngust) au propriile valori.
+   Fără ele, local("Arial") nu se potrivește, rezerva nu se aplică și schimbul de font mută hero-ul și bara de sus
+   (CLS 0,0138 pe Linux). Valorile Liberation / Roboto sunt măsurate pe textul din hero (Chromium, Linux); nu le
+   folosi pe Arial: raportul ideal depinde de text (Acasă RO 97,9%, Evenimente ~95,1%) și 96,5% mută Evenimentele pe Mac. */
+@font-face {
+  font-family: "Barlow Fallback Liberation";
+  font-weight: 400;
+  src: local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 96.5%;
+}
+@font-face {
+  font-family: "Barlow Fallback Liberation";
+  font-weight: 600;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 91.9%;
+}
+@font-face {
+  font-family: "Barlow Fallback Liberation";
+  font-weight: 700;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 92.7%;
+}
 @font-face {
   font-family: "Barlow Fallback Roboto";
   font-weight: 400;
@@ -103,7 +123,7 @@
   --color-cream: #F5F0E8;
   --color-warm: #FAF7F2;
 
-  --font-sans: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
+  --font-sans: "Barlow", "Barlow Fallback", "Barlow Fallback Liberation", "Barlow Fallback Roboto", Arial, sans-serif;
   --font-editorial: Georgia, "Times New Roman", serif;
 }
 
@@ -139,7 +159,7 @@ section[id] {
   body {
     background-color: #1C1C1C;
     color: #E8DDD0;
-    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Liberation", "Barlow Fallback Roboto", Arial, sans-serif;
     overflow-x: hidden;
   }
 
@@ -200,7 +220,7 @@ section[id] {
     justify-content: center;
     background-color: #00E676;
     color: #1C1C1C;
-    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Liberation", "Barlow Fallback Roboto", Arial, sans-serif;
     font-weight: 700;
     font-size: 0.9375rem;
     letter-spacing: 0.02em;
@@ -222,7 +242,7 @@ section[id] {
     justify-content: center;
     border: 1px solid #00E676;
     color: #00E676;
-    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Liberation", "Barlow Fallback Roboto", Arial, sans-serif;
     font-weight: 600;
     font-size: 0.9375rem;
     padding: 0.875rem 2rem;
@@ -341,7 +361,7 @@ section[id] {
   }
 
   .eyebrow {
-    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Liberation", "Barlow Fallback Roboto", Arial, sans-serif;
     font-weight: 700;
     font-size: 0.75rem;
     letter-spacing: 0.12em;
