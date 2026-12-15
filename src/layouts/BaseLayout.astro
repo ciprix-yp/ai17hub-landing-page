@@ -188,6 +188,9 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
           return pool[Math.floor(Math.random() * pool.length)];
         }
 
+        // Încheie imediat așteptarea de 0,7 s a tranziției în curs (apelat la pauză)
+        let finishNow: (() => void) | null = null;
+
         async function transitionSlot(img: HTMLImageElement): Promise<void> {
           const next = getNextRender();
           // Id-ul ales se rezervă imediat (nu abia la final), ca getNextRender să nu-l mai aleagă în alt slot
@@ -196,7 +199,17 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
           img.style.transition = 'opacity 0.7s ease';
           img.style.opacity = '0';
 
-          await new Promise<void>(r => setTimeout(r, 700));
+          // Pauza globală scurtează așteptarea: tranziția în curs se termină pe loc (imaginea nouă, opacity 1, fără fade)
+          await new Promise<void>(r => {
+            const timeout = setTimeout(done, 700);
+            function done() {
+              clearTimeout(timeout);
+              finishNow = null;
+              if (isPaused()) img.style.transition = 'none';
+              r();
+            }
+            finishNow = done;
+          });
 
           // Preload înainte de swap, cu aceleași srcset/sizes ca imaginea finală (aceeași variantă din cache)
           await new Promise<void>(r => {
@@ -212,6 +225,7 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
           img.src = next.src;
           img.dataset.renderId = next.id;
           slotCurrentRender.set(img, next.id);
+          if (isPaused()) img.style.transition = 'none';
           img.style.opacity = '1';
         }
 
@@ -265,6 +279,8 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
             if (paused) {
               clearTimeout(timer);
               waiting = true;
+              // Fade-ul în curs: imaginea ajunge instant la opacity 0, iar swap-ul și opacity 1 vin fără tranziție
+              finishNow?.();
             } else if (waiting) {
               waiting = false;
               if (!busy) schedule(800);

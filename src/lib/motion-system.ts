@@ -17,9 +17,11 @@
 //                               Un element are un singur mecanism: titlul cu data-reveal-lines nu are și data-reveal.
 //                               Hero-ul (H1, imaginea) nu primește niciun data-reveal*: intră prin `page-enter` (CSS).
 //
+//   data-reveal-grow[="s"]      o linie de progres care crește scaleX 0 -> 1 din stânga (MOTION.grow; "s" = durata în secunde),
+//                               declanșată de părintele ei. Fără JS, la tipărire sau cu reduced-motion linia e desenată.
+//
 // Standardul pentru pagini noi este REVEAL (y 28, 0,65 s, power3.out, start „top 88%”, stagger 0,08 s). FourVerticals îl
-// folosește cu y 36; celelalte secțiuni ale paginii principale (Spaces, Timeline1906, WhatIsAI17, JournalSection,
-// MassStudio) își păstrează propriile valori, scrise local.
+// folosește cu y 36; Spaces și JournalSection folosesc data-reveal-y="24" (valorile lor vechi).
 // Starea ascunsă (opacity: 0) se aplică în CSS DOAR sub html.js-motion, pusă de acest script după ce GSAP s-a încărcat,
 // doar pe ecran și fără prefers-reduced-motion: fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează,
 // tot conținutul e vizibil. Elementele deja în viewport la inițializare (sau deasupra lui) rămân vizibile, fără
@@ -41,17 +43,17 @@ export const REVEAL = {
 } as const;
 
 /**
- * Mișcarea „de brand” (titluri pe rânduri + linia infinită). Easing-ul `expo.out` e echivalentul GSAP al curbei
+ * Mișcarea „de brand” (titluri dintr-o mască + linia infinită). Easing-ul `expo.out` e echivalentul GSAP al curbei
  * cubic-bezier(0.16, 1, 0.3, 1) a site-ului. Linia din hero se desenează din CSS (InfiniteLine.astro: 1,1 s, delay 0,5 s):
  * valorile din `heroLine` trebuie să rămână identice cu cele din CSS (păzite de tests/motion-system.test.mjs).
  */
 export const MOTION = {
   ease: 'expo.out',
-  /** E1: titlul urcă pe rânduri, dintr-o mască (`data-reveal-lines`). */
+  /** E1: titlul urcă, ca bloc, dintr-o mască (`data-reveal-lines`). */
   lines: { yPercent: 120, duration: 0.9, start: 'top 85%' },
-  /** Eyebrow-ul de deasupra titlului: pornește cu `lead` secunde înaintea primului rând. */
+  /** Eyebrow-ul de deasupra titlului: pornește cu `lead` secunde înaintea titlului. */
   eyebrow: { y: 12, duration: 0.6, lead: 0.1 },
-  /** E2: linia de sub titlu pornește la `delay` secunde după primul rând. */
+  /** E2: linia de sub titlu pornește la `delay` secunde după începerea titlului. */
   line: { delay: 0.35, duration: 1.1 },
   /** E2: linia din hero (CSS pur, fără JS). Doar documentare: CSS-ul e sursa de adevăr, valoarea e păzită de test. */
   heroLine: { delay: 0.5, duration: 1.1 },
@@ -65,6 +67,8 @@ export const MOTION = {
   rows: { y: 16, duration: 0.55, stagger: 0.06 },
   /** E5: banda de cifre (`data-reveal-preset="facts"`) și hairline-ul ei (`data-reveal-hairline`). */
   facts: { y: 28, duration: 0.8, stagger: 0.12, hairlineDuration: 1.0 },
+  /** E8: linie de progres care crește scaleX 0 -> 1 din stânga (`data-reveal-grow`, ex. linia timeline-ului 1906). Declanșare pe părintele liniei. */
+  grow: { duration: 1.8, ease: 'power2.inOut', start: 'top 75%' },
   /**
    * E6: parallax discret pe imaginea din hero (`data-parallax` pe cadru). Imaginea are scale static (și în CSS, aceeași
    * valoare) cu originea jos, deci deplasarea în jos cu `yPercent` până la 8 (10% e marja de sus) nu lasă goluri.
@@ -129,7 +133,7 @@ export function initMotion(): void {
   // coregrafia titlului. Aici rămân doar liniile cu desenare proprie la IntersectionObserver (InfiniteLine.astro).
   const lines = Array.from(document.querySelectorAll<HTMLElement>('.infinite-line-wrapper:not([data-line-hero])'));
   const titles = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-lines]'));
-  const hasMediaOrHairline = document.querySelector('[data-reveal-media], [data-reveal-hairline]') !== null;
+  const hasMediaOrHairline = document.querySelector('[data-reveal-media], [data-reveal-hairline], [data-reveal-grow]') !== null;
   const parallaxFrames = Array.from(document.querySelectorAll<HTMLElement>('[data-parallax]'));
   if (lines.length === 0 && titles.length === 0 && singles.length === 0 && !hasMediaOrHairline && parallaxFrames.length === 0 && groups.every((g) => g.items.length === 0)) return;
 
@@ -150,7 +154,8 @@ export function initMotion(): void {
     if (!pending) el.parentElement?.querySelector('[data-reveal-caption]')?.classList.add(REVEALED_CLASS);
     return pending;
   });
-  const pendingHairlines = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-hairline]')).filter((el) => !settled(el));
+  // Hairline-ul (E5) și linia de progres (E8) cresc la fel (scaleX 0 -> 1, din stânga); diferă durata, easing-ul și startul.
+  const pendingHairlines = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-hairline], [data-reveal-grow]')).filter((el) => !settled(el));
 
   gsap.registerPlugin(ScrollTrigger);
   const running = new Set<gsap.core.Animation>();
@@ -209,9 +214,12 @@ export function initMotion(): void {
     });
   });
   pendingHairlines.forEach((line) => {
+    const grows = line.dataset.revealGrow !== undefined;
+    const growSeconds = Number(line.dataset.revealGrow);
+    const growDuration = Number.isFinite(growSeconds) && growSeconds > 0 ? growSeconds : MOTION.grow.duration;
     ScrollTrigger.create({
       trigger: line.parentElement ?? line,
-      start: REVEAL.start,
+      start: grows ? MOTION.grow.start : REVEAL.start,
       once: true,
       onEnter: () => {
         if (isPaused()) {
@@ -223,8 +231,8 @@ export function initMotion(): void {
           { scaleX: 0, transformOrigin: 'left center' },
           {
             scaleX: 1,
-            duration: MOTION.facts.hairlineDuration,
-            ease: MOTION.ease,
+            duration: grows ? growDuration : MOTION.facts.hairlineDuration,
+            ease: grows ? MOTION.grow.ease : MOTION.ease,
             clearProps: 'transform',
             onComplete: () => {
               running.delete(tween);
@@ -309,18 +317,30 @@ function settleHeading({ eyebrow, svg, path }: HeadingParts): void {
   path?.style.removeProperty('stroke-dashoffset');
 }
 
+/** Mutarea nodurilor în DOM face browserul să piardă focusul: dacă era în `title`, îl restaurează, fără scroll. */
+function keepFocus(title: HTMLElement, move: () => void): void {
+  const focused = document.activeElement;
+  move();
+  if (focused instanceof HTMLElement && focused !== document.activeElement && title.contains(focused)) {
+    focused.focus({ preventScroll: true });
+  }
+}
+
 /**
  * E1 + E2: titlul urcă dintr-o mască (fără bibliotecă de split), eyebrow-ul îl precede cu MOTION.eyebrow.lead, linia
  * se desenează la MOTION.line.delay după el. O singură dată, la `top 85%`.
  * - Deja în viewport la inițializare: rămâne text simplu, neatins, fără animație.
  * - Copiii h2-ului se împachetează în două blocuri: o mască (`.reveal-title-mask`, overflow: clip, cu padding/margin
- *   compensate din CSS) și un interior (`.reveal-title-inner`) care pornește sub mască (yPercent) și urcă la 0. Un titlu
- *   pe mai multe rânduri se citește ca o cascadă (rândurile de sus ies primele din marginea măștii).
+ *   compensate din CSS) și un interior (`.reveal-title-inner`) care pornește sub mască (yPercent) și urcă la 0. Titlul urcă
+ *   ca bloc, nu rând cu rând.
+ * - Idempotent: un titlu deja învelit iese din funcție; focusul din titlu se păstrează la înveliș și la desfacere.
  * - Blocurile nu schimbă înălțimea titlului (același line-height, `<br>` ascuns rămâne ascuns), deci fără CLS; la final
  *   înveliș-ul se desface și titlul revine la markup-ul original.
  * - Pauza: coregrafia în curs se termină pe loc (running + progress(1)), una nedeclanșată încă apare instant.
  */
 function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): void {
+  // Idempotent: un titlu deja învelit (apel dublu) nu primește mască în mască.
+  if (title.classList.contains('is-title-masked') || title.querySelector(':scope > .reveal-title-mask')) return;
   const parts = headingParts(title);
   if (alreadyReached(parts.eyebrow ?? title)) {
     settleHeading(parts);
@@ -331,9 +351,11 @@ function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): voi
   mask.className = 'reveal-title-mask';
   const inner = document.createElement('span');
   inner.className = 'reveal-title-inner';
-  inner.append(...Array.from(title.childNodes));
-  mask.append(inner);
-  title.append(mask);
+  keepFocus(title, () => {
+    inner.append(...Array.from(title.childNodes));
+    mask.append(inner);
+    title.append(mask);
+  });
   // flow-root: marginile negative ale măștii nu se mai contopesc cu ale titlului, deci înălțimea titlului rămâne aceeași.
   title.classList.add('is-title-masked');
 
@@ -343,7 +365,7 @@ function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): voi
 
   const finish = (): void => {
     state = 'done';
-    mask.replaceWith(...Array.from(inner.childNodes));
+    keepFocus(title, () => mask.replaceWith(...Array.from(inner.childNodes)));
     title.classList.remove('is-title-masked');
     settleHeading(parts);
   };
@@ -465,10 +487,6 @@ function initAnchorBar(): void {
       list.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
     }
   };
-
-  // Declarat înaintea lui `recompute`: la reload cu pagina derulată, ScrollTrigger cheamă `onToggle` sincron din
-  // `create` (înainte ca `triggers` să fie populat); lista goală face apelul inofensiv, iar `recompute(false)` final
-  // stabilește starea.
 
   // Declarat înaintea lui `recompute`: la reload cu pagina derulată, ScrollTrigger cheamă `onToggle` sincron din
   // `create` (înainte ca `triggers` să fie populat); lista goală face apelul inofensiv, iar `recompute(false)` final

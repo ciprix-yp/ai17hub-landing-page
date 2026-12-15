@@ -75,13 +75,13 @@ const floors = [
         <RichText lang={lang} k="spaces.title" />
       </h2>
       <InfiniteLine width="200px" class="mx-auto mt-5" sync />
-      <p class="reveal-s font-sans text-grey mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
+      <p data-reveal data-reveal-y="24" class="font-sans text-grey mt-4 max-w-lg mx-auto" style="font-size: 1rem; line-height: 1.65;">
         <RichText lang={lang} k="spaces.intro" />
       </p>
     </div>
 
     <!-- Tab navigation -->
-    <div class="reveal-s">
+    <div data-reveal data-reveal-y="24">
       <div
         class="flex gap-0 border-b mb-0"
         style="border-color: rgba(255,255,255,0.1);"
@@ -163,7 +163,7 @@ const floors = [
     </div>
 
     <!-- CTA -->
-    <div class="mt-10 text-center reveal-s">
+    <div class="mt-10 text-center" data-reveal data-reveal-y="24">
       <a href="#aplica" class="btn-outline">
         {t(lang, 'spaces.cta')}
       </a>
@@ -251,29 +251,5 @@ const floors = [
       startFloorRotator(newFloorId);
     });
   });
-
-  // ── Reveal on scroll ─────────────────────────────────────────────────────
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  gsap.registerPlugin(ScrollTrigger);
-
-  if (!reducedMotion) {
-    gsap.utils.toArray<HTMLElement>('#spatii .reveal-s').forEach((el) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 24 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.65,
-          ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        }
-      );
-    });
-  } else {
-    document.querySelectorAll<HTMLElement>('#spatii .reveal-s').forEach((el) => {
-      el.style.opacity = '1';
-    });
-  }
+  // Aparițiile la scroll vin din sistemul comun (data-reveal), nu din acest script.
 </script>

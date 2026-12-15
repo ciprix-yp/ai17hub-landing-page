@@ -43,7 +43,7 @@ test('starea ascunsă a imaginilor, legendelor și hairline-ului există doar su
   assert.ok(m);
   assert.match(m[1], /html\.js-motion \[data-reveal-media\]:not\(\.is-revealed\) \{\s*clip-path: inset\(0 0 100% 0\);/);
   assert.match(m[1], /html\.js-motion \[data-reveal-caption\]:not\(\.is-revealed\)/);
-  assert.match(m[1], /html\.js-motion \[data-reveal-hairline\]:not\(\.is-revealed\) \{\s*transform: scaleX\(0\);/);
+  assert.match(m[1], /html\.js-motion \[data-reveal-hairline\]:not\(\.is-revealed\),\s*html\.js-motion \[data-reveal-grow\]:not\(\.is-revealed\) \{\s*transform: scaleX\(0\);/);
   // Blocul @media print anulează (nu creează) starea ascunsă: selectorii lui sunt permiși, cu transform/clip-path: none.
   const outside = CSS.replace(m[0], '').replace(/@media print \{[\s\S]*?\n\}\n/, '');
   assert.doesNotMatch(outside, /\[data-reveal-(media|caption|hairline)\][^{]*\{/);
