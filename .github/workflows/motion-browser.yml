@@ -1,0 +1,46 @@
+# Test de browser al mișcării (tests/motion-browser.mjs) pe Acasă și Evenimente, în Chrome real.
+# NEOBLIGATORIU: nu e check required în rulesete (le schimbă doar proprietarul repo-ului); dacă pică, jobul pică vizibil.
+# Rulează doar pe `pull_request` (nu `pull_request_target`) și pe push în main. Fără secrete: doar citire.
+# Acțiunile sunt fixate pe SHA (Dependabot le ține la zi).
+name: motion-browser
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motion-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  motion-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # versiunea pnpm se citește din "packageManager" din package.json (12.4.1)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          # Cheia publică de test Cloudflare Turnstile (valoare documentată, nu secret).
+          PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      # Build fără paginile ciornă: testele care au nevoie de ele se sar singure; Acasă, Evenimente și legalele rulează.
+      - run: node --test tests/motion-browser.mjs
+        env:
+          AI17_DIST: dist
+          # Chrome preinstalat pe runner (ubuntu-latest).
+          CHROME_PATH: /usr/bin/google-chrome
+          # Set restrâns (Acasă + Evenimente, un viewport) ca jobul să țină sub ~8 minute.
+          AI17_MOTION_SCOPE: ci
+          # Runner efemer: sandbox-ul Chrome nu pornește pe Ubuntu 24.04 fără user namespaces nerestricționate.
+          AI17_CHROME_NO_SANDBOX: "1"
