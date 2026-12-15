@@ -55,20 +55,41 @@
 @font-face {
   font-family: "Barlow Fallback";
   font-weight: 400;
-  src: local("Arial");
-  size-adjust: 97.9%;
+  src: local("Arial"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 96.5%;
 }
 @font-face {
   font-family: "Barlow Fallback";
   font-weight: 600;
-  src: local("Arial Bold"), local("Arial-BoldMT");
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold");
   size-adjust: 91.9%;
 }
 @font-face {
   font-family: "Barlow Fallback";
   font-weight: 700;
-  src: local("Arial Bold"), local("Arial-BoldMT");
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold");
   size-adjust: 92.7%;
+}
+/* Linux fără Arial are Liberation Sans (aceleași metrici ca Arial, deci aceleași valori), iar Android nu are nici
+   Arial, nici Liberation, ci Roboto (mai îngust: valorile derivate din raportul Roboto / Arial măsurat pe același text).
+   Fără aceste variante, rezerva nu se aplică și schimbul de font mută hero-ul și bara de sus (CLS 0,0138 pe Linux). */
+@font-face {
+  font-family: "Barlow Fallback Roboto";
+  font-weight: 400;
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 97.1%;
+}
+@font-face {
+  font-family: "Barlow Fallback Roboto";
+  font-weight: 600;
+  src: local("Roboto Medium"), local("Roboto-Medium");
+  size-adjust: 97.1%;
+}
+@font-face {
+  font-family: "Barlow Fallback Roboto";
+  font-weight: 700;
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  size-adjust: 98%;
 }
 
 @theme {
@@ -82,7 +103,7 @@
   --color-cream: #F5F0E8;
   --color-warm: #FAF7F2;
 
-  --font-sans: "Barlow", "Barlow Fallback", Arial, sans-serif;
+  --font-sans: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
   --font-editorial: Georgia, "Times New Roman", serif;
 }
 
@@ -118,7 +139,7 @@ section[id] {
   body {
     background-color: #1C1C1C;
     color: #E8DDD0;
-    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
     overflow-x: hidden;
   }
 
@@ -179,7 +200,7 @@ section[id] {
     justify-content: center;
     background-color: #00E676;
     color: #1C1C1C;
-    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
     font-weight: 700;
     font-size: 0.9375rem;
     letter-spacing: 0.02em;
@@ -201,7 +222,7 @@ section[id] {
     justify-content: center;
     border: 1px solid #00E676;
     color: #00E676;
-    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
     font-weight: 600;
     font-size: 0.9375rem;
     padding: 0.875rem 2rem;
@@ -320,7 +341,7 @@ section[id] {
   }
 
   .eyebrow {
-    font-family: "Barlow", "Barlow Fallback", Arial, sans-serif;
+    font-family: "Barlow", "Barlow Fallback", "Barlow Fallback Roboto", Arial, sans-serif;
     font-weight: 700;
     font-size: 0.75rem;
     letter-spacing: 0.12em;

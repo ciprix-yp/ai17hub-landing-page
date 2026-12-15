@@ -36,6 +36,16 @@ test('revealTitle: gardă de idempotență (nu pune mască în mască) și focus
   assert.match(src, /focused\.focus\(\{ preventScroll: true \}\)/);
 });
 
+test('rezerva de font pentru Barlow acoperă și Linux (Liberation Sans) și Android (Roboto); toate stivele de font o includ (CLS la schimbul de font)', () => {
+  const css = readFileSync(fileURLToPath(new URL('../src/styles/global.css', import.meta.url)), 'utf8');
+  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 400;\s*src: [^;]*local\("Liberation Sans"\)/);
+  assert.match(css, /font-family: "Barlow Fallback";\s*font-weight: 700;\s*src: [^;]*local\("Liberation Sans Bold"\)/);
+  assert.match(css, /font-family: "Barlow Fallback Roboto";\s*font-weight: 400;\s*src: local\("Roboto"\)/);
+  const stacks = css.match(/"Barlow", "Barlow Fallback"[^;]*;/g) ?? [];
+  assert.ok(stacks.length >= 5, `stive de font găsite: ${stacks.length}`);
+  for (const s of stacks) assert.match(s, /"Barlow Fallback", "Barlow Fallback Roboto", Arial/, s);
+});
+
 test('masca titlului: fallback hidden înaintea lui clip (Safari < 16), apoi taie doar pe verticală', () => {
   const css = readFileSync(fileURLToPath(new URL('../src/styles/global.css', import.meta.url)), 'utf8');
   const rule = css.match(/\.reveal-title-mask \{([^}]*)\}/)?.[1] ?? '';

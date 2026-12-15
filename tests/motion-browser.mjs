@@ -43,9 +43,12 @@ const VIEWPORTS = CI_SCOPE ? [[1440, 900]] : [
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain' };
 
+/** Sursele shift-urilor de layout (SAMPLER.shifts) pentru mesajele de eșec ale testelor de CLS. */
+const shiftsOf = (m) => JSON.stringify(m.shifts ?? []);
+
 /** Eșantionor injectat înainte de orice script al paginii: la fiecare cadru măsoară opacity-ul elementelor cu apariție și liniile. */
 const SAMPLER = `(() => {
-  const state = { dips: [], regress: [], earlyLines: [], enter: [], titleDips: [], midAnimation: 0, frames: 0, cls: 0, heroMax: 0, heroLast: null };
+  const state = { dips: [], regress: [], earlyLines: [], enter: [], titleDips: [], midAnimation: 0, frames: 0, cls: 0, shifts: [], heroMax: 0, heroLast: null };
   window.__motion = state;
   state.errors = [];
   addEventListener('error', (e) => state.errors.push(String(e.message)));
@@ -54,7 +57,14 @@ const SAMPLER = `(() => {
   const describe = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + String(el.className).slice(0, 40);
   try {
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) if (!e.hadRecentInput) state.cls += e.value;
+      for (const e of list.getEntries()) {
+        if (!e.hadRecentInput) state.cls += e.value;
+        // Diagnostic permanent: sursele fiecărui shift (nod, dreptunghi înainte -> după), ca un eșec în CI să arate ce s-a mutat.
+        if (e.value > 0) {
+          const r = (q) => (q ? [q.x, q.y, q.width, q.height].map((n) => Math.round(n * 10) / 10).join(',') : '?');
+          state.shifts.push({ value: Math.round(e.value * 10000) / 10000, hadRecentInput: e.hadRecentInput, t: Math.round(e.startTime), sources: (e.sources || []).map((s) => (s.node && s.node.nodeType === 1 ? describe(s.node) : String(s.node && s.node.nodeName)) + ' [' + r(s.previousRect) + ' -> ' + r(s.currentRect) + ']') });
+        }
+      }
     }).observe({ type: 'layout-shift', buffered: true });
   } catch { /* fără layout-shift în acest Chrome */ }
   function frame() {
@@ -555,7 +565,7 @@ test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca n
       assert.equal(await evaluate(touchedEyebrows), 0, `${path} @${w}: eyebrow-uri cu stil inline rămas`);
       assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path} @${w}: elemente ascunse după scroll`);
       assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path} @${w}: linii nedesenate după scroll`);
-      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
     }
   }
 });
@@ -657,7 +667,7 @@ test('f7c. E3-E5 la scroll normal: starea ascunsă există înainte, la final to
       assert.equal(broken, 0, `${path} @${w}: imagini lazy neîncărcate sub clip-path`);
       const m = await evaluate('window.__motion');
       assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
-      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
     }
   }
 });
@@ -782,7 +792,7 @@ test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă �
       const end = await evaluate(heroShift);
       assert.ok(end.percent > max - 0.5 && end.percent <= max + 0.01, `${path} @${w}: la final ${JSON.stringify(end)}`);
       const m = await evaluate('window.__motion');
-      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
     }
   }
   await open(DRAFT_PAGES[0], 1440, 900);
@@ -820,7 +830,7 @@ test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime 
   }
   await sleep(1500);
   const m = await evaluate('window.__motion');
-  assert.ok(m.cls <= 0.01, `Acasă @390: CLS la scroll lent ${m.cls.toFixed(4)}`);
+  assert.ok(m.cls <= 0.01, `Acasă @390: CLS la scroll lent ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
 });
 
 test('f8f. focusul dintr-un titlu învelit (link în h2) se păstrează la desfacerea învelișului, fără scroll', { timeout: 120_000 }, async () => {
@@ -1076,7 +1086,7 @@ test('h3. Spații și Jurnal la scroll lent: nimic din viewport nu trece prin as
       assert.deepEqual(m.dips, [], `${path} @${w}: elemente din viewport sub opacity 1 la sosire`);
       assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
       assert.equal(await evaluate(`(${sjHidden})`), 0, `${path} @${w}: Spații/Jurnal ascunse după scroll`);
-      assert.ok(m.cls <= 0.01, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+      assert.ok(m.cls <= 0.01, `${path} @${w}: CLS ${m.cls.toFixed(4)} ${shiftsOf(m)}`);
     }
   }
 });
