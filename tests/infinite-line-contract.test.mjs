@@ -19,10 +19,10 @@ test('InfiniteLine: desenarea o face un IntersectionObserver, nu un ScrollTrigge
 
 test('InfiniteLine: folosita sub titlurile Verticale, Spatii, Jurnal si la formular (fara bara dreapta verde)', () => {
   for (const f of ['FourVerticals.astro', 'Spaces.astro', 'JournalSection.astro']) {
-    assert.match(read(f), /<InfiniteLine width="200px" class="mx-auto mt-5" \/>/, f);
+    assert.match(read(f), /<InfiniteLine width="200px" class="mx-auto mt-5" sync \/>/, f);
   }
   const form = read('CaptureForm.astro');
-  assert.match(form, /<InfiniteLine class="mx-auto mb-4" \/>/);
+  assert.match(form, /<InfiniteLine class="mx-auto mt-4 mb-4" sync \/>/);
   assert.doesNotMatch(form, /h-0\.5 bg-accent/);
   assert.doesNotMatch(form, /section-container pt-14/);
 });

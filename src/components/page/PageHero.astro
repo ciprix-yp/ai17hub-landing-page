@@ -33,7 +33,7 @@ const secondary = ctaSecondary === undefined ? [] : Array.isArray(ctaSecondary) 
       <div class="page-enter hero-enter enter-eyebrow"><Breadcrumbs lang={lang} items={crumbs} /></div>
       <p class="eyebrow text-grey-light page-enter hero-enter enter-eyebrow mt-6 mb-4">{eyebrow}</p>
       <h1 class="page-enter hero-enter enter-title font-editorial text-sand" style="font-size: clamp(2rem, 5.2vw, 3.25rem); max-width: 22ch;">{h1}</h1>
-      <InfiniteLine width="200px" class="page-enter hero-enter enter-title mt-5" />
+      <InfiniteLine width="200px" class="page-enter hero-enter enter-title mt-5" hero />
       <p class="page-enter hero-enter enter-body font-sans text-sand/90 mt-5 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;"><Gaps text={text} /></p>
       {(cta || secondary.length > 0) && (
         <p class="page-enter hero-enter enter-cta mt-8 flex flex-wrap gap-4">
@@ -43,7 +43,7 @@ const secondary = ctaSecondary === undefined ? [] : Array.isArray(ctaSecondary) 
       )}
     </div>
     <div class="lg:col-span-6 page-enter hero-enter enter-body">
-      <MediaFigure lang={lang} media={image} sizes="(min-width: 1024px) 560px, calc(100vw - 48px)" eager ratio="aspect-[4/3]" />
+      <MediaFigure lang={lang} media={image} sizes="(min-width: 1024px) 560px, calc(100vw - 48px)" eager parallax ratio="aspect-[4/3]" />
     </div>
   </div>
 </header>
