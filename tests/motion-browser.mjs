@@ -1060,3 +1060,186 @@ test('h4. Spații: taburile comută (Supantă, apoi Mansardă, apoi Parter), pan
     }
   }
 });
+
+// ── Motion v1.1 (T2): butonul de pauză oprește TOATĂ mișcarea automată de pe Acasă ──
+// Instantaneu al stării vizuale: tot ce e în viewport + rotatoarele, contoarele și liniile din toată pagina
+// (opacity, transform, stroke-dashoffset, clip-path, src/currentSrc la imagini, textul contoarelor) și animațiile
+// Web Animations / tranziții CSS în rulare (fără intrarea textului din hero, `.hero-enter`, care durează sub 3 s).
+const SNAPSHOT = `(() => {
+  const always = '[data-dynamic-img],.floor-slide,.journal-slide,.journal-dot,.hero-slide,.stat-number,#journal-current,.infinite-line-path';
+  const state = [];
+  [...document.querySelectorAll('*')].forEach((el, i) => {
+    const r = el.getBoundingClientRect();
+    const inView = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    if (!inView && !el.matches(always)) return;
+    const cs = getComputedStyle(el);
+    const row = [i, el.tagName, cs.opacity, cs.transform, cs.strokeDashoffset, cs.clipPath];
+    if (el instanceof HTMLImageElement) row.push(el.currentSrc, el.getAttribute('src'));
+    if (el.matches('.stat-number,#journal-current')) row.push(el.textContent);
+    state.push(row.join('|'));
+  });
+  const label = (a) => {
+    const t = a.effect && a.effect.target;
+    return (a.animationName || a.transitionProperty || a.constructor.name) + '@' + (t ? t.tagName + '.' + String(t.className && t.className.baseVal !== undefined ? t.className.baseVal : t.className).slice(0, 40) : '?');
+  };
+  const running = document.getAnimations()
+    .filter((a) => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.hero-enter')))
+    .map(label);
+  return { state, running };
+})()`;
+
+const togglePause = () => evaluate(`document.getElementById('motion-toggle').click()`);
+const pausedAttr = () => evaluate(`document.getElementById('motion-toggle').getAttribute('aria-pressed')`);
+
+/** Stare identică la t0 și după 7 s (mai lung decât rotatoarele de 2,2 / 2,8 / 3,8 / 6 s și un ciclu de slideshow) + zero animații în rulare. */
+async function assertFrozen(label, waitMs = 7000) {
+  const a = await evaluate(SNAPSHOT);
+  assert.deepEqual(a.running, [], `${label}: animații în rulare la t0`);
+  await sleep(waitMs);
+  const b = await evaluate(SNAPSHOT);
+  assert.deepEqual(b.running, [], `${label}: animații în rulare după ${waitMs} ms`);
+  const diff = a.state.filter((row, i) => row !== b.state[i]).slice(0, 5);
+  assert.equal(a.state.length, b.state.length, `${label}: numărul de elemente măsurate s-a schimbat`);
+  assert.deepEqual(diff, [], `${label}: stare vizuală schimbată în pauză`);
+  assert.ok(a.state.length > 50, `${label}: instantaneu prea mic (${a.state.length})`);
+  return a;
+}
+
+test('i1. pauza în mijlocul paginii oprește tot (rotatoare, hero, contoare, linii), iar la reluare mișcarea revine (RO/EN, 390 și 1440)', { timeout: 600_000 }, async () => {
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      const label = `${path} @${w}`;
+      await open(path, w, h);
+      await sleep(2500);
+      await evaluate(`window.scrollTo(0, Math.round(document.documentElement.scrollHeight / 2))`);
+      await sleep(2500);
+      await togglePause();
+      assert.equal(await pausedAttr(), 'true', `${label}: aria-pressed după click`);
+      await sleep(250);
+      const paused = await assertFrozen(label);
+      // Discriminare: fără pauză, aceeași pagină se schimbă (rotatoarele avansează), deci testul nu trece degeaba.
+      await togglePause();
+      assert.equal(await pausedAttr(), 'false', `${label}: aria-pressed după reluare`);
+      await sleep(7000);
+      const resumed = await evaluate(SNAPSHOT);
+      assert.notDeepEqual(resumed.state, paused.state, `${label}: după reluare nimic nu s-a mișcat (testul nu discriminează)`);
+    }
+  }
+});
+
+test('i2. pauza apăsată sus, în mijlocul unui crossfade din hero, îngheață slideshow-ul (RO/EN, 390 și 1440)', { timeout: 600_000 }, async () => {
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      const label = `${path} @${w}`;
+      await open(path, w, h);
+      // Așteaptă un slide între 0,15 și 0,85 (crossfade-ul de 1,4 s) și apasă pauza chiar atunci.
+      const caught = await evaluate(`new Promise((resolve) => {
+        let n = 0;
+        const step = () => {
+          const mid = [...document.querySelectorAll('.hero-slide')].some((s) => { const o = Number(getComputedStyle(s).opacity); return o > 0.15 && o < 0.85; });
+          if (mid) { document.getElementById('motion-toggle').click(); resolve(true); return; }
+          if (++n > 1200) { resolve(false); return; }
+          requestAnimationFrame(step);
+        };
+        step();
+      })`);
+      assert.equal(caught, true, `${label}: nu a apărut niciun crossfade în hero în 20 s`);
+      await sleep(250);
+      await assertFrozen(label);
+    }
+  }
+});
+
+test('i3. pauza apăsată în mijlocul unei apariții: elementul ajunge la 1 instant și rămâne, tot ce e în viewport e îngheț (RO/EN, 390 și 1440)', { timeout: 600_000 }, async () => {
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      const label = `${path} @${w}`;
+      await open(path, w, h);
+      await sleep(1500);
+      const caught = await evaluate(`new Promise((resolve) => {
+        let n = 0;
+        const step = () => {
+          const mid = [...document.querySelectorAll('${ALL_REVEAL}')].find((e) => {
+            const o = Number(getComputedStyle(e).opacity);
+            const r = e.getBoundingClientRect();
+            return o > 0.1 && o < 0.9 && r.bottom > 0 && r.top < innerHeight;
+          });
+          if (mid) {
+            mid.setAttribute('data-test-mid', '');
+            document.getElementById('motion-toggle').click();
+            resolve(mid.tagName + '.' + String(mid.className).slice(0, 40));
+            return;
+          }
+          if (++n > 900) { resolve(null); return; }
+          window.scrollBy(0, 14);
+          requestAnimationFrame(step);
+        };
+        step();
+      })`);
+      assert.notEqual(caught, null, `${label}: nu a fost prins niciun element la jumătatea unei apariții`);
+      // Derularea de mai sus (interacțiunea utilizatorului) a pornit tranziții UI ale NavBar (0,35 s și 0,8 s), care nu țin de pauză.
+      await sleep(250);
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-test-mid]')).opacity`), '1', `${label}: ${caught} nu a ajuns la opacity 1 după pauză`);
+      assert.equal(await evaluate(`[...document.querySelectorAll('${ALL_REVEAL}')].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && getComputedStyle(e).opacity !== '1'; }).length`), 0, `${label}: elemente din viewport sub opacity 1 după pauză`);
+      await sleep(1000);
+      await assertFrozen(label);
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-test-mid]')).opacity`), '1', `${label}: ${caught} a revenit sub 1`);
+    }
+  }
+});
+
+test('i4. contoarele StatsBar: pauza în mijlocul numărătorii sare la valoarea finală; pauza activă la sosire nu numără; reduced-motion și fără JS au valoarea finală în HTML (RO/EN, 390 și 1440)', { timeout: 600_000 }, async () => {
+  const counters = `[...document.querySelectorAll('.stat-number')].map((n) => n.textContent)`;
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      const label = `${path} @${w}`;
+      // 1. Valorile finale = HTML-ul randat pe server (nimic nu le-a atins încă).
+      await open(path, w, h);
+      const finals = await evaluate(counters);
+      assert.equal(finals.length, 6, `${label}: 6 contoare`);
+      assert.ok(finals.every((t) => /\d/.test(t) && t.trim() !== '0'), `${label}: valori finale în HTML: ${finals.join(',')}`);
+      // 2. Pauză în mijlocul numărătorii.
+      const caught = await evaluate(`new Promise((resolve) => {
+        const nums = [...document.querySelectorAll('.stat-number:not([data-fixed])')];
+        const finals = nums.map((n) => n.textContent);
+        nums[0].scrollIntoView({ block: 'center' });
+        let n = 0;
+        const step = () => {
+          if (nums.some((el, i) => el.textContent !== finals[i])) { document.getElementById('motion-toggle').click(); resolve(true); return; }
+          if (++n > 300) { resolve(false); return; }
+          requestAnimationFrame(step);
+        };
+        step();
+      })`);
+      assert.equal(caught, true, `${label}: numărătoarea nu a pornit la derulare (testul nu discriminează)`);
+      await sleep(100);
+      assert.deepEqual(await evaluate(counters), finals, `${label}: contoarele nu au sărit la valoarea finală după pauză`);
+      await sleep(2500);
+      assert.deepEqual(await evaluate(counters), finals, `${label}: contoarele s-au mișcat după pauză`);
+      // 3. Pauză activă înainte de sosire: fără numărătoare, direct valoarea finală.
+      await open(path, w, h);
+      await togglePause();
+      await sleep(100);
+      await evaluate(`document.querySelector('.stat-number').scrollIntoView({ block: 'center' })`);
+      const seen = [];
+      for (let k = 0; k < 8; k++) { seen.push(JSON.stringify(await evaluate(counters))); await sleep(250); }
+      assert.deepEqual([...new Set(seen)], [JSON.stringify(finals)], `${label}: contoare modificate cu pauza activă la sosire`);
+    }
+  }
+  // 4. Reduced-motion și fără JS: valoarea finală e deja în HTML, nu se numără.
+  for (const path of HOME_PAGES) {
+    const label = `${path} @1440`;
+    await open(path, 1440, 900);
+    const finals = await evaluate(counters);
+    const check = async (kind) => {
+      await open(path, 1440, 900);
+      await evaluate(`document.querySelector('.stat-number').scrollIntoView({ block: 'center' })`);
+      await sleep(2200);
+      assert.deepEqual(await evaluate(counters), finals, `${label}: ${kind}`);
+    };
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    try { await check('reduced-motion'); } finally { await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }); }
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+    try { await check('fără JS'); } finally { await cdp.send('Emulation.setScriptExecutionDisabled', { value: false }); }
+  }
+});

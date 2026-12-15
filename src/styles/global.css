@@ -150,6 +150,16 @@ section[id] {
     animation-play-state: paused !important;
   }
 
+  /* Rotatoarele automate (imaginile din MassStudio, etajele din Spații, slide-urile și punctele din Jurnal) au fade-ul
+     în `style` inline: pe pauză tranziția în curs se anulează și elementul sare la valoarea finală (nu rămâne la jumătate).
+     Taburile și celelalte tranziții de interacțiune nu intră aici. */
+  html.motion-paused [data-dynamic-img],
+  html.motion-paused .floor-slide,
+  html.motion-paused .journal-slide,
+  html.motion-paused .journal-dot {
+    transition: none !important;
+  }
+
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
     *,

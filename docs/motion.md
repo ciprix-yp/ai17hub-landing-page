@@ -20,10 +20,34 @@ Mișcarea site-ului e unitară: aceleași efecte pe Acasă, Evenimente, Incubare
 
 - Starea ascunsă (`opacity: 0`, clip-path) există în CSS doar sub `html.js-motion`, clasă pusă de script după ce GSAP s-a încărcat, doar pe ecran și fără `prefers-reduced-motion`.
 - Fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează: tot conținutul e vizibil, titlurile sunt text simplu, liniile sunt desenate.
-- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare, dar doar pentru sistemul comun (atributele `data-reveal*` și `data-parallax`, citite de `motion-system.ts`). Pe Acasă, `WhatIsAI17`, `MassStudio`, `Timeline1906`, `Spaces` și `JournalSection` (v1.1) sunt pe sistemul comun, deci ascultă pauza. Au rămas pe GSAP propriu doar `HeroSlideshow` (timeline propriu) și interacțiunile utilizatorului (comutarea taburilor, rotatoarele, slideshow-ul jurnalului cu `setInterval`, care își oprește singur ceasul la pauză).
+- Pauza globală: vezi secțiunea „Pauza” de mai jos.
 - Secțiunile migrate: `WhatIsAI17` (antet E1 + linie sincronizată; paragrafele în cascadă; citatul cu linia-decor ca un singur bloc `data-reveal`), `MassStudio` (paragraful și linkul în cascadă, galeria un bloc `data-reveal`, fără `data-reveal-media`, ca să nu se atingă rotatorul din `BaseLayout`), `Timeline1906` (timeline-ul și citatul `data-reveal`, linia de progres `data-reveal-grow`; fără JS, la tipărire și cu reduced-motion linia e desenată).
 - `Spaces` și `JournalSection` (T1b): antetul E1 neschimbat; paragraful de intro, blocul de conținut și CTA-ul au fiecare `data-reveal data-reveal-y="24"` (valorile vechi, păstrate exact). La `Spaces` blocul de conținut e învelișul exterior al taburilor și panourilor, la `JournalSection` cadrul slideshow-ului 16/9: `opacity`/`display` ale panourilor, taburilor și slide-urilor sunt setate de scripturile lor, deci acele elemente nu primesc `data-reveal*` (un element = un singur mecanism).
 - Elementele deja în viewport la încărcare (sau deasupra lui) rămân vizibile, fără animație: nimic nu dispare ca să reapară.
+
+## Pauza
+
+Decizia: butonul de pauză (`#motion-toggle`, `MotionToggle.astro`) și `prefers-reduced-motion` opresc toată mișcarea automată. Starea stă în `src/lib/motion-pause.js` (`isPaused`, `onMotionPause`, clasa `html.motion-paused`); nu se păstrează la reîncărcare. Cu pauza, aparițiile și numărătorile în curs ajung instant la starea finală (nu rămân la jumătate), iar rotatoarele și slideshow-urile îngheață pe loc, fără să-și piardă poziția.
+
+Mișcările automate de pe Acasă (`/` și `/en/`):
+
+| Mișcare | Fișier | La pauză |
+|---|---|---|
+| Apariții `data-reveal*`, titluri E1, linii sincronizate, imagini E3, rânduri E4, cifre E5, linia de progres E8 | `src/lib/motion-system.ts` | cele în curs ajung instant la final, cele viitoare apar direct întregi |
+| Parallax hero (`data-parallax`, doar pe `PageHero`) | `src/lib/motion-system.ts` | oprit, imaginea revine la poziția de repaus |
+| Intrarea textului din hero (`.hero-enter`, CSS, sub 3 s, o singură rulare) | `HeroSlideshow.astro` | exclusă din regula de pauză, ca să nu rămână text invizibil; se termină singură |
+| Indicatorul „derulează” din hero (`scrollPulse`, CSS infinit) | `HeroSlideshow.astro`, regula din `global.css` | `animation-play-state: paused` |
+| Slideshow-ul din hero (timeline GSAP, Ken Burns + crossfade) | `HeroSlideshow.astro`, `src/lib/hero-slideshow.js` | timeline-ul se oprește unde e (`createSlideGate`) |
+| Linia infinită din hero (`lineDraw`, CSS) și celelalte linii (tranziție la IntersectionObserver) | `InfiniteLine.astro` | animația și tranziția se anulează, linia apare desenată |
+| Contoarele din `StatsBar` (numărătoare rAF, pornită la IntersectionObserver 60 %) | `StatsBar.astro` | numărătoarea în curs sare la valoarea finală; dacă pauza e activă la sosire, rămâne direct valoarea finală. Cu reduced-motion sau fără JS valoarea finală e deja în HTML |
+| Rotatorul de imagini randate (`data-dynamic-img`, 2,8 s între tranziții) | `BaseLayout.astro` | nu mai programează tick-uri; tranziția în curs se termină pe loc; la reluare repornește după 0,8 s |
+| Rotatorul de etaje din Spații (3,8 s) | `Spaces.astro`, `src/lib/floor-rotator.js` | ceasul se oprește, indexul se păstrează |
+| Slideshow-ul din Jurnal (2,2 s, slide-uri și puncte) | `JournalSection.astro` | `setInterval` oprit, indexul se păstrează |
+| Fade-urile rotatoarelor de mai sus (`transition` inline pe `[data-dynamic-img]`, `.floor-slide`, `.journal-slide`, `.journal-dot`) | `global.css` (`html.motion-paused`) | `transition: none !important`: o tranziție în curs sare la valoarea finală |
+
+În afara pauzei rămân interacțiunile utilizatorului, care nu sunt mișcare automată: click pe tab (Spații), hover și focus, tranziția de afișare/ascundere a `NavBar` și a butonului WhatsApp la derulare, liniile din `NavBar` la derulare, scroll-ul Lenis și ancorele. Ele se opresc doar cât timp utilizatorul nu face nimic.
+
+Testul `tests/motion-browser.mjs` (grupul `i`) dovedește pauza în Chromium (RO și EN, 390 și 1440 px): `i1` apasă pauza la mijlocul paginii, `i2` în mijlocul unui crossfade din hero, `i3` în mijlocul unei apariții, `i4` în mijlocul unei numărători de contor sau cu pauza activă înainte de sosire. Fiecare eșantionează la t0 și după 7 s opacity, transform, `stroke-dashoffset`, `clip-path`, `src`/`currentSrc` și textul contoarelor pentru tot ce e în viewport și pentru rotatoare, cere stare identică și zero animații Web Animations în rulare (fără `.hero-enter`); `i1` reia apoi mișcarea și cere schimbarea stării, ca testul să nu treacă degeaba.
 
 ## Cum adaugi un efect pe o pagină nouă
 
