@@ -1,6 +1,7 @@
 ---
 // Titlu de secțiune: eyebrow (opțional, gri, nu verde: verdele rămâne pe acțiuni și pe linia infinită), H2 Georgia,
-// linia infinită dedesubt. `cream` = text ink pe fundal crem. Apare la scroll prin sistemul comun de mișcare.
+// linia infinită dedesubt. `cream` = text ink pe fundal crem. Apare la scroll prin sistemul comun de mișcare: titlul pe
+// rânduri (data-reveal-lines), eyebrow-ul separat, linia sincronizată cu titlul (motion-system.ts).
 import InfiniteLine from '../InfiniteLine.astro';
 
 interface Props {
@@ -13,8 +14,8 @@ interface Props {
 const { eyebrow, title, id, cream = false } = Astro.props;
 ---
 
-<div data-reveal data-reveal-y="24" class="mb-8 md:mb-12">
-  {eyebrow && <p class={`eyebrow mb-3 ${cream ? 'text-[#595959]' : 'text-grey-light'}`}>{eyebrow}</p>}
-  <h2 id={id} class={`font-editorial ${cream ? 'text-ink' : 'text-sand'}`} style="font-size: clamp(1.625rem, 4vw, 2.5rem); max-width: 28ch;">{title}</h2>
-  <InfiniteLine width="160px" class="mt-3" />
+<div class="mb-8 md:mb-12">
+  {eyebrow && <p data-reveal-eyebrow class={`eyebrow mb-3 ${cream ? 'text-[#595959]' : 'text-grey-light'}`}>{eyebrow}</p>}
+  <h2 id={id} data-reveal-lines class={`font-editorial ${cream ? 'text-ink' : 'text-sand'}`} style="font-size: clamp(1.625rem, 4vw, 2.5rem); max-width: 28ch;">{title}</h2>
+  <InfiniteLine width="160px" class="mt-3" sync />
 </div>

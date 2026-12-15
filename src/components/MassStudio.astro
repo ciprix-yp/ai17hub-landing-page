@@ -2,6 +2,7 @@
 import { Image, getImage } from 'astro:assets';
 import { render } from '../lib/renders';
 import RichText from './RichText.astro';
+import InfiniteLine from './InfiniteLine.astro';
 import { t, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -38,15 +39,20 @@ const manifest = await Promise.all(
     <div class="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
 
       <!-- Text -->
-      <div class="reveal-m">
-        <p class="eyebrow mb-6">{t(lang, 'team.eyebrow')}</p>
-        <h2
-          id="masstudio-title"
-          class="font-editorial text-sand mb-6"
-          style="font-size: clamp(1.75rem, 3.5vw, 2.5rem); line-height: 1.2;"
-        >
-          <RichText lang={lang} k="team.title" />
-        </h2>
+      <div>
+        <div class="mb-6">
+          <p class="eyebrow mb-6" data-reveal-eyebrow>{t(lang, 'team.eyebrow')}</p>
+          <h2
+            id="masstudio-title"
+            class="font-editorial text-sand"
+            data-reveal-lines
+            style="font-size: clamp(1.75rem, 3.5vw, 2.5rem); line-height: 1.2;"
+          >
+            <RichText lang={lang} k="team.title" />
+          </h2>
+          <InfiniteLine width="160px" class="mt-4" sync />
+        </div>
+        <div class="reveal-m">
         <p class="font-sans text-grey mb-8" style="font-size: 1rem; line-height: 1.75;">
           {t(lang, 'team.body')}
         </p>
@@ -59,6 +65,7 @@ const manifest = await Promise.all(
         >
           {t(lang, 'team.link')}
         </a>
+        </div>
       </div>
 
       <!-- Galerie 2×2 -->

@@ -67,6 +67,7 @@ const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.p
     <ul class={`grid gap-3 mt-6 ${portraitSingle ? 'grid-cols-1 sm:max-w-sm' : gridCols[photoCount]}`} aria-label={tf(lang, 'events.photosAria', { title: data.title })}>
       {data.photos.map((photo) => (
         <li>
+          <div class="overflow-hidden" data-reveal-media>
           {portraitSingle ? (
             <Image
               src={photo.image}
@@ -96,6 +97,7 @@ const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.p
               class="w-full h-auto aspect-[4/3] object-cover"
             />
           )}
+          </div>
         </li>
       ))}
     </ul>

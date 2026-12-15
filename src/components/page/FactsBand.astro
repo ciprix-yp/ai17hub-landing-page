@@ -12,10 +12,12 @@ interface Props {
 const { lang, facts } = Astro.props;
 ---
 
-<section class="bg-charcoal py-10 md:py-14" aria-label={t(lang, 'page.factsAria')}>
-  <ul class="section-container grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 list-none my-0">
+<section class="relative bg-charcoal py-10 md:py-14" aria-label={t(lang, 'page.factsAria')}>
+  <!-- Hairline pe marginea de sus a benzii: crește de la stânga la dreapta odată cu banda (E5). -->
+  <div data-reveal-hairline aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-white/15"></div>
+  <ul class="section-container grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 list-none my-0" data-reveal-stagger data-reveal-preset="facts">
     {facts.map((fact) => (
-      <li data-reveal data-reveal-y="20">
+      <li>
         <p class="font-editorial text-sand m-0" style="font-size: clamp(1.5rem, 4.4vw, 2.25rem); line-height: 1.1;"><Gaps text={fact.value} /></p>
         <p class="font-sans text-grey-light mt-2" style="font-size: 0.9375rem; line-height: 1.45;"><Gaps text={fact.label} /></p>
       </li>

@@ -44,9 +44,11 @@ const stats = [
 ];
 ---
 
-<section class="bg-charcoal py-12 md:py-16" aria-label={t(lang, 'stats.sectionAria')}>
+<section class="relative bg-charcoal py-12 md:py-16" aria-label={t(lang, 'stats.sectionAria')}>
+  <!-- Hairline pe marginea de sus: crește de la stânga la dreapta odată cu banda (E5, ca în FactsBand). -->
+  <div data-reveal-hairline aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-white/15"></div>
   <div class="section-container">
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-8" role="list">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-8" role="list" data-reveal-stagger data-reveal-preset="facts">
       {stats.map((stat, i) => (
         <div class="stat-item text-center" role="listitem">
           <div
