@@ -34,7 +34,7 @@ const events = [
     </div>
 
     <!-- Timeline desktop: orizontal / mobile: vertical -->
-    <div class="reveal-t">
+    <div data-reveal>
 
       <!-- Desktop horizontal timeline -->
       <div class="hidden md:block relative">
@@ -43,7 +43,7 @@ const events = [
           <div
             id="timeline-progress"
             class="h-full bg-accent origin-left"
-            style="transform: scaleX(0); transition: none;"
+            data-reveal-grow
           ></div>
         </div>
 
@@ -107,7 +107,7 @@ const events = [
     </div>
 
     <!-- Citat fondator -->
-    <div class="reveal-t mt-14 max-w-2xl mx-auto">
+    <div class="mt-14 max-w-2xl mx-auto" data-reveal>
       <blockquote
         class="font-sans text-sand pl-6"
         style="border-left: 4px solid #00E676; font-size: 1rem; line-height: 1.75; font-style: italic;"
@@ -121,50 +121,3 @@ const events = [
 
   </div>
 </section>
-
-<script>
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-  gsap.registerPlugin(ScrollTrigger);
-
-  const prefersReducedMotion = window.matchMedia(
-    '(prefers-reduced-motion: reduce)'
-  ).matches;
-
-  if (!prefersReducedMotion) {
-    // Animează progresul liniei timeline
-    const progress = document.getElementById('timeline-progress');
-    if (progress) {
-      gsap.to(progress, {
-        scaleX: 1,
-        duration: 1.8,
-        ease: 'power2.inOut',
-        scrollTrigger: {
-          trigger: '#poveste .timeline-track',
-          start: 'top 75%',
-          once: true,
-        },
-      });
-    }
-
-    // Reveal items
-    gsap.utils.toArray<HTMLElement>('#poveste .reveal-t').forEach((el) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 24 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.65,
-          ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        }
-      );
-    });
-  } else {
-    document.querySelectorAll<HTMLElement>('#poveste .reveal-t').forEach((el) => {
-      el.style.opacity = '1';
-    });
-  }
-</script>

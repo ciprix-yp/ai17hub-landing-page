@@ -294,7 +294,7 @@ test('pauza: coregrafiile de titlu în curs intră în `running` (progress(1) la
   // declanșare sub pauză: finish() direct, fără timeline
   assert.match(LIB, /if \(isPaused\(\)\) \{\s*finish\(\);\s*return;\s*\}/);
   // la final titlul revine la text simplu (fără mască rămasă)
-  assert.match(LIB, /state = 'done';\s*mask\.replaceWith\(/);
+  assert.match(LIB, /state = 'done';\s*keepFocus\(title, \(\) => mask\.replaceWith\(/);
 });
 
 test('hero-ul nu primește data-reveal*: H1, imaginea și linia intră prin page-enter / CSS', () => {

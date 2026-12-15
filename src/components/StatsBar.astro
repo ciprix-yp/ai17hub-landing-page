@@ -76,20 +76,42 @@ const stats = [
 </section>
 
 <script>
+  import { isPaused, onMotionPause } from '../lib/motion-pause.js';
+
   const prefersReducedMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
   ).matches;
 
+  // Cu reduced-motion sau fără JS valoarea finală e deja în HTML (randată pe server) și nu se atinge.
   if (!prefersReducedMotion) {
     const numbers = document.querySelectorAll<HTMLElement>('.stat-number:not([data-fixed])');
+
+    // Numărătorile în curs: la pauza globală sar instant la valoarea finală (textul din HTML) și se opresc.
+    const running = new Map<HTMLElement, { frame: number; final: string }>();
+    onMotionPause((paused) => {
+      if (!paused) return;
+      running.forEach((run, el) => {
+        cancelAnimationFrame(run.frame);
+        el.textContent = run.final;
+      });
+      running.clear();
+    });
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           observer.unobserve(entry.target);
+          // Pauza deja activă la sosire: valoarea finală din HTML rămâne, fără numărătoare.
+          if (isPaused()) return;
 
           const el = entry.target as HTMLElement;
+          const run = { frame: 0, final: el.textContent ?? '' };
+          running.set(el, run);
+          const next = (tick: (now: number) => void, done: boolean): void => {
+            if (done) running.delete(el);
+            else run.frame = requestAnimationFrame(tick);
+          };
           const target = parseInt(el.dataset.value ?? '0', 10);
           const suffix = el.dataset.suffix ?? '';
           const format = el.dataset.format ?? '';
@@ -119,9 +141,9 @@ const stats = [
                 el.textContent = `${prefix}${value}${suffix}`;
               }
 
-              if (progress < 1) requestAnimationFrame(tick);
+              next(tick, progress >= 1);
             }
-            requestAnimationFrame(tick);
+            run.frame = requestAnimationFrame(tick);
           } else {
             const duration = 1200;
             const startTime = performance.now();
@@ -132,9 +154,9 @@ const stats = [
               const eased = 1 - Math.pow(1 - progress, 3);
               const value = Math.floor(eased * target);
               el.textContent = `${prefix}${grouped(value)}${suffix}`;
-              if (progress < 1) requestAnimationFrame(tick);
+              next(tick, progress >= 1);
             }
-            requestAnimationFrame(tick);
+            run.frame = requestAnimationFrame(tick);
           }
         });
       },
