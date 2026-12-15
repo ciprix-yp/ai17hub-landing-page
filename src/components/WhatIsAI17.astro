@@ -14,35 +14,41 @@ const { lang = 'ro' } = Astro.props;
   <div class="section-container">
     <div class="max-w-3xl mx-auto text-center">
 
-      <!-- Eyebrow -->
-      <p class="eyebrow reveal-item mb-6">{t(lang, 'project.eyebrow')}</p>
-
-      <!-- H2 -->
-      <h2
-        id="what-is-title"
-        class="font-editorial text-sand reveal-item mb-10"
-        style="font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.15;"
-      >
-        <RichText lang={lang} k="project.title" />
-      </h2>
+      <!-- Antet: eyebrow + H2 (E1) + linia sincronizată, în același bloc -->
+      <div class="mb-10">
+        <p class="eyebrow mb-6" data-reveal-eyebrow>{t(lang, 'project.eyebrow')}</p>
+        <h2
+          id="what-is-title"
+          class="font-editorial text-sand"
+          data-reveal-lines
+          style="font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.15;"
+        >
+          <RichText lang={lang} k="project.title" />
+        </h2>
+        <InfiniteLine width="200px" class="mx-auto mt-5" sync />
+      </div>
 
       <!-- Paragrafe -->
-      <p
-        class="font-sans text-sand reveal-item mb-6"
-        style="font-size: 1.0625rem; line-height: 1.75; max-width: 680px; margin-left: auto; margin-right: auto;"
-      >
-        {t(lang, 'project.body1')}
-      </p>
+      <div data-reveal-stagger>
+        <p
+          class="font-sans text-sand mb-6"
+          data-reveal-item
+          style="font-size: 1.0625rem; line-height: 1.75; max-width: 680px; margin-left: auto; margin-right: auto;"
+        >
+          {t(lang, 'project.body1')}
+        </p>
 
-      <p
-        class="font-sans text-sand reveal-item mb-14"
-        style="font-size: 1.0625rem; line-height: 1.75; max-width: 680px; margin-left: auto; margin-right: auto;"
-      >
-        {t(lang, 'project.body2')}
-      </p>
+        <p
+          class="font-sans text-sand mb-14"
+          data-reveal-item
+          style="font-size: 1.0625rem; line-height: 1.75; max-width: 680px; margin-left: auto; margin-right: auto;"
+        >
+          {t(lang, 'project.body2')}
+        </p>
+      </div>
 
-      <!-- Linia infinită + Pull quote -->
-      <div class="reveal-item flex flex-col items-center">
+      <!-- Linia infinită (decor, apare odată cu citatul) + Pull quote -->
+      <div data-reveal class="flex flex-col items-center">
         <InfiniteLine width="240px" class="mb-8" />
 
         <blockquote class="font-editorial text-sand italic max-w-xl" style="font-size: clamp(1.2rem, 2.5vw, 1.625rem); line-height: 1.5;">
@@ -53,35 +59,3 @@ const { lang = 'ro' } = Astro.props;
     </div>
   </div>
 </section>
-
-<script>
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-  gsap.registerPlugin(ScrollTrigger);
-
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    gsap.utils.toArray<HTMLElement>('#proiect .reveal-item').forEach((el, i) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 28 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: 'power3.out',
-          delay: i * 0.08,
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 85%',
-            once: true,
-          },
-        }
-      );
-    });
-  } else {
-    document.querySelectorAll<HTMLElement>('#proiect .reveal-item').forEach((el) => {
-      el.style.opacity = '1';
-    });
-  }
-</script>

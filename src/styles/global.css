@@ -386,7 +386,8 @@ section[id] {
   html.js-motion [data-reveal-caption]:not(.is-revealed) {
     opacity: 0;
   }
-  html.js-motion [data-reveal-hairline]:not(.is-revealed) {
+  html.js-motion [data-reveal-hairline]:not(.is-revealed),
+  html.js-motion [data-reveal-grow]:not(.is-revealed) {
     transform: scaleX(0);
     transform-origin: left center;
   }

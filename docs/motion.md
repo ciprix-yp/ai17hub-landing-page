@@ -13,13 +13,15 @@ Mișcarea site-ului e unitară: aceleași efecte pe Acasă, Evenimente, Incubare
 | E4 rânduri | `data-reveal-preset="rows"` pe containerul stagger | rânduri de tabel și de liste | y 16, 0,55 s, decalaj 0,06 s | rânduri vizibile |
 | E5 banda de cifre | `data-reveal-preset="facts"`; `data-reveal-hairline` pe linia fină | `FactsBand`, `StatsBar` | y 28, 0,8 s, decalaj 0,12 s; hairline scaleX 0 la 1, 1,0 s | cifre vizibile, hairline desenat |
 | E6 parallax hero | `data-parallax` pe cadrul imaginii hero | doar hero-ul paginilor `PageHero` | scale static 1,1, deplasare până la 8 % (4 % sub 640 px), `scrub` 0,6 | fără deplasare, imaginea rămâne normală |
+| E8 linie de progres | `data-reveal-grow` (opțional `="secunde"`) | linia timeline-ului din `Timeline1906` (`#timeline-progress`) | scaleX 0 la 1 din stânga, 1,8 s, `power2.inOut`, start `top 75%` pe părintele liniei (`MOTION.grow`), o singură dată | linia apare desenată (scaleX 1); pauza o termină pe loc |
 | E7 bara de ancore | `data-anchor-bar` | bara de ancore a paginilor lungi | indicatorul alunecă 0,45 s; secțiunea e activă după ce trece peste `top 30%` | `aria-current` doar din JS; linkurile funcționează oricum |
 
 ## Reguli comune de degradare
 
 - Starea ascunsă (`opacity: 0`, clip-path) există în CSS doar sub `html.js-motion`, clasă pusă de script după ce GSAP s-a încărcat, doar pe ecran și fără `prefers-reduced-motion`.
 - Fără JS, la tipărire, cu reduced-motion sau dacă scriptul nu rulează: tot conținutul e vizibil, titlurile sunt text simplu, liniile sunt desenate.
-- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare, dar doar pentru sistemul comun (atributele `data-reveal*` și `data-parallax`, citite de `motion-system.ts`). Nu acoperă aparițiile locale mai vechi din `HomePage` (clasele `.reveal-s`, `.reveal-t`, `.reveal-j`, `.reveal-m`, `.reveal-item`, GSAP local), care nu ascultă pauza. Pe Acasă, `WhatIsAI17` nu are E1 (titlurile pe rânduri). Mutarea secțiunilor Acasă pe sistemul comun e o propunere, nefăcută.
+- Pauza globală (`MotionToggle`) finalizează instant aparițiile în curs și pe cele viitoare, dar doar pentru sistemul comun (atributele `data-reveal*` și `data-parallax`, citite de `motion-system.ts`). Pe Acasă, `WhatIsAI17`, `MassStudio` și `Timeline1906` (v1.1) sunt pe sistemul comun, deci ascultă pauza; `Spaces` și `JournalSection` mai au GSAP local (clasele `.reveal-s`, `.reveal-j`), care nu ascultă pauza (urmează).
+- Secțiunile migrate: `WhatIsAI17` (antet E1 + linie sincronizată; paragrafele în cascadă; citatul cu linia-decor ca un singur bloc `data-reveal`), `MassStudio` (paragraful și linkul în cascadă, galeria un bloc `data-reveal`, fără `data-reveal-media`, ca să nu se atingă rotatorul din `BaseLayout`), `Timeline1906` (timeline-ul și citatul `data-reveal`, linia de progres `data-reveal-grow`; fără JS, la tipărire și cu reduced-motion linia e desenată).
 - Elementele deja în viewport la încărcare (sau deasupra lui) rămân vizibile, fără animație: nimic nu dispare ca să reapară.
 
 ## Cum adaugi un efect pe o pagină nouă

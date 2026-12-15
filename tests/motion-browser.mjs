@@ -908,3 +908,76 @@ test('f8c. E7: aria-current urmărește secțiunea (exact un link), indicatorul 
     }
   }
 });
+
+// ── Motion v1.1: WhatIsAI17, MassStudio și Timeline1906 pe sistemul comun (data-reveal-grow pe linia de progres) ──
+const HOME_PAGES = ['/', '/en/'];
+const HOME_VIEWPORTS = [[390, 844], [1440, 900]];
+/** Linia de progres a timeline-ului e desenată: nicio transformare sau matricea identitate (scaleX 1). */
+const progressDrawn = `(() => { const p = document.getElementById('timeline-progress'); const tr = getComputedStyle(p).transform; return p !== null && (tr === 'none' || tr === 'matrix(1, 0, 0, 1, 0, 0)'); })()`;
+const MIGRATED = '#proiect, #echipa, #poveste';
+const migratedHidden = `[...document.querySelectorAll('${MIGRATED.split(', ').map((s) => `${s} [data-reveal],${s} [data-reveal-item],${s} [data-reveal-eyebrow]`).join(',')}')].filter((e) => getComputedStyle(e).opacity !== '1').length`;
+
+test('g1. Acasă: linia de progres 1906 e desenată la tipărire, cu reduced-motion și fără JS (RO/EN, 390 și 1440)', { timeout: 240_000 }, async () => {
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    for (const path of HOME_PAGES) {
+      for (const [w, h] of HOME_VIEWPORTS) {
+        await open(path, w, h);
+        await sleep(400);
+        assert.equal(await evaluate(progressDrawn), true, `${path} @${w}: tipărire`);
+      }
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    for (const path of HOME_PAGES) {
+      for (const [w, h] of HOME_VIEWPORTS) {
+        await open(path, w, h);
+        await sleep(400);
+        assert.equal(await evaluate(progressDrawn), true, `${path} @${w}: reduced-motion`);
+        assert.equal(await evaluate(`(${migratedHidden})`), 0, `${path} @${w}: secțiuni migrate ascunse la reduced-motion`);
+      }
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    for (const path of HOME_PAGES) {
+      for (const [w, h] of HOME_VIEWPORTS) {
+        await open(path, w, h);
+        await sleep(400);
+        const r = await cdp.send('Runtime.evaluate', { expression: `JSON.stringify([${progressDrawn}, ${migratedHidden}])`, returnByValue: true });
+        assert.deepEqual(JSON.parse(r.result.value), [true, 0], `${path} @${w}: fără JS`);
+      }
+    }
+  } finally {
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+});
+
+test('g2. Acasă: cu pauza apăsată înainte de scroll, secțiunile migrate sunt vizibile la sosire, fără elemente la jumătate (RO/EN, 390 și 1440)', { timeout: 300_000 }, async () => {
+  for (const path of HOME_PAGES) {
+    for (const [w, h] of HOME_VIEWPORTS) {
+      await open(path, w, h);
+      await evaluate(`document.getElementById('motion-toggle').click()`);
+      await sleep(100);
+      assert.equal(await evaluate(`document.documentElement.classList.contains('motion-paused')`), true, `${path} @${w}: pauza activă`);
+      const before = await evaluate('window.__motion.midAnimation');
+      await scrollThrough(250, 120);
+      const after = await evaluate('window.__motion.midAnimation');
+      assert.equal(after - before, 0, `${path} @${w}: elemente la jumătatea unei animații după pauză`);
+      assert.equal(await evaluate(`(${migratedHidden})`), 0, `${path} @${w}: secțiuni migrate ascunse după pauză`);
+      assert.equal(await evaluate(progressDrawn), true, `${path} @${w}: linia de progres nedesenată după pauză`);
+    }
+  }
+});
+
+test('g3. Acasă la scroll normal: linia de progres ajunge la scaleX 1 și secțiunile migrate la opacity 1 (RO, 1440)', { timeout: 180_000 }, async () => {
+  await open('/', 1440, 900);
+  await scrollThrough(250, 150);
+  assert.equal(await evaluate(progressDrawn), true, 'linia de progres după scroll');
+  assert.equal(await evaluate(`(${migratedHidden})`), 0, 'secțiuni migrate ascunse după scroll');
+});

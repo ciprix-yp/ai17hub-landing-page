@@ -52,24 +52,25 @@ const manifest = await Promise.all(
           </h2>
           <InfiniteLine width="160px" class="mt-4" sync />
         </div>
-        <div class="reveal-m">
-        <p class="font-sans text-grey mb-8" style="font-size: 1rem; line-height: 1.75;">
-          {t(lang, 'team.body')}
-        </p>
-        <a
-          href="https://www.instagram.com/stebingararhitectstudio/"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] transition-colors"
-          aria-label={t(lang, 'team.linkAria')}
-        >
-          {t(lang, 'team.link')}
-        </a>
+        <div data-reveal-stagger>
+          <p class="font-sans text-grey mb-8" data-reveal-item style="font-size: 1rem; line-height: 1.75;">
+            {t(lang, 'team.body')}
+          </p>
+          <a
+            href="https://www.instagram.com/stebingararhitectstudio/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] transition-colors"
+            data-reveal-item
+            aria-label={t(lang, 'team.linkAria')}
+          >
+            {t(lang, 'team.link')}
+          </a>
         </div>
       </div>
 
-      <!-- Galerie 2×2 -->
-      <div class="grid grid-cols-2 gap-2 reveal-m">
+      <!-- Galerie 2×2 (imaginile sunt înlocuite de rotatorul din BaseLayout: apare grila întreagă, nu cadre individuale) -->
+      <div class="grid grid-cols-2 gap-2" data-reveal>
         {galleryImages.map((img) => (
           <div
             class="relative overflow-hidden group"
@@ -101,30 +102,3 @@ const manifest = await Promise.all(
   </div>
   <script type="application/json" id="render-manifest" is:inline set:html={JSON.stringify(manifest)} />
 </section>
-
-<script>
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  gsap.registerPlugin(ScrollTrigger);
-
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    gsap.utils.toArray<HTMLElement>('#echipa .reveal-m').forEach((el, i) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 28 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: 'power3.out',
-          delay: i * 0.12,
-          scrollTrigger: { trigger: el, start: 'top 85%', once: true },
-        }
-      );
-    });
-  } else {
-    document.querySelectorAll<HTMLElement>('#echipa .reveal-m').forEach((el) => {
-      el.style.opacity = '1';
-    });
-  }
-</script>
