@@ -43,17 +43,17 @@ export const REVEAL = {
 } as const;
 
 /**
- * Mișcarea „de brand” (titluri pe rânduri + linia infinită). Easing-ul `expo.out` e echivalentul GSAP al curbei
+ * Mișcarea „de brand” (titluri dintr-o mască + linia infinită). Easing-ul `expo.out` e echivalentul GSAP al curbei
  * cubic-bezier(0.16, 1, 0.3, 1) a site-ului. Linia din hero se desenează din CSS (InfiniteLine.astro: 1,1 s, delay 0,5 s):
  * valorile din `heroLine` trebuie să rămână identice cu cele din CSS (păzite de tests/motion-system.test.mjs).
  */
 export const MOTION = {
   ease: 'expo.out',
-  /** E1: titlul urcă pe rânduri, dintr-o mască (`data-reveal-lines`). */
+  /** E1: titlul urcă, ca bloc, dintr-o mască (`data-reveal-lines`). */
   lines: { yPercent: 120, duration: 0.9, start: 'top 85%' },
-  /** Eyebrow-ul de deasupra titlului: pornește cu `lead` secunde înaintea primului rând. */
+  /** Eyebrow-ul de deasupra titlului: pornește cu `lead` secunde înaintea titlului. */
   eyebrow: { y: 12, duration: 0.6, lead: 0.1 },
-  /** E2: linia de sub titlu pornește la `delay` secunde după primul rând. */
+  /** E2: linia de sub titlu pornește la `delay` secunde după începerea titlului. */
   line: { delay: 0.35, duration: 1.1 },
   /** E2: linia din hero (CSS pur, fără JS). Doar documentare: CSS-ul e sursa de adevăr, valoarea e păzită de test. */
   heroLine: { delay: 0.5, duration: 1.1 },
@@ -317,18 +317,30 @@ function settleHeading({ eyebrow, svg, path }: HeadingParts): void {
   path?.style.removeProperty('stroke-dashoffset');
 }
 
+/** Mutarea nodurilor în DOM face browserul să piardă focusul: dacă era în `title`, îl restaurează, fără scroll. */
+function keepFocus(title: HTMLElement, move: () => void): void {
+  const focused = document.activeElement;
+  move();
+  if (focused instanceof HTMLElement && focused !== document.activeElement && title.contains(focused)) {
+    focused.focus({ preventScroll: true });
+  }
+}
+
 /**
  * E1 + E2: titlul urcă dintr-o mască (fără bibliotecă de split), eyebrow-ul îl precede cu MOTION.eyebrow.lead, linia
  * se desenează la MOTION.line.delay după el. O singură dată, la `top 85%`.
  * - Deja în viewport la inițializare: rămâne text simplu, neatins, fără animație.
  * - Copiii h2-ului se împachetează în două blocuri: o mască (`.reveal-title-mask`, overflow: clip, cu padding/margin
- *   compensate din CSS) și un interior (`.reveal-title-inner`) care pornește sub mască (yPercent) și urcă la 0. Un titlu
- *   pe mai multe rânduri se citește ca o cascadă (rândurile de sus ies primele din marginea măștii).
+ *   compensate din CSS) și un interior (`.reveal-title-inner`) care pornește sub mască (yPercent) și urcă la 0. Titlul urcă
+ *   ca bloc, nu rând cu rând.
+ * - Idempotent: un titlu deja învelit iese din funcție; focusul din titlu se păstrează la înveliș și la desfacere.
  * - Blocurile nu schimbă înălțimea titlului (același line-height, `<br>` ascuns rămâne ascuns), deci fără CLS; la final
  *   înveliș-ul se desface și titlul revine la markup-ul original.
  * - Pauza: coregrafia în curs se termină pe loc (running + progress(1)), una nedeclanșată încă apare instant.
  */
 function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): void {
+  // Idempotent: un titlu deja învelit (apel dublu) nu primește mască în mască.
+  if (title.classList.contains('is-title-masked') || title.querySelector(':scope > .reveal-title-mask')) return;
   const parts = headingParts(title);
   if (alreadyReached(parts.eyebrow ?? title)) {
     settleHeading(parts);
@@ -339,9 +351,11 @@ function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): voi
   mask.className = 'reveal-title-mask';
   const inner = document.createElement('span');
   inner.className = 'reveal-title-inner';
-  inner.append(...Array.from(title.childNodes));
-  mask.append(inner);
-  title.append(mask);
+  keepFocus(title, () => {
+    inner.append(...Array.from(title.childNodes));
+    mask.append(inner);
+    title.append(mask);
+  });
   // flow-root: marginile negative ale măștii nu se mai contopesc cu ale titlului, deci înălțimea titlului rămâne aceeași.
   title.classList.add('is-title-masked');
 
@@ -351,7 +365,7 @@ function revealTitle(title: HTMLElement, running: Set<gsap.core.Animation>): voi
 
   const finish = (): void => {
     state = 'done';
-    mask.replaceWith(...Array.from(inner.childNodes));
+    keepFocus(title, () => mask.replaceWith(...Array.from(inner.childNodes)));
     title.classList.remove('is-title-masked');
     settleHeading(parts);
   };
@@ -473,10 +487,6 @@ function initAnchorBar(): void {
       list.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
     }
   };
-
-  // Declarat înaintea lui `recompute`: la reload cu pagina derulată, ScrollTrigger cheamă `onToggle` sincron din
-  // `create` (înainte ca `triggers` să fie populat); lista goală face apelul inofensiv, iar `recompute(false)` final
-  // stabilește starea.
 
   // Declarat înaintea lui `recompute`: la reload cu pagina derulată, ScrollTrigger cheamă `onToggle` sincron din
   // `create` (înainte ca `triggers` să fie populat); lista goală face apelul inofensiv, iar `recompute(false)` final

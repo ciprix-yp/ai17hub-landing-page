@@ -432,7 +432,12 @@ section[id] {
    înălțimea titlului (zero CLS). Înveliș-ul se desface la final. */
 .reveal-title-mask {
   display: block;
+  /* Safari < 16 nu cunoaște `clip`: `hidden` rămâne fallback. Apoi taie doar pe verticală (clip + visible e permis),
+     ca un italic la capătul rândului să nu fie tăiat lateral. */
+  overflow: hidden;
   overflow: clip;
+  overflow-x: visible;
+  overflow-y: clip;
   padding: 0.18em 0;
   margin: -0.18em 0;
 }

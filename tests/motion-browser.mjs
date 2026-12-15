@@ -11,7 +11,8 @@
 // tests/recognition-browser.mjs). Portul de depanare îl alege sistemul (listen(0)); nu se citește din fișiere.
 // Rulare:
 //   pnpm build && node --test tests/motion-browser.mjs
-// Variabile opționale: AI17_DIST (alt director de build), CHROME_PATH (alt executabil Chrome/Chromium).
+// Variabile opționale: AI17_DIST (alt director de build), CHROME_PATH (alt executabil Chrome/Chromium),
+// AI17_MOTION_SCOPE=ci (set restrâns pentru CI: Acasă + Evenimente, un viewport), AI17_CHROME_NO_SANDBOX=1 (doar CI).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -28,8 +29,14 @@ const DIST = process.env.AI17_DIST || join(ROOT, 'dist');
 /** Pagini cu mișcare: Evenimente RO/EN, o pagină legală RO și una EN, pagina principală. */
 /** Paginile cu titluri pe rânduri (SectionHeading): există doar într-un build cu AI17_DRAFT_PAGES=1. */
 const DRAFT_PAGES = ['/incubare/', '/spatii/'].filter((p) => existsSync(join(DIST, p, 'index.html')));
-const PAGES = ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/', '/', ...DRAFT_PAGES];
-const VIEWPORTS = [
+/**
+ * AI17_MOTION_SCOPE=ci (jobul neobligatoriu din .github/workflows/motion-browser.yml): doar Acasă, Evenimente (RO/EN) și un
+ * singur viewport (1440) acolo unde testul iterează pe viewporturi, ca durata să rămână sub ~8 minute. Fără variabilă,
+ * comportamentul rămâne cel complet (toate paginile, 390 și 1440).
+ */
+const CI_SCOPE = process.env.AI17_MOTION_SCOPE === 'ci';
+const PAGES = CI_SCOPE ? ['/evenimente/', '/en/events/', '/'] : ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/', '/', ...DRAFT_PAGES];
+const VIEWPORTS = CI_SCOPE ? [[1440, 900]] : [
   [390, 844],
   [1440, 900],
 ];
@@ -189,7 +196,9 @@ before(async () => {
   profile = mkdtempSync(join(tmpdir(), 'ai17-motion-chrome-'));
   const port = await freePort();
   assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535, `port de depanare invalid: ${port}`);
-  chrome = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  // AI17_CHROME_NO_SANDBOX=1: doar în CI (runner efemer; Ubuntu 24.04 restricționează user namespaces, deci sandbox-ul Chrome nu pornește).
+  const sandboxArgs = process.env.AI17_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : [];
+  chrome = spawn(exe, [...sandboxArgs, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   let spawnError;
   chrome.on('error', (err) => { spawnError = err; });
   let targets;
@@ -322,7 +331,7 @@ test('c4. page-enter: pornește imediat (fără delay), ajunge la opacity 1 în 
 // vede la prima desenare, deci nu are voie să treacă prin opacity 0. Viewportul se alege astfel încât primul element
 // de apariție de sub hero să cadă la 94% din înălțime.
 test('c3. element în banda 88-100% la încărcare: nu trece prin opacity 0', { timeout: 120_000 }, async () => {
-  for (const path of ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/']) {
+  for (const path of PAGES.filter((p) => p !== '/' && !DRAFT_PAGES.includes(p))) {
     await open(path, 1440, 900);
     const top = await evaluate(`(() => {
       const els = [...document.querySelectorAll('${ALL_REVEAL}')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 300);
@@ -382,7 +391,7 @@ test('d. reduced-motion: fără js-motion, totul vizibil, nicio animație în cu
 });
 
 test('e. pauză apăsată: aparițiile sunt instant (niciun element la jumătate), liniile fără tranziție', { timeout: 120_000 }, async () => {
-  for (const path of ['/evenimente/', '/legal/cookies/']) {
+  for (const path of ['/evenimente/', ...(CI_SCOPE ? [] : ['/legal/cookies/'])]) {
     await open(path, 1440, 900);
     await evaluate(`document.getElementById('motion-toggle').click()`);
     await sleep(100);
@@ -402,8 +411,8 @@ test('e. pauză apăsată: aparițiile sunt instant (niciun element la jumătate
 // Rulează doar cu un build care conține paginile ciornă (AI17_DRAFT_PAGES=1 pnpm build; AI17_DIST către acel dist).
 
 const TITLES = '[...document.querySelectorAll("[data-reveal-lines]")]';
-/** Titlurile care nu sunt text simplu (împărțite, cu aria-label pus de SplitText) + mășile rămase în DOM. */
-// Titlurile cu RichText au copii legitimi (<br>, <em>), deci „atins” = aria-label pus de SplitText sau rânduri/măști în DOM.
+/** Titlurile atinse de animație: cu aria-label (nu mai are voie să existe) + mășile rămase în DOM. */
+// Titlurile cu RichText au copii legitimi (<br>, <em>), deci „atins” = aria-label sau mască în DOM.
 const touchedTitles = `(${TITLES}.filter((t) => t.hasAttribute('aria-label')).length + document.querySelectorAll('.reveal-title-mask').length)`;
 /** Titluri cu markup bogat (RichText): compararea înălțimii cu o clonă din text simplu nu are sens la ele. */
 const RICH_TITLES = ['spaces-title', 'timeline-title', 'masstudio-title', 'form-title', 'what-is-title'];
@@ -786,7 +795,7 @@ test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă �
 
 test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime înainte și după apariție la 360-1440 px, fără CLS la scroll lent la 390', { timeout: 240_000 }, async () => {
   const titleBox = `(() => { const t = document.getElementById('form-title'); return { h: t.getBoundingClientRect().height, lines: t.querySelectorAll('.reveal-title-inner').length, done: t.style.opacity === '' && t.querySelectorAll('.reveal-title-inner').length === 0 }; })()`;
-  for (const w of [360, 390, 430, 600, 1440]) {
+  for (const w of CI_SCOPE ? [390, 1440] : [360, 390, 430, 600, 1440]) {
     await open('/', w, 900);
     await sleep(800);
     const before = await evaluate(titleBox); // titlu încă nedeclanșat (sub pliu): învelit în mască, ascuns sub ea
@@ -812,6 +821,36 @@ test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime 
   await sleep(1500);
   const m = await evaluate('window.__motion');
   assert.ok(m.cls <= 0.01, `Acasă @390: CLS la scroll lent ${m.cls.toFixed(4)}`);
+});
+
+test('f8f. focusul dintr-un titlu învelit (link în h2) se păstrează la desfacerea învelișului, fără scroll', { timeout: 120_000 }, async () => {
+  await open('/', 1440, 900);
+  await sleep(800);
+  // primul titlu încă învelit: îi punem un link, îl focusăm fără scroll, apoi îl lăsăm să se deruleze în vedere
+  const setup = await evaluate(`(() => {
+    const t = [...document.querySelectorAll('[data-reveal-lines]')].find((h) => h.querySelector('.reveal-title-mask'));
+    if (!t) return null;
+    const a = document.createElement('a');
+    a.href = '#focus-probe';
+    a.id = 'focus-probe';
+    a.textContent = 'probă';
+    t.querySelector('.reveal-title-inner').append(a);
+    a.focus({ preventScroll: true });
+    return { id: t.id, top: t.getBoundingClientRect().top + window.scrollY, focused: document.activeElement === a };
+  })()`);
+  assert.ok(setup, 'niciun titlu învelit pe Acasă');
+  assert.equal(setup.focused, true, 'linkul de probă nu a primit focus');
+  await evaluate(`window.scrollTo(0, ${Math.round(setup.top - 500)})`);
+  await sleep(2800);
+  const state = await evaluate(`(() => {
+    const a = document.getElementById('focus-probe');
+    const t = a.closest('[data-reveal-lines]');
+    return { unwrapped: !t.querySelector('.reveal-title-mask'), active: document.activeElement === a, y: window.scrollY };
+  })()`);
+  assert.equal(state.unwrapped, true, 'învelișul nu s-a desfăcut');
+  assert.equal(state.active, true, 'focusul s-a pierdut la desfacerea învelișului');
+  await sleep(500);
+  assert.ok(Math.abs((await evaluate('window.scrollY')) - state.y) <= 1, 'restaurarea focusului a derulat pagina');
 });
 
 test('f8e. tipărire după derularea parțială: imaginile E3 încă neapărute și hero-ul nu rămân mărite sau tăiate', { timeout: 120_000 }, async (t) => {
@@ -854,7 +893,7 @@ test('f9b. numele accesibil al titlurilor învelite = textul întreg (rândurile
   await cdp.send('Accessibility.enable');
   const pages = ['/', '/en/', ...DRAFT_PAGES, ...['/en/incubation/', '/en/spaces/'].filter((p) => existsSync(join(DIST, p, 'index.html')))];
   let checked = 0;
-  for (const w of [390, 1440]) {
+  for (const w of CI_SCOPE ? [1440] : [390, 1440]) {
     for (const path of pages) {
       await open(path, w, 900);
       await sleep(500);
@@ -911,7 +950,7 @@ test('f8c. E7: aria-current urmărește secțiunea (exact un link), indicatorul 
 
 // ── Motion v1.1: WhatIsAI17, MassStudio și Timeline1906 pe sistemul comun (data-reveal-grow pe linia de progres) ──
 const HOME_PAGES = ['/', '/en/'];
-const HOME_VIEWPORTS = [[390, 844], [1440, 900]];
+const HOME_VIEWPORTS = CI_SCOPE ? [[1440, 900]] : [[390, 844], [1440, 900]];
 /** Linia de progres a timeline-ului e desenată: nicio transformare sau matricea identitate (scaleX 1). */
 const progressDrawn = `(() => { const p = document.getElementById('timeline-progress'); const tr = getComputedStyle(p).transform; return p !== null && (tr === 'none' || tr === 'matrix(1, 0, 0, 1, 0, 0)'); })()`;
 const MIGRATED = '#proiect, #echipa, #poveste';

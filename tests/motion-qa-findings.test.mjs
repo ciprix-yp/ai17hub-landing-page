@@ -22,6 +22,28 @@ test('revealTitle: titlul se împachetează (copiii mutați, nu clonați), făr�
   assert.match(src, /mask\.replaceWith\(\.\.\.Array\.from\(inner\.childNodes\)\)/);
 });
 
+test('revealTitle: gardă de idempotență (nu pune mască în mască) și focus păstrat la înveliș și la desfacere', () => {
+  const src = read('src/lib/motion-system.ts');
+  const body = src.slice(src.indexOf('function revealTitle('));
+  // garda e prima instrucțiune: înaintea oricărei atingeri a DOM-ului
+  const guard = body.indexOf("title.classList.contains('is-title-masked')");
+  assert.ok(guard > -1 && guard < body.indexOf('createElement'), 'garda de idempotență lipsește sau vine prea târziu');
+  assert.match(body, /:scope > \.reveal-title-mask/);
+  // ambele mutări de noduri trec prin keepFocus, care restaurează fără scroll
+  assert.match(body, /keepFocus\(title, \(\) => \{\s*inner\.append/);
+  assert.match(body, /keepFocus\(title, \(\) => mask\.replaceWith\(/);
+  assert.match(src, /function keepFocus\(/);
+  assert.match(src, /focused\.focus\(\{ preventScroll: true \}\)/);
+});
+
+test('masca titlului: fallback hidden înaintea lui clip (Safari < 16), apoi taie doar pe verticală', () => {
+  const css = readFileSync(fileURLToPath(new URL('../src/styles/global.css', import.meta.url)), 'utf8');
+  const rule = css.match(/\.reveal-title-mask \{([^}]*)\}/)?.[1] ?? '';
+  const order = ['overflow: hidden;', 'overflow: clip;', 'overflow-x: visible;', 'overflow-y: clip;'].map((d) => rule.indexOf(d));
+  assert.ok(order.every((i) => i > -1), `declarații lipsă în regula măștii: ${order}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'ordinea declarațiilor overflow s-a schimbat');
+});
+
 test('la tipărire transformul și clip-path-ul inline ale imaginilor (E3, E6) și ale titlurilor sunt anulate', () => {
   const css = read('src/styles/global.css');
   const print = css.slice(css.lastIndexOf('@media print'));
