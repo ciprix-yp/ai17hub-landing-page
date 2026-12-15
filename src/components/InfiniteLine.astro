@@ -2,11 +2,21 @@
 interface Props {
   width?: string;
   class?: string;
+  /** Linia de sub un titlu cu `data-reveal-lines`: se desenează ca parte din coregrafia titlului (motion-system.ts). */
+  sync?: boolean;
+  /** Linia din hero: se desenează la încărcare, din CSS pur (fără JS): 1,1 s, delay 0,5 s. */
+  hero?: boolean;
 }
-const { width = '280px', class: className = '' } = Astro.props;
+const { width = '280px', class: className = '', sync = false, hero = false } = Astro.props;
 ---
 
-<div class={`infinite-line-wrapper ${className}`} style={`width: ${width}; height: 24px; overflow: hidden;`} aria-hidden="true">
+<div
+  class={`infinite-line-wrapper ${className}`}
+  style={`width: ${width}; height: 24px; overflow: hidden;`}
+  aria-hidden="true"
+  data-line-sync={sync ? '' : undefined}
+  data-line-hero={hero ? '' : undefined}
+>
   <svg viewBox="0 0 280 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full infinite-line-svg">
     <path
       class="infinite-line-path"
@@ -27,7 +37,7 @@ const { width = '280px', class: className = '' } = Astro.props;
   /* Ascunsă doar după ce motion-system.ts a pus html.js-motion, pe ecran: fără JS, la tipărire sau cu reduced-motion linia e desenată (offset implicit 0).
      Fără tranziție până la .revealed, ca linia să nu fie vizibilă o clipă și apoi retrasă. */
   @media screen and (prefers-reduced-motion: no-preference) {
-    :global(html.js-motion) .infinite-line-svg:not(.revealed) .infinite-line-path {
+    :global(html.js-motion) .infinite-line-wrapper:not([data-line-hero]) .infinite-line-svg:not(.revealed) .infinite-line-path {
       stroke-dashoffset: 100;
       transition: none;
     }
@@ -35,14 +45,37 @@ const { width = '280px', class: className = '' } = Astro.props;
   .infinite-line-svg.revealed .infinite-line-path {
     stroke-dashoffset: 0;
   }
+  /* Linia din hero: animație CSS pură (fără JS), 1,1 s, delay 0,5 s, curba de brand. `backwards` ține linia nedesenată
+     în timpul delay-ului; după animație rămâne valoarea de bază (desenată). Fără JS, la tipărire sau cu reduced-motion
+     nu există animație: linia e desenată. */
+  @keyframes lineDraw {
+    from {
+      stroke-dashoffset: 100;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .infinite-line-wrapper[data-line-hero] .infinite-line-path {
+    animation: lineDraw 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.5s backwards;
+  }
   /* Pauza globală (MotionToggle): linia nu se mai desenează în tranziție, apare direct completă. */
   :global(html.motion-paused) .infinite-line-path {
     transition: none;
+  }
+  :global(html.motion-paused) .infinite-line-wrapper[data-line-hero] .infinite-line-path {
+    animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .infinite-line-path {
       stroke-dashoffset: 0;
       transition: none;
+      animation: none;
+    }
+  }
+  @media print {
+    .infinite-line-wrapper[data-line-hero] .infinite-line-path {
+      animation: none;
     }
   }
 </style>
@@ -80,7 +113,9 @@ const { width = '280px', class: className = '' } = Astro.props;
     { threshold: 0.5 }
   );
 
-  document.querySelectorAll('.infinite-line-wrapper').forEach((el) => {
+  // Liniile din hero (CSS) și cele de sub titlurile cu data-reveal-lines (coregrafia titlului, motion-system.ts) au
+  // desenarea lor: un element, un singur mecanism.
+  document.querySelectorAll('.infinite-line-wrapper:not([data-line-hero]):not([data-line-sync])').forEach((el) => {
     observer.observe(el);
   });
 </script>

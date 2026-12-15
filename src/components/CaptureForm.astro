@@ -30,15 +30,16 @@ const contactLinkStyle = 'border: 1px solid rgba(255,255,255,0.16);';
 <section id="aplica" class="bg-charcoal py-20 md:py-28" aria-labelledby="form-title">
   <div class="section-container">
     <div class="max-w-2xl mx-auto text-center mb-12">
-      <InfiniteLine class="mx-auto mb-4" />
-      <p class="eyebrow mb-4">{t(lang, 'form.eyebrow')}</p>
+      <p class="eyebrow mb-4" data-reveal-eyebrow>{t(lang, 'form.eyebrow')}</p>
       <h2
         id="form-title"
-        class="font-editorial text-sand mb-4"
+        class="font-editorial text-sand"
+        data-reveal-lines
         style="font-size: clamp(1.75rem, 4vw, 2.75rem);"
       >
         <RichText lang={lang} k="form.title" brClass="hidden md:block" />
       </h2>
+      <InfiniteLine class="mx-auto mt-4 mb-4" sync />
       <p class="font-sans text-grey-light" style="font-size: 1rem; line-height: 1.7;">
         {hasTurnstileKey ? t(lang, 'form.intro') : t(lang, 'form.introDirect')}
       </p>

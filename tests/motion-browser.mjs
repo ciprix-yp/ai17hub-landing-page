@@ -26,7 +26,9 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = process.env.AI17_DIST || join(ROOT, 'dist');
 
 /** Pagini cu mișcare: Evenimente RO/EN, o pagină legală RO și una EN, pagina principală. */
-const PAGES = ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/', '/'];
+/** Paginile cu titluri pe rânduri (SectionHeading): există doar într-un build cu AI17_DRAFT_PAGES=1. */
+const DRAFT_PAGES = ['/incubare/', '/spatii/'].filter((p) => existsSync(join(DIST, p, 'index.html')));
+const PAGES = ['/evenimente/', '/en/events/', '/legal/cookies/', '/en/legal/cookies/', '/', ...DRAFT_PAGES];
 const VIEWPORTS = [
   [390, 844],
   [1440, 900],
@@ -36,13 +38,32 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 
 /** Eșantionor injectat înainte de orice script al paginii: la fiecare cadru măsoară opacity-ul elementelor cu apariție și liniile. */
 const SAMPLER = `(() => {
-  const state = { dips: [], regress: [], earlyLines: [], enter: [], midAnimation: 0, frames: 0 };
+  const state = { dips: [], regress: [], earlyLines: [], enter: [], titleDips: [], midAnimation: 0, frames: 0, cls: 0, heroMax: 0, heroLast: null };
   window.__motion = state;
+  state.errors = [];
+  addEventListener('error', (e) => state.errors.push(String(e.message)));
+  addEventListener('unhandledrejection', (e) => state.errors.push(String(e.reason)));
   const seen = new WeakMap();
   const describe = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + String(el.className).slice(0, 40);
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) state.cls += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch { /* fără layout-shift în acest Chrome */ }
   function frame() {
     state.frames++;
-    for (const el of document.querySelectorAll('[data-reveal],[data-reveal-item]')) {
+    // Titlurile pe rânduri (data-reveal-lines) deja în viewport la prima observare nu au voie să fie împărțite deloc.
+    for (const t of document.querySelectorAll('[data-reveal-lines]')) {
+      let s = seen.get(t);
+      if (!s) { s = { inView: t.getBoundingClientRect().top < innerHeight }; seen.set(t, s); }
+      if (s.inView && t.querySelector('.reveal-title-mask')) state.titleDips.push(describe(t));
+    }
+    for (const p of document.querySelectorAll('[data-line-hero] .infinite-line-path')) {
+      const off = parseFloat(getComputedStyle(p).strokeDashoffset);
+      state.heroMax = Math.max(state.heroMax, off);
+      state.heroLast = off;
+    }
+    for (const el of document.querySelectorAll('[data-reveal],[data-reveal-item],[data-reveal-eyebrow]')) {
       const o = Number(getComputedStyle(el).opacity);
       let s = seen.get(el);
       if (!s) {
@@ -55,7 +76,8 @@ const SAMPLER = `(() => {
       else if (s.belowOne) s.backToOne = true;
       if (o > 0.001 && o < 0.999) state.midAnimation++;
     }
-    for (const w of document.querySelectorAll('.infinite-line-wrapper')) {
+    // Linia din hero se desenează din CSS la încărcare (offset 100 -> 0): urmărită separat (heroMax/heroLast).
+    for (const w of document.querySelectorAll('.infinite-line-wrapper:not([data-line-hero])')) {
       let s = seen.get(w);
       if (!s) { s = { inView: w.getBoundingClientRect().top < innerHeight, parent: w.closest('[data-reveal]') }; seen.set(w, s); }
       const off = getComputedStyle(w.querySelector('.infinite-line-path')).strokeDashoffset;
@@ -234,7 +256,7 @@ async function scrollThrough(step = 300, pause = 90) {
   await sleep(1800);
 }
 
-const ALL_REVEAL = '[data-reveal],[data-reveal-item]';
+const ALL_REVEAL = '[data-reveal],[data-reveal-item],[data-reveal-eyebrow]';
 const hiddenCount = `[...document.querySelectorAll('${ALL_REVEAL}')].filter((e) => getComputedStyle(e).opacity !== '1').length`;
 const undrawnLines = `[...document.querySelectorAll('.infinite-line-path')].filter((p) => getComputedStyle(p).strokeDashoffset !== '0px').length`;
 
@@ -373,5 +395,516 @@ test('e. pauză apăsată: aparițiile sunt instant (niciun element la jumătate
     assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: toate liniile sunt desenate`);
     const durations = await evaluate(`[...document.querySelectorAll('.infinite-line-path')].map((p) => getComputedStyle(p).transitionDuration)`);
     assert.ok(durations.length > 0 && durations.every((d) => d === '0s'), `${path}: linii cu tranziție în pauză: ${durations.join(',')}`);
+  }
+});
+
+// ── Motion v1: titluri pe rânduri (E1) și linia infinită sincronizată / hero (E2) ─────────────────────────────────
+// Rulează doar cu un build care conține paginile ciornă (AI17_DRAFT_PAGES=1 pnpm build; AI17_DIST către acel dist).
+
+const TITLES = '[...document.querySelectorAll("[data-reveal-lines]")]';
+/** Titlurile care nu sunt text simplu (împărțite, cu aria-label pus de SplitText) + mășile rămase în DOM. */
+// Titlurile cu RichText au copii legitimi (<br>, <em>), deci „atins” = aria-label pus de SplitText sau rânduri/măști în DOM.
+const touchedTitles = `(${TITLES}.filter((t) => t.hasAttribute('aria-label')).length + document.querySelectorAll('.reveal-title-mask').length)`;
+/** Titluri cu markup bogat (RichText): compararea înălțimii cu o clonă din text simplu nu are sens la ele. */
+const RICH_TITLES = ['spaces-title', 'timeline-title', 'masstudio-title', 'form-title', 'what-is-title'];
+/** Eyebrow-uri cu stil inline de la animație (opacity/transform rămase). */
+const touchedEyebrows = `[...document.querySelectorAll('[data-reveal-eyebrow]')].filter((e) => e.style.opacity !== '' || e.style.transform !== '').length`;
+
+function needDraftPages(t) {
+  if (DRAFT_PAGES.length === 0) {
+    t.skip('build fără paginile ciornă (AI17_DRAFT_PAGES=1): /incubare/ și /spatii/ lipsesc din AI17_DIST');
+    return false;
+  }
+  return true;
+}
+
+/** Paginile cu titluri pe rânduri: cele ciornă (dacă există în build) plus Acasă și Evenimente (Motion v1, același sistem). */
+const LINES_PAGES = [...DRAFT_PAGES, '/', '/evenimente/'];
+/** Acasă nu are linie de hero (HeroSlideshow); Evenimentele și paginile ciornă au (PageHero / InfiniteLine hero). */
+const hasHeroLine = (path) => path !== '/';
+
+test('f1. tipărire din prima: titlurile și eyebrow-urile sunt neatinse (fără split, fără mască)', { timeout: 120_000 }, async () => {
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    for (const path of LINES_PAGES) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      assert.ok((await evaluate(`${TITLES}.length`)) >= (DRAFT_PAGES.includes(path) ? 3 : 2), `${path}: titluri [data-reveal-lines] prezente`);
+      assert.equal(await evaluate(touchedTitles), 0, `${path}: titluri atinse la tipărire`);
+      assert.equal(await evaluate(touchedEyebrows), 0, `${path}: eyebrow-uri atinse la tipărire`);
+      assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), false, `${path}: js-motion la tipărire`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+});
+
+test('f2. tipărire după încărcarea pe ecran: titlurile împărțite se văd întregi (fără mască, fără transformare)', { timeout: 120_000 }, async () => {
+  for (const path of LINES_PAGES) {
+    await open(path, 1440, 900);
+    await sleep(600);
+    const split = await evaluate(`document.querySelectorAll('.reveal-title-inner').length`);
+    assert.ok(split > 0, `${path}: titluri încă nedeclanșate (împărțite) sub pliu, ca testul să aibă sens`);
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+    try {
+      await sleep(200);
+      assert.equal(await evaluate(`[...document.querySelectorAll('.reveal-title-inner')].filter((l) => getComputedStyle(l).transform !== 'none').length`), 0, `${path}: rânduri translatate la tipărire`);
+      assert.equal(await evaluate(`[...document.querySelectorAll('.reveal-title-mask')].filter((m) => getComputedStyle(m).overflow !== 'visible').length`), 0, `${path}: măști care taie la tipărire`);
+      assert.equal(await evaluate(`[...document.querySelectorAll('[data-reveal-eyebrow]')].filter((e) => getComputedStyle(e).opacity !== '1' || getComputedStyle(e).transform !== 'none').length`), 0, `${path}: eyebrow ascuns la tipărire`);
+      assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate la tipărire`);
+    } finally {
+      await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+    }
+  }
+});
+
+test('f3. reduced-motion: titluri, eyebrow-uri și linii neatinse, totul vizibil', { timeout: 120_000 }, async () => {
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    for (const path of LINES_PAGES) {
+      await open(path, 390, 844);
+      await sleep(600);
+      assert.equal(await evaluate(touchedTitles), 0, `${path}: titluri atinse`);
+      assert.equal(await evaluate(touchedEyebrows), 0, `${path}: eyebrow-uri atinse`);
+      assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path}: elemente ascunse`);
+      assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate`);
+      assert.equal(await evaluate(`document.getAnimations().filter((a) => a.playState === 'running').length`), 0, `${path}: animații în curs`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+});
+
+test('f4. pauză: titlurile ajung instant la text simplu, fără cadre la jumătate', { timeout: 120_000 }, async () => {
+  for (const path of LINES_PAGES) {
+    await open(path, 1440, 900);
+    await evaluate(`document.getElementById('motion-toggle').click()`);
+    await sleep(100);
+    const before = await evaluate('window.__motion.midAnimation');
+    await scrollThrough(250, 120);
+    assert.equal((await evaluate('window.__motion.midAnimation')) - before, 0, `${path}: elemente la jumătatea unei animații după pauză`);
+    assert.equal(await evaluate(touchedTitles), 0, `${path}: titluri rămase împărțite după pauză`);
+    assert.equal(await evaluate(touchedEyebrows), 0, `${path}: eyebrow-uri cu stil inline după pauză`);
+    assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path}: elemente ascunse după pauză`);
+    assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path}: linii nedesenate după pauză`);
+  }
+});
+
+test('f5. scroll normal: niciun titlu din viewport nu trece prin ascuns; masca nu schimbă înălțimea; fără CLS; coregrafia chiar rulează', { timeout: 180_000 }, async () => {
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of LINES_PAGES) {
+      await open(path, w, h);
+      await sleep(1900); // linia din hero: delay 0,5 s + 1,1 s, plus coada expo.out
+      const m0 = await evaluate('window.__motion');
+      assert.deepEqual(m0.titleDips, [], `${path} @${w}: titluri din viewport împărțite (ar trece prin ascuns)`);
+      assert.deepEqual(m0.dips, [], `${path} @${w}: elemente din viewport sub opacity 1`);
+      if (hasHeroLine(path)) {
+        assert.ok(m0.heroMax > 50 && m0.heroMax <= 100, `${path} @${w}: linia din hero pornește nedesenată (max offset ${m0.heroMax})`);
+        assert.equal(m0.heroLast, 0, `${path} @${w}: linia din hero e desenată după ~1,1 s + 0,5 s`);
+      }
+
+      // Înălțimea unui titlu împărțit = înălțimea aceluiași text nesplit (clonă măsurată în același loc).
+      const heights = await evaluate(`(() => {
+        const out = [];
+        for (const t of ${TITLES}) {
+          if (!t.querySelector('.reveal-title-inner') || ${JSON.stringify(RICH_TITLES)}.includes(t.id)) continue;
+          const clone = t.cloneNode(false);
+          clone.textContent = t.textContent;
+          clone.removeAttribute('id');
+          clone.removeAttribute('aria-label');
+          clone.style.cssText = t.style.cssText + ';position:absolute;visibility:hidden;width:' + t.getBoundingClientRect().width + 'px';
+          t.parentElement.appendChild(clone);
+          out.push([Math.round(t.getBoundingClientRect().height * 10) / 10, Math.round(clone.getBoundingClientRect().height * 10) / 10]);
+          clone.remove();
+        }
+        return out;
+      })()`);
+      assert.ok(heights.length > 0, `${path} @${w}: titluri împărțite de măsurat`);
+      for (const [split, plain] of heights) assert.ok(Math.abs(split - plain) <= 0.5, `${path} @${w}: înălțime ${split} (split) vs ${plain} (text simplu)`);
+
+      // Coregrafia rulează: la derularea spre primul titlu nedeclanșat, rândurile se mișcă, linia încă așteaptă (+0,35 s).
+      const target = await evaluate(`(() => {
+        const t = ${TITLES}.find((x) => x.querySelector('.reveal-title-inner'));
+        t.dataset.probe = '1';
+        return t.getBoundingClientRect().top + scrollY - innerHeight * 0.6;
+      })()`);
+      await evaluate(`window.scrollTo(0, ${Math.max(0, target)})`);
+      await sleep(180);
+      const mid = await evaluate(`(() => {
+        const t = document.querySelector('[data-probe]');
+        const moving = [...t.querySelectorAll('.reveal-title-inner')].some((l) => getComputedStyle(l).transform !== 'none');
+        const path = t.parentElement.querySelector('.infinite-line-path');
+        return { moving, lineOffset: parseFloat(getComputedStyle(path).strokeDashoffset) };
+      })()`);
+      assert.equal(mid.moving, true, `${path} @${w}: rândurile nu se mișcă la 180 ms după declanșare`);
+      assert.ok(mid.lineOffset >= 99, `${path} @${w}: linia a pornit înaintea întârzierii de 0,35 s (offset ${mid.lineOffset})`);
+
+      await scrollThrough();
+      const m = await evaluate('window.__motion');
+      assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
+      assert.equal(await evaluate(touchedTitles), 0, `${path} @${w}: după scroll titlurile revin la text simplu`);
+      assert.equal(await evaluate(touchedEyebrows), 0, `${path} @${w}: eyebrow-uri cu stil inline rămas`);
+      assert.equal(await evaluate(`(${hiddenCount})`), 0, `${path} @${w}: elemente ascunse după scroll`);
+      assert.equal(await evaluate(`(${undrawnLines})`), 0, `${path} @${w}: linii nedesenate după scroll`);
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+    }
+  }
+});
+
+test('f6. fără JS: titluri text simplu, linia din hero se desenează din CSS, celelalte linii sunt desenate', { timeout: 120_000 }, async () => {
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    for (const path of LINES_PAGES) {
+      await open(path, 1440, 900);
+      if (hasHeroLine(path)) {
+        const anim = await cdp.send('Runtime.evaluate', { expression: `document.getAnimations().filter((a) => a.animationName && a.animationName.includes('lineDraw')).length`, returnByValue: true });
+        assert.ok(anim.result.value >= 1, `${path}: animația CSS a liniei din hero pornește fără JS`);
+      }
+      await sleep(2000);
+      const r = await cdp.send('Runtime.evaluate', {
+        expression: `JSON.stringify({ touched: ${touchedTitles}, hidden: ${hiddenCount}, undrawn: ${undrawnLines}, jsMotion: document.documentElement.classList.contains('js-motion') })`,
+        returnByValue: true,
+      });
+      assert.deepEqual(JSON.parse(r.result.value), { touched: 0, hidden: 0, undrawn: 0, jsMotion: false }, `${path}: fără JS`);
+    }
+  } finally {
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+});
+
+// ── Motion v1: imagini cu dezvăluire (E3), rânduri în cascadă (E4), banda de cifre (E5) ───────────────────────────
+/** Cadre de imagine, imagini, legende, rânduri și hairline-uri care NU sunt în starea finală (întregi, vizibile). */
+const incompleteMedia = `(() => {
+  const q = (s) => [...document.querySelectorAll(s)];
+  return {
+    frames: q('[data-reveal-media]').filter((f) => getComputedStyle(f).clipPath !== 'none').length,
+    images: q('[data-reveal-media] img').filter((i) => getComputedStyle(i).transform !== 'none').length,
+    captions: q('[data-reveal-caption]').filter((c) => getComputedStyle(c).opacity !== '1').length,
+    rows: q('[data-reveal-preset] > *').filter((r) => getComputedStyle(r).opacity !== '1' || getComputedStyle(r).transform !== 'none').length,
+    hairlines: q('[data-reveal-hairline]').filter((h) => getComputedStyle(h).transform !== 'none').length,
+  };
+})()`;
+const MEDIA_DONE = { frames: 0, images: 0, captions: 0, rows: 0, hairlines: 0 };
+
+test('f7a. E3-E5 la tipărire, cu reduced-motion și fără JS: imagini întregi, rânduri vizibile, hairline desenat', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  const pages = [...DRAFT_PAGES, '/', '/evenimente/'];
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    for (const path of pages) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path}: tipărire`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    for (const path of pages) {
+      await open(path, 390, 844);
+      await sleep(500);
+      assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path}: reduced-motion`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    for (const path of pages) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      const r = await cdp.send('Runtime.evaluate', { expression: `JSON.stringify(${incompleteMedia})`, returnByValue: true });
+      assert.deepEqual(JSON.parse(r.result.value), MEDIA_DONE, `${path}: fără JS`);
+    }
+  } finally {
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+});
+
+test('f7b. E3-E5 cu pauza apăsată: la derulare totul e instant întreg, iar imaginile lazy se încarcă', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const path of DRAFT_PAGES) {
+    await open(path, 1440, 900);
+    await evaluate(`document.getElementById('motion-toggle').click()`);
+    await sleep(100);
+    await scrollThrough(250, 120);
+    assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path}: pauză`);
+  }
+});
+
+test('f7c. E3-E5 la scroll normal: starea ascunsă există înainte, la final totul e întreg, imaginile lazy apar, CLS mic, transform pe <tr>', { timeout: 240_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const [w, h] of VIEWPORTS) {
+    for (const path of DRAFT_PAGES) {
+      await open(path, w, h);
+      await sleep(700);
+      const before = await evaluate(incompleteMedia);
+      assert.ok(before.frames > 0 || before.rows > 0, `${path} @${w}: nimic de dezvăluit sub pliu (testul n-ar avea sens): ${JSON.stringify(before)}`);
+      await scrollThrough(250, 160);
+      await sleep(2200); // 1,6 s scale + coadă
+      assert.deepEqual(await evaluate(incompleteMedia), MEDIA_DONE, `${path} @${w}: după scroll`);
+      const broken = await evaluate(`[...document.querySelectorAll('[data-reveal-media] img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length`);
+      assert.equal(broken, 0, `${path} @${w}: imagini lazy neîncărcate sub clip-path`);
+      const m = await evaluate('window.__motion');
+      assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+    }
+  }
+});
+
+test('f7d. rânduri: <tr> primește transform în timpul apariției (Chromium) și ajunge la repaus', { timeout: 120_000 }, async (t) => {
+  if (!needDraftPages(t) || !DRAFT_PAGES.includes('/incubare/')) return;
+  await open('/incubare/', 1440, 900);
+  await sleep(500);
+  await evaluate(`document.querySelector('.pkg-table').scrollIntoView({ block: 'start' })`);
+  await sleep(250);
+  const mid = await evaluate(`[...document.querySelectorAll('.pkg-table tbody tr')].map((r) => getComputedStyle(r).transform + '|' + getComputedStyle(r).opacity)`);
+  assert.ok(mid.some((s) => !s.startsWith('none|1')), `rândurile nu se animă: ${JSON.stringify(mid)}`);
+  await sleep(1500);
+  assert.equal(await evaluate(`[...document.querySelectorAll('.pkg-table tbody tr')].filter((r) => getComputedStyle(r).transform !== 'none' || getComputedStyle(r).opacity !== '1').length`), 0);
+});
+
+// ── Motion v1: parallax pe hero (E6) și bara de ancore cu secțiunea activă (E7) ────────────────────────────────────
+const HERO_IMG = `document.querySelector('header [data-parallax] img')`;
+/** Deplasarea Y a imaginii din hero, în % din înălțimea ei (din matricea computed), și scale-ul. */
+const heroShift = `(() => {
+  const img = ${HERO_IMG};
+  const t = getComputedStyle(img).transform;
+  if (t === 'none') return { none: true };
+  const m = t.match(/matrix\\(([^)]+)\\)/)[1].split(',').map(Number);
+  return { none: false, scale: m[0], percent: (m[5] / img.offsetHeight) * 100 };
+})()`;
+/** Elementul LCP al paginii (tag + dacă e imaginea din hero). */
+const lcpInfo = `new Promise((resolve) => {
+  new PerformanceObserver((list) => {
+    resolve(list.getEntries().map((e) => {
+      const cs = e.element ? getComputedStyle(e.element) : null;
+      return {
+        tag: e.element?.tagName,
+        inHero: !!e.element?.closest('header'),
+        t: Math.round(e.startTime),
+        hidden: cs ? cs.opacity !== '1' || cs.visibility !== 'visible' || cs.clipPath !== 'none' : null,
+      };
+    }));
+  }).observe({ type: 'largest-contentful-paint', buffered: true });
+})`;
+const barState = `(() => ({
+  current: document.querySelectorAll('[data-anchor-bar] [aria-current]').length,
+  indicator: document.querySelectorAll('.anchor-indicator').length,
+  broken: [...document.querySelectorAll('[data-anchor-bar] a')].filter((a) => !document.getElementById(a.hash.slice(1))).length,
+  links: document.querySelectorAll('[data-anchor-bar] a').length,
+}))()`;
+
+test('f8a. E6-E7 la tipărire, cu reduced-motion și fără JS: imaginea din hero fără transform, bara fără aria-current din JS, linkuri funcționale', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  const check = async (label, evalFn) => {
+    for (const path of DRAFT_PAGES) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      const shift = await evalFn(heroShift);
+      assert.equal(shift.none, true, `${path}: ${label}: imaginea hero are transform`);
+      if (path === '/spatii/') {
+        const bar = await evalFn(barState);
+        assert.equal(bar.current, 0, `${path}: ${label}: aria-current setat`);
+        // La tipărire scriptul rulează doar bara (informație de stare), deci indicatorul poate exista; fără JS nu.
+        if (label === 'fără JS') assert.equal(bar.indicator, 0, `${path}: ${label}: indicator`);
+        assert.equal(bar.broken, 0, `${path}: ${label}: link către id inexistent`);
+        assert.ok(bar.links > 0);
+      }
+    }
+  };
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  try {
+    // La reduced-motion starea barei se actualizează totuși (informație), fără indicator animat; aici doar hero.
+    for (const path of DRAFT_PAGES) {
+      await open(path, 1440, 900);
+      await sleep(500);
+      assert.equal((await evaluate(heroShift)).none, true, `${path}: reduced-motion: imaginea hero are transform`);
+      await evaluate('window.scrollTo(0, 400)');
+      await sleep(600);
+      assert.equal((await evaluate(heroShift)).none, true, `${path}: reduced-motion, după scroll`);
+    }
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    await check('tipărire', evaluate);
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+  }
+  await cdp.send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    await check('fără JS', async (expr) => JSON.parse((await cdp.send('Runtime.evaluate', { expression: `JSON.stringify(${expr})`, returnByValue: true })).result.value));
+  } finally {
+    await cdp.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+});
+
+test('f8b. E6 la scroll: imaginea din hero e candidat LCP, imaginea se mișcă între 0 și 8% (4% sub 640 px), fără CLS; pauza o oprește', { timeout: 240_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const [w, h, max] of [[1440, 900, 8], [390, 844, 4]]) {
+    for (const path of DRAFT_PAGES) {
+      // Parallax-ul nu trebuie să întârzie sau să ascundă conținutul din hero. Se măsoară ce contează pentru LCP:
+      // candidatul FINAL e un element din hero (imaginea SAU H1-ul), raportat sub 2,5 s și fără opacity < 1 /
+      // visibility / clip-path ascunse. Nu cerem ca tocmai imaginea să fie LCP: browserul atribuie uneori LCP-ul
+      // H1-ului când imaginea (servită de pe disc) e raportată mai târziu, fără nicio pierdere de timp LCP; asertul
+      // pe imagine pica ~1 din 4 rulări, la fel și fără scale-ul parallax.
+      await open(path, w, h);
+      await sleep(2000);
+      const lcp = await evaluate(lcpInfo);
+      const finalEntry = lcp[lcp.length - 1];
+      // Pe ecran îngust candidatul final poate fi și paragraful din hero (imaginea e sub text): contează doar `header`.
+      assert.ok(finalEntry?.inHero, `${path} @${w}: LCP-ul final nu e din hero: ${JSON.stringify(lcp)}`);
+      assert.ok(finalEntry.t < 2500, `${path} @${w}: LCP ${finalEntry.t} ms: ${JSON.stringify(lcp)}`);
+      assert.equal(finalEntry.hidden, false, `${path} @${w}: elementul LCP e ascuns: ${JSON.stringify(lcp)}`);
+      assert.equal(await evaluate(`getComputedStyle(${HERO_IMG}).opacity + getComputedStyle(${HERO_IMG}).visibility`), '1visible', `${path} @${w}: imaginea hero ascunsă`);
+      const start = await evaluate(heroShift);
+      assert.equal(start.none, false, `${path} @${w}: fără scale static`);
+      assert.ok(Math.abs(start.scale - 1.1) < 0.001 && Math.abs(start.percent) < 0.5, `${path} @${w}: stare inițială ${JSON.stringify(start)}`);
+      const headerBottom = await evaluate(`document.querySelector('[data-parallax]').closest('header').getBoundingClientRect().bottom + window.scrollY`);
+      await evaluate(`window.scrollTo(0, ${Math.round(headerBottom / 2)})`);
+      await sleep(1500);
+      const mid = await evaluate(heroShift);
+      assert.ok(mid.percent > 0.3 && mid.percent < max, `${path} @${w}: la mijloc ${JSON.stringify(mid)}`);
+      await evaluate(`window.scrollTo(0, ${Math.round(headerBottom)})`);
+      await sleep(1500);
+      const end = await evaluate(heroShift);
+      assert.ok(end.percent > max - 0.5 && end.percent <= max + 0.01, `${path} @${w}: la final ${JSON.stringify(end)}`);
+      const m = await evaluate('window.__motion');
+      assert.ok(m.cls < 0.02, `${path} @${w}: CLS ${m.cls.toFixed(4)}`);
+    }
+  }
+  await open(DRAFT_PAGES[0], 1440, 900);
+  await evaluate(`document.getElementById('motion-toggle').click()`);
+  await sleep(200);
+  await evaluate('window.scrollTo(0, 500)');
+  await sleep(1500);
+  assert.ok(Math.abs((await evaluate(heroShift)).percent) < 0.01, 'pauză: imaginea trebuie să rămână la 0');
+});
+
+test('f8d. titlul cu <br> ascuns (#form-title, Acasă) are aceeași înălțime înainte și după apariție la 360-1440 px, fără CLS la scroll lent la 390', { timeout: 240_000 }, async () => {
+  const titleBox = `(() => { const t = document.getElementById('form-title'); return { h: t.getBoundingClientRect().height, lines: t.querySelectorAll('.reveal-title-inner').length, done: t.style.opacity === '' && t.querySelectorAll('.reveal-title-inner').length === 0 }; })()`;
+  for (const w of [360, 390, 430, 600, 1440]) {
+    await open('/', w, 900);
+    await sleep(800);
+    const before = await evaluate(titleBox); // titlu încă nedeclanșat (sub pliu): învelit în mască, ascuns sub ea
+    assert.ok(before.lines > 0, `@${w}: titlul trebuie să fie învelit înainte de declanșare`);
+    const top = await evaluate(`document.getElementById('form-title').getBoundingClientRect().top + window.scrollY`);
+    await evaluate(`window.scrollTo(0, ${Math.round(top - 500)})`);
+    await sleep(350);
+    const mid = await evaluate(titleBox); // în timpul animației
+    await sleep(2300);
+    const after = await evaluate(titleBox);
+    assert.equal(after.lines, 0, `@${w}: învelișul titlului nu s-a desfăcut`);
+    assert.ok(Math.abs(before.h - mid.h) <= 0.5, `@${w}: înălțimea titlului în timpul animației ${before.h} -> ${mid.h}`);
+    assert.ok(Math.abs(before.h - after.h) <= 0.5, `@${w}: înălțimea titlului s-a schimbat ${before.h} -> ${after.h}`);
+    assert.equal(await evaluate(`getComputedStyle(document.getElementById('form-title')).opacity`), '1', `@${w}: titlul rămas ascuns`);
+  }
+  await open('/', 390, 844);
+  await sleep(800);
+  const total = await evaluate('document.documentElement.scrollHeight');
+  for (let y = 0; y < total; y += 120) {
+    await evaluate(`window.scrollTo(0, ${y})`);
+    await sleep(60);
+  }
+  await sleep(1500);
+  const m = await evaluate('window.__motion');
+  assert.ok(m.cls <= 0.01, `Acasă @390: CLS la scroll lent ${m.cls.toFixed(4)}`);
+});
+
+test('f8e. tipărire după derularea parțială: imaginile E3 încă neapărute și hero-ul nu rămân mărite sau tăiate', { timeout: 120_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  for (const path of DRAFT_PAGES) {
+    await open(path, 1440, 900);
+    await sleep(600);
+    await evaluate('window.scrollTo(0, 600)');
+    await sleep(1200);
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+    try {
+      await sleep(200);
+      const bad = await evaluate(`[...document.querySelectorAll('[data-reveal-media], [data-reveal-media] img, [data-parallax] img')].filter((e) => { const cs = getComputedStyle(e); return cs.transform !== 'none' || cs.clipPath !== 'none'; }).length`);
+      assert.equal(bad, 0, `${path}: elemente cu transform/clip-path la tipărire`);
+    } finally {
+      await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+    }
+  }
+});
+
+test('f9a. reload cu pagina deja derulată: fără excepții, js-motion prezent, exact un aria-current (bara de ancore)', { timeout: 180_000 }, async (t) => {
+  if (!needDraftPages(t)) return;
+  const paths = ['/spatii/', '/en/spaces/'].filter((p) => existsSync(join(DIST, p, 'index.html')));
+  assert.ok(paths.length > 0);
+  for (const path of paths) {
+    await open(path, 1440, 900);
+    await evaluate('window.scrollTo(0, 4000)');
+    await sleep(800);
+    const loaded = cdp.once('Page.loadEventFired');
+    await cdp.send('Page.reload');
+    await loaded;
+    await sleep(2000);
+    assert.deepEqual(await evaluate('window.__motion.errors'), [], `${path}: excepții la reload derulat`);
+    assert.equal(await evaluate(`document.documentElement.classList.contains('js-motion')`), true, `${path}: js-motion lipsește după reload`);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-anchor-bar] [aria-current]').length`), 1, `${path}: aria-current după reload`);
+  }
+});
+
+test('f9b. numele accesibil al titlurilor învelite = textul întreg (rândurile separate prin spațiu), fără aria-label pus de noi (390 și 1440)', { timeout: 240_000 }, async () => {
+  await cdp.send('Accessibility.enable');
+  const pages = ['/', '/en/', ...DRAFT_PAGES, ...['/en/incubation/', '/en/spaces/'].filter((p) => existsSync(join(DIST, p, 'index.html')))];
+  let checked = 0;
+  for (const w of [390, 1440]) {
+    for (const path of pages) {
+      await open(path, w, 900);
+      await sleep(500);
+      const count = await evaluate(`document.querySelectorAll('[data-reveal-lines]').length`);
+      for (let i = 0; i < count; i++) {
+        const info = await evaluate(`(() => { const t = document.querySelectorAll('[data-reveal-lines]')[${i}]; return { wrapped: !!t.querySelector('.reveal-title-mask'), label: t.getAttribute('aria-label'), text: t.innerText.replace(/\\s+/g, ' ').trim() }; })()`);
+        assert.equal(info.label, null, `${path} @${w} #${i}: aria-label pe titlu`);
+        if (!info.wrapped) continue; // deja în viewport: neatins
+        const obj = await cdp.send('Runtime.evaluate', { expression: `document.querySelectorAll('[data-reveal-lines]')[${i}]` });
+        const tree = await cdp.send('Accessibility.getPartialAXTree', { objectId: obj.result.objectId, fetchRelatives: false });
+        const node = tree.nodes[0];
+        assert.equal(node?.role?.value, 'heading', `${path} @${w} #${i}: rol`);
+        assert.equal(String(node?.name?.value ?? '').replace(/\s+/g, ' ').trim(), info.text, `${path} @${w} #${i}: nume accesibil`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 8, `prea puține titluri verificate: ${checked}`);
+});
+
+test('f8c. E7: aria-current urmărește secțiunea (exact un link), indicatorul stă sub el, pe 390 px linkul activ e vizibil și pagina nu sare', { timeout: 240_000 }, async (t) => {
+  if (!needDraftPages(t) || !DRAFT_PAGES.includes('/spatii/')) return;
+  const active = `(() => {
+    const cur = [...document.querySelectorAll('[data-anchor-bar] [aria-current]')];
+    const ul = document.querySelector('[data-anchor-bar] ul');
+    const ind = document.querySelector('.anchor-indicator')?.getBoundingClientRect();
+    const r = cur[0]?.getBoundingClientRect();
+    const u = ul.getBoundingClientRect();
+    return { n: cur.length, href: cur[0]?.getAttribute('href'), value: cur[0]?.getAttribute('aria-current'),
+      visible: r ? r.left >= u.left - 1 && r.right <= u.right + 1 : null,
+      indicatorOk: r && ind ? Math.abs(ind.left - r.left) < 2 && Math.abs(ind.width - r.width) < 2 : null };
+  })()`;
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    await open('/spatii/', w, h);
+    await sleep(500);
+    assert.equal((await evaluate(active)).n, 0, `@${w}: înainte de prima secțiune nu e nimic activ`);
+    const ids = await evaluate(`[...document.querySelectorAll('[data-anchor-bar] a')].map((a) => a.hash.slice(1))`);
+    for (const id of [ids[0], ids.at(-1)]) {
+      await evaluate(`document.getElementById('${id}').scrollIntoView({ block: 'start' })`);
+      await sleep(1300);
+      const a = await evaluate(active);
+      const dbg = await evaluate(`JSON.stringify({ y: scrollY, top: document.getElementById('${id}').getBoundingClientRect().top, vh: innerHeight, h: document.documentElement.scrollHeight })`);
+      assert.equal(a.n, 1, `@${w} #${id}: exact un link activ ${dbg}`);
+      assert.equal(a.href, `#${id}`, `@${w} #${id}: linkul activ`);
+      assert.equal(a.value, 'location');
+      assert.equal(a.visible, true, `@${w} #${id}: linkul activ nu e vizibil în listă`);
+      assert.equal(a.indicatorOk, true, `@${w} #${id}: indicatorul nu e sub linkul activ`);
+      const y1 = await evaluate('window.scrollY');
+      await sleep(800);
+      assert.equal(await evaluate('window.scrollY'), y1, `@${w} #${id}: pagina a sărit`);
+    }
   }
 });

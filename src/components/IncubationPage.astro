@@ -80,7 +80,7 @@ const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
               <th scope="col" role="columnheader">{t(lang, 'page.col.price')}</th>
             </tr>
           </thead>
-          <tbody role="rowgroup">
+          <tbody role="rowgroup" data-reveal-stagger data-reveal-preset="rows">
             {data.packages.items.map((p) => (
               <tr role="row">
                 <th scope="row" role="rowheader">{p.name}</th>
@@ -101,7 +101,7 @@ const phoneHref = `tel:${CONTACT_TELEPHONE.replaceAll(' ', '')}`;
     <section id="inclus" class="bg-charcoal py-16 md:py-24" aria-labelledby="inclus-titlu">
       <div class="section-container">
         <SectionHeading id="inclus-titlu" title={data.included.title} />
-        <ul class="list-none m-0 border-t border-white/10 max-w-[68ch]">
+        <ul class="list-none m-0 border-t border-white/10 max-w-[68ch]" data-reveal-stagger data-reveal-preset="rows">
           {data.included.items.map((item) => (
             <li class="font-sans text-sand border-b border-white/10 py-3" style="font-size: 1.0625rem; line-height: 1.5;"><Gaps text={item} /></li>
           ))}

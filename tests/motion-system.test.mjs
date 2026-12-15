@@ -45,7 +45,7 @@ test('după apariție nu rămâne transform inline (hover CSS poate ridica cardu
 test('clasa js-motion se pune din script și doar fără prefers-reduced-motion', () => {
   assert.match(LIB, /MOTION_CLASS = 'js-motion'/);
   assert.match(LIB, /classList\.add\(MOTION_CLASS\)/);
-  assert.match(LIB, /if \(prefersReducedMotion\(\)\) return;/);
+  assert.match(LIB, /if \(prefersReducedMotion\(\) \|\| window\.matchMedia\('print'\)\.matches\) return;/);
   assert.match(LIB, /prefers-reduced-motion: reduce/);
 });
 
@@ -66,7 +66,8 @@ test('doar transform și opacity: fără transition: all, fără proprietăți d
   const card = CSS.match(/\.card-surface \{([\s\S]*?)\n  \}/)[1];
   assert.doesNotMatch(card, /transition:\s*all/);
   assert.match(card, /transform 0\.3s[\s\S]*box-shadow 0\.3s[\s\S]*border-color 0\.25s/);
-  assert.doesNotMatch(LIB, /\b(top|left|width|height|margin)\s*:/);
+  // Fără prefix cu cratimă: `(max-width: …)` din media query-uri nu e o proprietate animată.
+  assert.doesNotMatch(LIB, /(?<![-\w])(top|left|width|height|margin)\s*:/);
 });
 
 test('.card-lift: ridicare la hover doar pe dispozitive cu hover; fără ridicare la reduced-motion', () => {
@@ -185,7 +186,8 @@ test('InfiniteLine: linia dintr-un [data-reveal] încă ascuns așteaptă apari�
 test('InfiniteLine: starea ascunsă doar sub html.js-motion; fără atribut stroke-dashoffset pe path', () => {
   const line = read('src/components/InfiniteLine.astro');
   assert.doesNotMatch(line, /stroke-dashoffset="/);
-  assert.match(line, /@media screen and \(prefers-reduced-motion: no-preference\) \{\s*:global\(html\.js-motion\) \.infinite-line-svg:not\(\.revealed\) \.infinite-line-path \{\s*stroke-dashoffset: 100;/);
+  // Linia din hero (data-line-hero) e exclusă: se desenează din CSS pur, nu din starea ascunsă pusă de JS.
+  assert.match(line, /@media screen and \(prefers-reduced-motion: no-preference\) \{\s*:global\(html\.js-motion\) \.infinite-line-wrapper:not\(\[data-line-hero\]\) \.infinite-line-svg:not\(\.revealed\) \.infinite-line-path \{\s*stroke-dashoffset: 100;/);
   assert.match(line, /:global\(html\.motion-paused\) \.infinite-line-path \{\s*transition: none;/);
   assert.match(LIB, /\.infinite-line-wrapper/);
 });
@@ -198,4 +200,136 @@ test('FourVerticals folosește mecanismul și clasele comune, fără style inlin
   assert.doesNotMatch(VERTICALS, /gsap/);
   // Bordura a trecut în .card-surface: inline-ul nu o mai duce (altfel ar bate border-color de la hover)
   assert.doesNotMatch(VERTICALS, /style="[^"]*border:/);
+});
+
+// ── Motion v1: E1 titluri pe rânduri + E2 linia infinită sincronizată ─────────────────────────────────────────────
+
+/** Scoate din CSS blocurile `@media print { ... }` (acolade echilibrate), ca să se poată verifica restul. */
+function withoutPrintBlocks(css) {
+  let out = '';
+  let i = 0;
+  while (i < css.length) {
+    const at = css.indexOf('@media print', i);
+    if (at === -1) {
+      out += css.slice(i);
+      break;
+    }
+    out += css.slice(i, at);
+    let depth = 0;
+    let j = css.indexOf('{', at);
+    for (; j < css.length; j++) {
+      if (css[j] === '{') depth++;
+      else if (css[j] === '}' && --depth === 0) break;
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
+test('MOTION: valorile din specificație (expo.out; titlu 120 %, 0,9 s, top 85 %; eyebrow 12 px, 0,6 s, cu 0,1 s înainte; linie +0,35 s, 1,1 s; hero 0,5 s, 1,1 s)', () => {
+  const m = LIB.match(/export const MOTION = \{([\s\S]*?)\n\} as const;/);
+  assert.ok(m, 'obiectul MOTION lipsește');
+  const body = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(body, /ease: 'expo\.out'/);
+  assert.match(body, /lines: \{ yPercent: 120, duration: 0\.9, start: 'top 85%' \}/);
+  assert.match(body, /eyebrow: \{ y: 12, duration: 0\.6, lead: 0\.1 \}/);
+  assert.match(body, /line: \{ delay: 0\.35, duration: 1\.1 \}/);
+  assert.match(body, /heroLine: \{ delay: 0\.5, duration: 1\.1 \}/);
+});
+
+test('SectionHeading: h2 cu data-reveal-lines, eyebrow animat separat, linia sincronizată; wrapperul nu mai are data-reveal', () => {
+  const src = read('src/components/page/SectionHeading.astro');
+  assert.match(src, /<h2 [^>]*\bdata-reveal-lines\b/);
+  assert.match(src, /<p data-reveal-eyebrow /);
+  assert.match(src, /<InfiniteLine [^>]*\bsync\b/);
+  // un element, un singur mecanism: nimic din SectionHeading nu mai are data-reveal / data-reveal-item / data-reveal-y
+  assert.doesNotMatch(src.replace(/data-reveal-(lines|eyebrow)/g, ''), /data-reveal/);
+});
+
+test('titlurile urcă dintr-o mască fără SplitText (semgrep pe dist): înveliș din două blocuri, un singur apel de declanșare', () => {
+  assert.doesNotMatch(LIB, /SplitText/);
+  assert.doesNotMatch(read('package.json'), /SplitText/);
+  assert.match(LIB, /className = 'reveal-title-mask'/);
+  assert.match(LIB, /className = 'reveal-title-inner'/);
+  assert.match(LIB, /mask\.replaceWith\(/);
+  assert.match(LIB, /ScrollTrigger\.create\(\{ trigger: title, start: MOTION\.lines\.start, once: true/);
+});
+
+test('titlurile: starea ascunsă vine doar din JS; masca din CSS nu ascunde nimic, iar eyebrow-ul nu e atins în afara @media print', () => {
+  const css = withoutPrintBlocks(CSS);
+  assert.doesNotMatch(css, /reveal-line/);
+  const mask = css.match(/\.reveal-title-mask \{([^}]*)\}/);
+  assert.ok(mask, 'regula măștii lipsește');
+  assert.doesNotMatch(mask[1], /opacity|transform|visibility|display:\s*none/);
+  assert.match(mask[1], /overflow: clip/);
+  assert.doesNotMatch(css, /data-reveal-lines/);
+  assert.doesNotMatch(css, /data-reveal-eyebrow/);
+  // nici în stilul componentelor (InfiniteLine, SectionHeading)
+  for (const f of ['src/components/InfiniteLine.astro', 'src/components/page/SectionHeading.astro']) {
+    const style = read(f).match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+    assert.doesNotMatch(style, /reveal-line|data-reveal-lines/, f);
+  }
+  // singurul loc cu stil pe rânduri e @media print, care anulează stilul inline (mască, transformare, eyebrow, linie)
+  const print = CSS.match(/@media print \{([\s\S]*?)\n\}\n?$/);
+  assert.ok(print, 'blocul @media print lipsește');
+  assert.match(print[1], /\.reveal-title-inner \{\s*transform: none !important;/);
+  assert.match(print[1], /\.reveal-title-mask \{\s*overflow: visible !important;/);
+  assert.match(print[1], /\.eyebrow \{\s*opacity: 1 !important;/);
+  assert.match(print[1], /\.infinite-line-path \{\s*stroke-dashoffset: 0 !important;/);
+});
+
+test('initMotion iese la reduced-motion ÎNAINTE de orice atingere a DOM-ului (înveliș de titlu inclus)', () => {
+  const body = LIB.slice(LIB.indexOf('export function initMotion'));
+  const guard = body.indexOf("if (prefersReducedMotion() || window.matchMedia('print').matches) return;");
+  assert.ok(guard > -1, 'garda lipsește');
+  assert.ok(guard < body.indexOf('querySelectorAll'), 'garda vine după prima interogare DOM');
+  assert.ok(guard < body.indexOf('titles.forEach'), 'garda vine după învelirea titlurilor');
+  assert.ok(guard < body.indexOf('classList.add(MOTION_CLASS)'));
+});
+
+test('pauza: coregrafiile de titlu în curs intră în `running` (progress(1) la pauză); cele viitoare apar instant', () => {
+  assert.match(LIB, /running\.add\(tl\)/);
+  assert.match(LIB, /running\.delete\(tl\)/);
+  assert.match(LIB, /if \(paused\) Array\.from\(running\)\.forEach\(\(tween\) => tween\.progress\(1\)\)/);
+  // declanșare sub pauză: finish() direct, fără timeline
+  assert.match(LIB, /if \(isPaused\(\)\) \{\s*finish\(\);\s*return;\s*\}/);
+  // la final titlul revine la text simplu (fără mască rămasă)
+  assert.match(LIB, /state = 'done';\s*mask\.replaceWith\(/);
+});
+
+test('hero-ul nu primește data-reveal*: H1, imaginea și linia intră prin page-enter / CSS', () => {
+  const hero = read('src/components/page/PageHero.astro');
+  assert.doesNotMatch(hero, /data-reveal/);
+  assert.match(hero, /<h1 class="page-enter hero-enter /);
+  assert.match(hero, /<InfiniteLine [^>]*class="page-enter hero-enter [^"]*" hero \/>/);
+  assert.match(hero, /<div class="lg:col-span-6 page-enter hero-enter enter-body">\s*<MediaFigure/);
+  // imaginea din hero e eager (LCP): nu se ascunde și nu se animă din JS
+  assert.match(hero, /<MediaFigure [^>]*\beager\b/);
+});
+
+test('linii hero (CSS): toate liniile de sub H1 au `hero`, niciuna `sync`; animația e 1,1 s, delay 0,5 s, curba de brand', () => {
+  const files = [
+    'src/components/page/PageHero.astro',
+    'src/components/EventsPage.astro',
+    'src/components/NotFoundPage.astro',
+    'src/components/LegalDoc.astro',
+    'src/pages/legal/confidentialitate.astro',
+    'src/pages/legal/cookies.astro',
+    'src/pages/legal/termeni.astro',
+  ];
+  for (const f of files) {
+    const m = read(f).match(/<InfiniteLine [^>]*page-enter[^>]*\/>/);
+    assert.ok(m, `${f}: linia de sub H1`);
+    assert.match(m[0], /\bhero\b \/>$/, f);
+    assert.doesNotMatch(m[0], /\bsync\b/, f);
+  }
+  const line = read('src/components/InfiniteLine.astro');
+  assert.match(line, /\.infinite-line-wrapper\[data-line-hero\] \.infinite-line-path \{\s*animation: lineDraw 1\.1s cubic-bezier\(0\.16, 1, 0\.3, 1\) 0\.5s backwards;/);
+  assert.match(line, /@keyframes lineDraw \{\s*from \{\s*stroke-dashoffset: 100;\s*\}\s*to \{\s*stroke-dashoffset: 0;/);
+  // fără JS / print / reduced-motion / pauză: linia e desenată (fără animație)
+  assert.match(line, /:global\(html\.motion-paused\) \.infinite-line-wrapper\[data-line-hero\] \.infinite-line-path \{\s*animation: none;/);
+  assert.match(line, /@media \(prefers-reduced-motion: reduce\) \{[^@]*animation: none;/);
+  assert.match(line, /@media print \{\s*\.infinite-line-wrapper\[data-line-hero\] \.infinite-line-path \{\s*animation: none;/);
+  // IntersectionObserver ignoră liniile hero și sync
+  assert.match(line, /querySelectorAll\('\.infinite-line-wrapper:not\(\[data-line-hero\]\):not\(\[data-line-sync\]\)'\)/);
 });
