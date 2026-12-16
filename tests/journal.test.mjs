@@ -117,3 +117,58 @@ test('pozele articolului SHARE: fără EXIF/GPS/autor/aparat în fișiere (citir
     assert.ok(bytes.length < 500 * 1024, `${name}: ${bytes.length} octeți`);
   }
 });
+
+test('pozele articolului SHARE: nicio secțiune de metadate JPEG (APP1–APP15, COM) înainte de datele imaginii', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../src/assets/uploads/share-2026/', import.meta.url);
+  for (const name of readdirSync(dir).filter((n) => n.endsWith('.jpg'))) {
+    const bytes = readFileSync(new URL(name, dir));
+    let i = 2;
+    const markers = [];
+    while (i + 3 < bytes.length && bytes[i] === 0xff && bytes[i + 1] !== 0xda) {
+      markers.push(bytes[i + 1]);
+      i += 2 + bytes.readUInt16BE(i + 2);
+    }
+    const metadata = markers.filter((m) => (m >= 0xe1 && m <= 0xef) || m === 0xfe);
+    assert.deepEqual(metadata, [], `${name}: secțiuni de metadate ${metadata.map((m) => m.toString(16))}`);
+  }
+});
+
+test('galeria articolului SHARE: 8 poze în fiecare limbă, alt-uri distincte, fără afirmații pe care poza nu le arată', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = new URL('../src/content/journal/', import.meta.url);
+  for (const lang of ['ro', 'en']) {
+    const file = readdirSync(dir).find((n) => n.endsWith(`.${lang}.md`));
+    assert.ok(file, `articol ${lang}`);
+    const front = readFileSync(new URL(file, dir), 'utf8').split('\n---\n')[0];
+    const galleryAt = front.indexOf('\ngallery:');
+    assert.ok(galleryAt !== -1, `${lang}: lipsește gallery`);
+    const alts = front
+      .slice(galleryAt)
+      .split('\n')
+      .filter((l) => l.trimStart().startsWith('alt: '))
+      .map((l) => l.trimStart().slice(5).trim());
+    assert.equal(alts.length, 8, `${lang}: 8 poze`);
+    assert.equal(new Set(alts).size, 8, `${lang}: alt-urile trebuie să fie distincte`);
+    for (const alt of alts) {
+      assert.ok(alt.length >= 30 && alt.length <= 200, `${lang}: lungime alt (${alt.length}): ${alt}`);
+      // Pozele arată și săli goale, expoziție, sculptură, machetă: un alt nu are voie să le numească laureați/câștigători.
+      assert.ok(!/laurea|castig|câștig|winner|laureate|premiat|awarded/i.test(alt), `${lang}: alt cu afirmație despre premiu: ${alt}`);
+    }
+  }
+});
+
+test('isExternalHref: gazdă asemănătoare cu a site-ului și majuscule în schemă sau gazdă', () => {
+  assert.equal(isExternalHref('https://ai17hub.ro.example.com/'), true);
+  assert.equal(isExternalHref('https://notai17hub.ro/'), true);
+  assert.equal(isExternalHref('HTTPS://EXAMPLE.COM/x'), true);
+  assert.equal(isExternalHref('https://AI17HUB.RO/evenimente/'), false);
+});
+
+test('markExternalLinks: link care înconjoară o imagine și mai multe linkuri pe rând', () => {
+  const out = markExternalLinks('<a href="https://e.com"><img src="a.webp" alt=""></a> <a href="/x/">i</a> <a href="https://f.com" title="t">f</a>', 'en');
+  assert.equal(out.split('target="_blank"').length - 1, 2, 'două linkuri externe');
+  assert.ok(out.includes('<a href="/x/">i</a>'));
+  assert.ok(out.includes('<img src="a.webp" alt=""><span class="sr-only"> (opens in a new tab)</span></a>'));
+  assert.ok(out.includes('<a href="https://f.com" title="t" target="_blank" rel="noopener noreferrer">f<span'));
+});
