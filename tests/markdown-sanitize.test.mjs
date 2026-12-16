@@ -291,3 +291,35 @@ test('rehypeExternalLinks: limba textului ascuns vine din numele fișierului (.e
   assert.ok(run('/c/journal/a.ro.md').includes('(se deschide într-o filă nouă)'));
   assert.ok(run(undefined).includes('(se deschide într-o filă nouă)'));
 });
+
+test('pipeline real: link extern în forme markdown rare (în jurul unei imagini, autolink, de referință, cu formatare, pe rând) e marcat o singură dată; hostul site-ului nu', async () => {
+  const hint = '<span class="sr-only"> (se deschide într-o filă nouă)</span>';
+  const mark = (html, href) => html.includes(`<a href="${href}" target="_blank" rel="noopener noreferrer">`);
+  const count = (html, fragment) => html.split(fragment).length - 1;
+
+  // link în jurul unei imagini relative: imaginea rămâne, textul ascuns vine în link, după imagine
+  const image = await render('[![Sigla](sigla.png)](https://exemplu.ro/sigla)');
+  assert.ok(mark(image, 'https://exemplu.ro/sigla'), image);
+  assert.ok(/<a [^>]*><img [^>]*alt="Sigla"[^>]*><span class="sr-only">[^<]*<\/span><\/a>/.test(image), image);
+
+  // autolink
+  const auto = await render('<https://exemplu.ro/auto>');
+  assert.ok(mark(auto, 'https://exemplu.ro/auto') && count(auto, hint) === 1, auto);
+
+  // link de referință
+  const ref = await render('[text][r]\n\n[r]: https://exemplu.ro/ref');
+  assert.ok(mark(ref, 'https://exemplu.ro/ref') && count(ref, hint) === 1, ref);
+
+  // formatare în text și mai multe linkuri pe același rând: fiecare primește un singur text ascuns
+  const rich = await render('[**bold** și _it_](https://a.example/x) apoi [b](https://b.example/y "t > u") și [c](/intern/)');
+  assert.ok(mark(rich, 'https://a.example/x') && rich.includes('<strong>bold</strong>'), rich);
+  // un `>` în title nu strică eticheta: target/rel vin după title, în aceeași etichetă
+  assert.ok(rich.includes('<a href="https://b.example/y" title="t > u" target="_blank" rel="noopener noreferrer">b'), rich);
+  assert.equal(count(rich, hint), 2, rich);
+  assert.ok(rich.includes('<a href="/intern/">c</a>'), rich);
+
+  // hostul site-ului (cu și fără www) nu e extern; un subdomeniu străin care conține numele site-ului, da
+  const own = await render('[a](https://ai17hub.ro/x) [b](https://www.ai17hub.ro/y) [c](https://ai17hub.ro.evil.example/z)');
+  assert.ok(own.includes('<a href="https://ai17hub.ro/x">a</a>') && own.includes('<a href="https://www.ai17hub.ro/y">b</a>'), own);
+  assert.ok(mark(own, 'https://ai17hub.ro.evil.example/z') && count(own, hint) === 1, own);
+});
