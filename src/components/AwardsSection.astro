@@ -2,10 +2,11 @@
 // Secțiunea de recunoaștere de pe pagina principală, imediat după hero: cele mai recente (max. 3) premii și nominalizări
 // din arhivă (poza peisaj, dacă are, și linkul spre articolul din Jurnal, dacă are `article`), ca carduri, cu link spre pagina Evenimente.
 // Fără intrări award/nomination nu se randează nimic (nici titlu, nici container).
-// Layout (din date, nu hard-codat): pe telefon, un card sub altul, poza sub text. De la 1024 px, primul card cu poză PEISAJ
-// (`photos[0]` mai lat decât înalt) ocupă tot rândul, cu poza lângă text (2 coloane în card), iar celelalte stau dedesubt pe
-// 2 coloane (fără card lat: 1–3 coloane, după numărul de carduri). Ordinea din DOM rămâne cea cronologică; cardul lat doar
-// se așază vizual primul (`lg:order-first`).
+// Layout (din date, nu hard-codat): pe telefon, un card sub altul, poza sub text. De la 1024 px, DOAR dacă primul card (cel mai
+// recent) are poză PEISAJ (`photos[0]` mai lat decât înalt), el ocupă tot rândul, cu poza lângă text (2 coloane în card), iar
+// celelalte stau dedesubt pe 2 coloane. Altfel nu există card lat și grila are 1–3 coloane, după numărul de carduri. Ordinea
+// vizuală = ordinea din DOM = ordinea de focus (cronologică; fără `order-*`). Testele citesc `data-wide` (pe card) și `data-cols`
+// (pe listă), nu clasele Tailwind.
 // Mișcarea e cea comună (motion-system.ts): titlu și carduri apar la scroll, linia infinită se desenează. Hover: `.card-lift`
 // (ridicare + accent verde) la cardul cu link spre articol, `.card-hover` (neutru) la cele fără link, ca în ArchiveCard.
 // Nu e banner: fără poziționare fixă, fără „LIVE”.
@@ -32,18 +33,23 @@ const hasLandscape = (item: ArchiveItem) => {
   const image = item.photos[0]?.image;
   return image !== undefined && image.width >= image.height;
 };
-const wideIndex = shown.findIndex(hasLandscape);
-const narrowCount = shown.length - (wideIndex >= 0 ? 1 : 0);
-// Clase literale (Tailwind le detectează la build): cu card lat, restul pe 2 coloane; fără, 1–3 coloane.
+// Cardul lat există doar pe poziția 0 (cel mai recent).
+const wideIndex = shown.length > 0 && hasLandscape(shown[0]!) ? 0 : -1;
+// Coloanele listei de la 1024 px: cu card lat, restul pe 2 coloane; fără, 1–3 coloane. Clase literale (Tailwind le detectează la build).
 const COLS = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' } as const;
-const gridCols = wideIndex >= 0 ? COLS[2] : COLS[Math.min(Math.max(narrowCount, 1), 3) as 1 | 2 | 3];
-// `sizes` (container 1200 px cu 24 px pe lateral = 1152 px util; goluri lg:gap-6 = 24 px; padding card p-5 = 20 px, lg:p-8 = 32 px).
-const WIDE_SIZES = '(min-width: 1200px) 528px, (min-width: 1024px) calc((100vw - 160px) / 2), calc(100vw - 88px)';
-const narrowSizes = narrowCount >= 3
-  ? '(min-width: 1200px) 355px, (min-width: 1024px) calc((100vw - 136px) / 3), calc(100vw - 88px)'
-  : narrowCount === 2
-    ? '(min-width: 1200px) 524px, (min-width: 1024px) calc((100vw - 112px) / 2), calc(100vw - 88px)'
-    : '(min-width: 1200px) 1112px, calc(100vw - 88px)';
+const cols = (wideIndex >= 0 ? 2 : Math.min(Math.max(shown.length, 1), 3)) as 1 | 2 | 3;
+// `sizes`: container 1200 px cu 24 px pe lateral (1152 px util la ≥ 1200; sub 1200, 100vw - 48 px), goluri lg:gap-6 = 24 px,
+// padding card p-5 = 40 px în total (lg:p-8 = 64 px la cardul lat) și gap-8 = 32 px între text și poză în cardul lat.
+// Cardul lat: poza = (1152 - 64 - 32) / 2 = 528 px; între 1024 și 1199: (100vw - 48 - 64 - 32) / 2 = (100vw - 144px) / 2.
+const WIDE_SIZES = '(min-width: 1200px) 528px, (min-width: 1024px) calc((100vw - 144px) / 2), calc(100vw - 88px)';
+// Cardurile înguste (p-5): 2 coloane = (1152 - 24) / 2 - 40 = 524 px, iar între 1024 și 1199: (100vw - 48 - 24) / 2 - 40 = (100vw - 152px) / 2.
+// Pe telefon: 100vw - 48 - 40 = 100vw - 88px. 3 coloane: (1152 - 48) / 3 - 40 = 328 px; 1 coloană: 1152 - 40 = 1112 px.
+const NARROW_SIZES = {
+  1: '(min-width: 1200px) 1112px, calc(100vw - 88px)',
+  2: '(min-width: 1200px) 524px, (min-width: 1024px) calc((100vw - 152px) / 2), calc(100vw - 88px)',
+  3: '(min-width: 1200px) 328px, (min-width: 1024px) calc((100vw - 216px) / 3), calc(100vw - 88px)',
+} as const;
+const narrowSizes = NARROW_SIZES[cols];
 const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
 ---
 
@@ -57,7 +63,7 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
         <InfiniteLine width="160px" class="mt-3" sync />
       </div>
 
-      <ul class={`mt-6 md:mt-8 grid gap-4 ${gridCols} lg:gap-6`} data-reveal-stagger aria-label={t(lang, 'events.honorsListAria')}>
+      <ul class={`mt-6 md:mt-8 grid gap-4 ${COLS[cols]} lg:gap-6`} data-cols={cols} data-reveal-stagger aria-label={t(lang, 'events.honorsListAria')}>
         {shown.map((item, index) => {
           const wide = index === wideIndex;
           const photo = hasLandscape(item) ? item.photos[0] : undefined;
@@ -67,7 +73,7 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
                 'card-surface bg-charcoal p-5',
                 // Regula hover: card cu link (spre articol) = .card-lift, fără link = .card-hover (ca ArchiveCard).
                 item.article ? 'card-lift' : 'card-hover',
-                wide && 'lg:col-span-full lg:order-first lg:grid lg:grid-cols-2 lg:items-center lg:gap-8 lg:p-8',
+                wide && 'lg:col-span-full lg:grid lg:grid-cols-2 lg:items-center lg:gap-8 lg:p-8',
               ]}
               data-wide={wide ? '' : undefined}
             >

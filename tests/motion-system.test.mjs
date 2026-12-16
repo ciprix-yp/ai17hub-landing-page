@@ -141,12 +141,8 @@ test('textul de intrare (page-enter) are mereu și hero-enter, exclus din regula
   assert.match(CSS, /prefers-reduced-motion: reduce\), print \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
 });
 
-test('hover pe carduri: .card-lift la cardul cu link intern (articol Jurnal, galerie), .card-hover neutru la cel fără; listele cu data-reveal-stagger', () => {
-  assert.match(read('src/components/ArchiveCard.astro'), /class:list=\{\['card-surface bg-charcoal[^\]]*data\.article \? 'card-lift' : 'card-hover'/);
-  assert.match(read('src/components/AwardsSection.astro'), /item\.article \? 'card-lift' : 'card-hover'/);
-  assert.match(read('src/components/JournalCard.astro'), /<article class=\{`card-surface card-lift /);
-  assert.match(read('src/components/JournalArticlePage.astro'), /<figure\s+class="card-surface card-lift /);
-  assert.doesNotMatch(read('src/components/JournalCard.astro') + read('src/components/JournalArticlePage.astro'), /card-hover/);
+// Regula card-lift (link intern) / card-hover (fără) se verifică pe HTML-ul construit, în tests/awards-presence-build.mjs.
+test('listele de carduri au data-reveal-stagger (apariție în cascadă)', () => {
   assert.match(read('src/components/AwardsSection.astro'), /data-reveal-stagger/);
   assert.equal(read('src/components/EventsPage.astro').match(/data-reveal-stagger/g).length, 2);
 });

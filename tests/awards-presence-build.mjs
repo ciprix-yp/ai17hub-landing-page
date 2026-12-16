@@ -30,8 +30,16 @@ const PHOTOS = `photos:
     alt: "ALT2"
 `;
 
-/** Un fișier de intrare de test (frontmatter plat); `photos` = blocul YAML, opțional. */
-function entry(lang, { key, kind, date, organizer, photos = '' }) {
+// O poză PORTRET (raport 3:4): un card cu doar ea nu poate fi card lat.
+const PORTRAIT_PHOTOS = `photos:
+  - image: "../../assets/uploads/premii-romanian-awards-2026.jpg"
+    alt: "ALT1"
+`;
+/** Slug-ul articolului real din Jurnal (există în copia temporară): intrările cu `article` au link intern. */
+const ARTICLE = 'avram-iancu-17-hub-castigator-share-architecture-awards-2026';
+
+/** Un fișier de intrare de test (frontmatter plat); `photos` = blocul YAML, opțional; `article` = slug din Jurnal, opțional. */
+function entry(lang, { key, kind, date, organizer, photos = '', article }) {
   const ro = lang === 'ro';
   const label = ro ? { award: 'Premiu', nomination: 'Nominalizare', event: 'Eveniment' }[kind] : { award: 'Award', nomination: 'Nomination', event: 'Event' }[kind];
   const alt1 = ro ? 'Fațada clădirii văzută din stradă' : 'The building facade seen from the street';
@@ -43,7 +51,7 @@ description: "Intrare de test pentru build, existentă doar în copia temporară
 kind: ${kind}
 date: "${date}"
 place: "${ro ? 'Locul de test' : 'Test venue'}"
-${organizer ? `organizer: "${ro ? 'Organizator de test' : 'Test organizer'}"\n` : ''}summary: "${ro ? 'Rezumat de test suficient de lung pentru limita minimă a schemei.' : 'Test summary that is long enough for the schema minimum length.'}"
+${organizer ? `organizer: "${ro ? 'Organizator de test' : 'Test organizer'}"\n` : ''}${article ? `article: ${article}\n` : ''}summary: "${ro ? 'Rezumat de test suficient de lung pentru limita minimă a schemei.' : 'Test summary that is long enough for the schema minimum length.'}"
 ${photos.replace('ALT1', alt1).replace('ALT2', alt2)}---
 `;
 }
@@ -173,33 +181,155 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
   }
 });
 
-test('layout premii pe pagina principală: cardul lat doar când primul card cu poză peisaj există; hover după link', { timeout: 300_000 }, () => {
-  // Cu poză peisaj: cardul acela e lat (tot rândul, poza lângă text), restul pe 2 coloane; ordinea din DOM rămâne cronologică.
-  const withPhoto = buildWith([
-    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS },
+// --- hover și layout pe HTML-ul CONSTRUIT (nu pe șiruri de clase din sursă) -----------------------------------------------------
+/** Hrefurile ancorelor dintr-un fragment HTML (potrivire de șiruri, fără RegExp din date). */
+function hrefsIn(fragment) {
+  const out = [];
+  for (let at = fragment.indexOf('<a '); at >= 0; at = fragment.indexOf('<a ', at + 3)) {
+    const tag = fragment.slice(at, fragment.indexOf('>', at));
+    const h = tag.indexOf('href="');
+    if (h >= 0) out.push(tag.slice(h + 6, tag.indexOf('"', h + 6)));
+  }
+  return out;
+}
+/** Link intern = cale absolută pe site (`/…`), nu `//host` și nu `https://…`. */
+const internalLinks = (fragment) => hrefsIn(fragment).filter((h) => h.startsWith('/') && !h.startsWith('//'));
+
+/** HTML-ul fiecărui element `<tag>` care are exact tokenul de clasă `cls` (cu potrivirea etichetelor imbricate de același fel). */
+function elementsWithClass(html, tag, cls) {
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  const isOpen = (at) => html.startsWith(open, at) && (html[at + open.length] === ' ' || html[at + open.length] === '>');
+  const out = [];
+  for (let at = html.indexOf(open); at >= 0; at = html.indexOf(open, at + 1)) {
+    if (!isOpen(at)) continue;
+    const tagEnd = html.indexOf('>', at);
+    const classAttr = /\sclass="([^"]*)"/.exec(html.slice(at, tagEnd));
+    if (!classAttr || !classAttr[1].split(/\s+/).includes(cls)) continue;
+    let depth = 1;
+    let i = tagEnd + 1;
+    while (depth > 0) {
+      const nextClose = html.indexOf(close, i);
+      assert.ok(nextClose >= 0, `${tag}: etichetă neînchisă`);
+      let nextOpen = html.indexOf(open, i);
+      while (nextOpen >= 0 && nextOpen < nextClose && !isOpen(nextOpen)) nextOpen = html.indexOf(open, nextOpen + 1);
+      if (nextOpen >= 0 && nextOpen < nextClose) {
+        depth++;
+        i = nextOpen + open.length;
+      } else {
+        depth--;
+        i = nextClose + close.length;
+      }
+    }
+    out.push(html.slice(at, i));
+  }
+  return out;
+}
+
+/** Regula: fiecare `card-lift` conține un link intern, fiecare `card-hover` niciunul. Întoarce { lift, hover } = numărul de carduri. */
+function checkHoverRule(html, label) {
+  let lift = 0;
+  let hover = 0;
+  for (const tag of ['article', 'li', 'figure']) {
+    for (const card of elementsWithClass(html, tag, 'card-lift')) {
+      lift++;
+      assert.ok(internalLinks(card).length > 0, `${label}: card-lift fără link intern: ${card.slice(0, 120)}`);
+    }
+    for (const card of elementsWithClass(html, tag, 'card-hover')) {
+      hover++;
+      assert.deepEqual(internalLinks(card), [], `${label}: card-hover cu link intern: ${card.slice(0, 120)}`);
+    }
+  }
+  return { lift, hover };
+}
+
+/** Secțiunea de premii de pe pagina principală: lista, cardurile (cu atributele de date) și pozele. */
+function awardsSection(dir, lang) {
+  const html = read(dir, LANGS[lang].home);
+  const section = html.match(/<section id="premii"[\s\S]*?<\/section>/)[0];
+  const ul = section.match(/<ul [^>]*data-cols="(\d)"[^>]*>/);
+  assert.ok(ul, `${lang}: lista are data-cols`);
+  const items = elementsWithClass(section, 'li', 'card-surface');
+  return { section, cols: Number(ul[1]), items, wide: items.map((i) => i.slice(0, i.indexOf('>')).includes('data-wide')), imgs: items.map((i) => (i.match(/<img /g) ?? []).length) };
+}
+
+test('layout premii: cardul lat DOAR când primul card (cel mai recent) are poză peisaj; ordine DOM = ordine vizuală; sizes din padding-uri', { timeout: 300_000 }, () => {
+  const wideFirst = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS, article: ARTICLE },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01', photos: PHOTOS },
+  ]);
+  // Poza peisaj doar pe al doilea card: niciun card lat, 3 coloane, poza stă în cardul al doilea.
+  const landscapeSecond = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01' },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01', photos: PHOTOS },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  // Doar poză portret pe primul card: nu e peisaj, deci niciun card lat; poza portret nu se afișează în secțiunea compactă.
+  const portraitOnly = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PORTRAIT_PHOTOS },
     { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
     { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
   ]);
-  // Fără nicio poză: nimic lat, 3 coloane, fără clase de card lat.
-  const noPhoto = buildWith([
+  const one = buildWith([{ key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS }]);
+  const oneNoPhoto = buildWith([{ key: 'premiu-a', kind: 'award', date: '2026-11-01' }]);
+  const two = buildWith([
     { key: 'premiu-a', kind: 'award', date: '2026-11-01' },
     { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
-    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  for (const lang of Object.keys(LANGS)) {
+    const a = awardsSection(wideFirst, lang);
+    assert.deepEqual(a.wide, [true, false, false], `${lang}: doar primul card e lat`);
+    assert.equal(a.cols, 2, `${lang}: restul pe 2 coloane`);
+    assert.deepEqual(a.imgs, [1, 0, 1], `${lang}: pozele stau în cardurile lor`);
+    assert.ok(a.section.indexOf(awardTitle(lang, 'premiu-a')) < a.section.indexOf(nomTitle(lang, 'nom-b')) && a.section.indexOf(nomTitle(lang, 'nom-b')) < a.section.indexOf(nomTitle(lang, 'nom-c')), `${lang}: ordinea DOM cronologică`);
+    assert.ok(!a.section.includes('order-first') && !a.section.includes('order-last'), `${lang}: ordinea vizuală = ordinea DOM (fără order-*)`);
+    // sizes: cardul lat 528 px (≥1200) și (100vw - 144px) / 2; cardul îngust pe 2 coloane 524 px și (100vw - 152px) / 2.
+    const sizes = [...a.section.matchAll(/ sizes="([^"]*)"/g)].map((m) => m[1]);
+    assert.deepEqual(sizes, [
+      '(min-width: 1200px) 528px, (min-width: 1024px) calc((100vw - 144px) / 2), calc(100vw - 88px)',
+      '(min-width: 1200px) 524px, (min-width: 1024px) calc((100vw - 152px) / 2), calc(100vw - 88px)',
+    ], `${lang}: sizes`);
+
+    const b = awardsSection(landscapeSecond, lang);
+    assert.deepEqual(b.wide, [false, false, false], `${lang}: poză peisaj pe al doilea card => niciun card lat`);
+    assert.equal(b.cols, 3, `${lang}: fără card lat, 3 carduri pe 3 coloane`);
+    assert.deepEqual(b.imgs, [0, 1, 0], `${lang}: poza e în al doilea card`);
+    assert.ok(b.section.includes('(min-width: 1200px) 328px, (min-width: 1024px) calc((100vw - 216px) / 3)'), `${lang}: sizes pe 3 coloane`);
+
+    const c = awardsSection(portraitOnly, lang);
+    assert.deepEqual(c.wide, [false, false, false], `${lang}: doar poză portret => niciun card lat`);
+    assert.equal(c.cols, 3);
+    assert.ok(!c.section.includes('<img'), `${lang}: poza portret nu apare în secțiunea compactă`);
+
+    const d = awardsSection(one, lang);
+    assert.deepEqual([d.wide, d.cols, d.items.length], [[true], 2, 1], `${lang}: un singur card cu poză peisaj e lat`);
+    const e = awardsSection(oneNoPhoto, lang);
+    assert.deepEqual([e.wide, e.cols, e.items.length], [[false], 1, 1], `${lang}: un singur card fără poză: o coloană`);
+    const f = awardsSection(two, lang);
+    assert.deepEqual([f.wide, f.cols, f.items.length], [[false, false], 2, 2], `${lang}: două carduri fără poză: 2 coloane`);
+  }
+});
+
+test('hover pe HTML-ul construit: card-lift = card cu link intern, card-hover = fără (premii, arhivă, Jurnal, galerie)', { timeout: 300_000 }, () => {
+  const dir = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS, article: ARTICLE },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01', photos: PHOTOS },
   ]);
   for (const [lang, L] of Object.entries(LANGS)) {
-    const a = read(withPhoto, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)[0];
-    assert.equal([...a.matchAll(/data-wide/g)].length, 1, `${lang}: exact un card lat`);
-    assert.match(a, /<ul class="[^"]*lg:grid-cols-2/, `${lang}: restul pe 2 coloane`);
-    const items = [...a.matchAll(/<li [^>]*>/g)].map((m) => m[0]);
-    assert.equal(items.filter((i) => i.includes('lg:col-span-full')).length, 1);
-    assert.ok(items[0].includes('data-wide') && items[0].includes('lg:grid-cols-2'), `${lang}: cardul lat e primul (cel mai recent) și are poza lângă text`);
-    assert.ok(a.indexOf(awardTitle(lang, 'premiu-a')) < a.indexOf(nomTitle(lang, 'nom-b')), `${lang}: ordinea DOM cronologică`);
-    assert.match(a, /sizes="\(min-width: 1200px\) 528px, /, `${lang}: sizes pentru poza din cardul lat`);
-    assert.ok(items.every((i) => i.includes('card-hover') && !i.includes('card-lift')), `${lang}: carduri fără link intern = card-hover`);
-
-    const b = read(noPhoto, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)[0];
-    assert.ok(!b.includes('data-wide') && !b.includes('lg:col-span-full') && !b.includes('<img'), `${lang}: fără poză nu există card lat`);
-    assert.match(b, /<ul class="[^"]*lg:grid-cols-3/, `${lang}: 3 coloane fără card lat`);
+    // Pagina principală: doar premiul cu articol are link intern.
+    const home = awardsSection(dir, lang);
+    assert.deepEqual(checkHoverRule(home.section, `${lang} acasă`), { lift: 1, hover: 2 });
+    assert.ok(elementsWithClass(home.section, 'li', 'card-lift')[0].includes(awardTitle(lang, 'premiu-a')), `${lang}: card-lift e premiul cu articol`);
+    // Pagina Evenimente (ArchiveCard): 1 card cu articol, 3 fără (inclusiv evenimentul de test).
+    assert.deepEqual(checkHoverRule(read(dir, L.events), `${lang} evenimente`), { lift: 1, hover: 3 });
+    // Jurnal: cardul listei duce la articol; galeria articolului: fiecare poză e link spre varianta mare.
+    const journal = lang === 'ro' ? 'jurnal' : 'en/journal';
+    const list = checkHoverRule(read(dir, `${journal}/index.html`), `${lang} jurnal`);
+    assert.ok(list.lift >= 1 && list.hover === 0, `${lang}: lista Jurnalului: ${JSON.stringify(list)}`);
+    const article = checkHoverRule(read(dir, `${journal}/${ARTICLE}/index.html`), `${lang} articol`);
+    assert.ok(article.lift >= 1 && article.hover === 0, `${lang}: galeria articolului: ${JSON.stringify(article)}`);
   }
 });
 
