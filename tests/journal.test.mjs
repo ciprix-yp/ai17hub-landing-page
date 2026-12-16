@@ -172,3 +172,31 @@ test('markExternalLinks: link care înconjoară o imagine și mai multe linkuri 
   assert.ok(out.includes('<img src="a.webp" alt=""><span class="sr-only"> (opens in a new tab)</span></a>'));
   assert.ok(out.includes('<a href="https://f.com" title="t" target="_blank" rel="noopener noreferrer">f<span'));
 });
+
+test('markExternalLinks: un `>` în valoarea unui atribut nu taie eticheta', () => {
+  const out = markExternalLinks('<p><a href="https://a.com" title="a > b">x</a></p>', 'ro');
+  assert.equal(out, '<p><a href="https://a.com" title="a > b" target="_blank" rel="noopener noreferrer">x<span class="sr-only"> (se deschide într-o filă nouă)</span></a></p>');
+});
+
+test('markExternalLinks: target/rel existente se înlocuiesc (unul singur din fiecare)', () => {
+  const out = markExternalLinks('<a href="https://e.com" target="_self" rel="nofollow">raw</a>', 'en');
+  assert.equal(out.split('target=').length - 1, 1);
+  assert.equal(out.split('rel=').length - 1, 1);
+  assert.ok(out.includes('target="_blank"') && out.includes('rel="noopener noreferrer"') && !out.includes('_self') && !out.includes('nofollow'));
+});
+
+test('markExternalLinks: <A HREF>, ghilimele simple, fără ghilimele și atribute pe rânduri noi', () => {
+  for (const src of [`<A HREF="https://e.com">u</A>`, `<a href='https://e.com'>u</a>`, '<a href=https://e.com>u</a>', '<a\nhref="https://e.com">u</a>', `<a title='a > b' href='https://e.com'>u</a>`]) {
+    const out = markExternalLinks(src, 'ro');
+    assert.ok(out.includes('target="_blank" rel="noopener noreferrer"'), src);
+    assert.equal(out.split('sr-only').length - 1, 1, src);
+  }
+});
+
+test('isExternalHref: //host (protocol-relative) și \\host sunt externe; căile relative nu', () => {
+  assert.equal(isExternalHref('//evil.com/x'), true);
+  assert.equal(isExternalHref('\\\\evil.com'), true);
+  assert.equal(isExternalHref('//ai17hub.ro/x'), false);
+  assert.equal(isExternalHref('../x/'), false);
+  assert.ok(markExternalLinks('<a href="//evil.com">e</a>', 'ro').includes('target="_blank"'));
+});
