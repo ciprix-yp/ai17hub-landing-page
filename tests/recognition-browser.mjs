@@ -184,7 +184,7 @@ test('recunoaștere: o singură secțiune de premii, imediat după hero, cu link
       const secs = [...document.querySelectorAll('section[id]')].map((s) => s.id);
       const premii = document.querySelectorAll('#premii');
       const titles = document.querySelectorAll('#premii h2, #awards-title');
-      const link = document.querySelector('#premii a[href]');
+      const link = [...document.querySelectorAll('#premii a[href]')].at(-1); // ultimul link = „Evenimente și premii →” (înaintea lui, cardul SHARE are linkul spre articol)
       return { secs, count: premii.length, titles: titles.length, href: link ? link.getAttribute('href') : null,
         items: document.querySelectorAll('#premii li').length };
     })()`);

@@ -1,6 +1,6 @@
 // Garda de conținut la build: aplică validarea încrucișată (`validateContent`) pe fișierele din `src/content/<colecție>/`,
 // ca o cheie fără perechea de limbă, un slug duplicat, un slug care contrazice harta de rute, un `kind`/`date`/foto diferit
-// între RO și EN (la `archive`), id-uri/prețuri/imagini/liste diferite între RO și EN (la paginile Incubare și Spații) sau
+// între RO și EN (la `archive`; la `journal` poza principală și galeria), id-uri/prețuri/imagini/liste diferite între RO și EN (la paginile Incubare și Spații) sau
 // goluri (placeholder-e, prețuri lipsă) pe o rută `live` să oprească build-ul chiar și când nicio pagină nu citește încă colecția.
 // Frontmatter-ul se parsează cu `parseFrontmatter` din `astro/markdown` (același parser ca la build și în teste); schema fiecărui
 // câmp rămâne validată de Astro la build, iar conținutul paginilor preview se validează și la build-ul de producție (fail-closed).

@@ -30,8 +30,16 @@ const PHOTOS = `photos:
     alt: "ALT2"
 `;
 
-/** Un fișier de intrare de test (frontmatter plat); `photos` = blocul YAML, opțional. */
-function entry(lang, { key, kind, date, organizer, photos = '' }) {
+// O poză PORTRET (raport 3:4): un card cu doar ea nu poate fi card lat.
+const PORTRAIT_PHOTOS = `photos:
+  - image: "../../assets/uploads/premii-romanian-awards-2026.jpg"
+    alt: "ALT1"
+`;
+/** Slug-ul articolului real din Jurnal (există în copia temporară): intrările cu `article` au link intern. */
+const ARTICLE = 'avram-iancu-17-hub-castigator-share-architecture-awards-2026';
+
+/** Un fișier de intrare de test (frontmatter plat); `photos` = blocul YAML, opțional; `article` = slug din Jurnal, opțional. */
+function entry(lang, { key, kind, date, organizer, photos = '', article }) {
   const ro = lang === 'ro';
   const label = ro ? { award: 'Premiu', nomination: 'Nominalizare', event: 'Eveniment' }[kind] : { award: 'Award', nomination: 'Nomination', event: 'Event' }[kind];
   const alt1 = ro ? 'Fațada clădirii văzută din stradă' : 'The building facade seen from the street';
@@ -43,10 +51,12 @@ description: "Intrare de test pentru build, existentă doar în copia temporară
 kind: ${kind}
 date: "${date}"
 place: "${ro ? 'Locul de test' : 'Test venue'}"
-${organizer ? `organizer: "${ro ? 'Organizator de test' : 'Test organizer'}"\n` : ''}summary: "${ro ? 'Rezumat de test suficient de lung pentru limita minimă a schemei.' : 'Test summary that is long enough for the schema minimum length.'}"
+${organizer ? `organizer: "${ro ? 'Organizator de test' : 'Test organizer'}"\n` : ''}${article ? `article: ${article}\n` : ''}summary: "${ro ? 'Rezumat de test suficient de lung pentru limita minimă a schemei.' : 'Test summary that is long enough for the schema minimum length.'}"
 ${photos.replace('ALT1', alt1).replace('ALT2', alt2)}---
 `;
 }
+
+const EXTERNAL_FINALISTE_URL = 'https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/';
 
 const dirs = [];
 after(() => {
@@ -87,8 +97,8 @@ function buildWith(entries) {
 }
 
 const LANGS = {
-  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii și nominalizări' },
-  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards & nominations' },
+  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii' },
+  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards' },
 };
 
 const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -171,6 +181,165 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
   }
 });
 
+// --- hover și layout pe HTML-ul CONSTRUIT (nu pe șiruri de clase din sursă) -----------------------------------------------------
+/** Hrefurile ancorelor dintr-un fragment HTML (potrivire de șiruri, fără RegExp din date). */
+function hrefsIn(fragment) {
+  const out = [];
+  for (let at = fragment.indexOf('<a '); at >= 0; at = fragment.indexOf('<a ', at + 3)) {
+    const tag = fragment.slice(at, fragment.indexOf('>', at));
+    const h = tag.indexOf('href="');
+    if (h >= 0) out.push(tag.slice(h + 6, tag.indexOf('"', h + 6)));
+  }
+  return out;
+}
+/** Link intern = cale absolută pe site (`/…`), nu `//host` și nu `https://…`. */
+const internalLinks = (fragment) => hrefsIn(fragment).filter((h) => h.startsWith('/') && !h.startsWith('//'));
+
+/** HTML-ul fiecărui element `<tag>` care are exact tokenul de clasă `cls` (cu potrivirea etichetelor imbricate de același fel). */
+function elementsWithClass(html, tag, cls) {
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  const isOpen = (at) => html.startsWith(open, at) && (html[at + open.length] === ' ' || html[at + open.length] === '>');
+  const out = [];
+  for (let at = html.indexOf(open); at >= 0; at = html.indexOf(open, at + 1)) {
+    if (!isOpen(at)) continue;
+    const tagEnd = html.indexOf('>', at);
+    const classAttr = /\sclass="([^"]*)"/.exec(html.slice(at, tagEnd));
+    if (!classAttr || !classAttr[1].split(/\s+/).includes(cls)) continue;
+    let depth = 1;
+    let i = tagEnd + 1;
+    while (depth > 0) {
+      const nextClose = html.indexOf(close, i);
+      assert.ok(nextClose >= 0, `${tag}: etichetă neînchisă`);
+      let nextOpen = html.indexOf(open, i);
+      while (nextOpen >= 0 && nextOpen < nextClose && !isOpen(nextOpen)) nextOpen = html.indexOf(open, nextOpen + 1);
+      if (nextOpen >= 0 && nextOpen < nextClose) {
+        depth++;
+        i = nextOpen + open.length;
+      } else {
+        depth--;
+        i = nextClose + close.length;
+      }
+    }
+    out.push(html.slice(at, i));
+  }
+  return out;
+}
+
+/** Regula: fiecare `card-lift` conține un link intern, fiecare `card-hover` niciunul. Întoarce { lift, hover } = numărul de carduri. */
+function checkHoverRule(html, label) {
+  let lift = 0;
+  let hover = 0;
+  for (const tag of ['article', 'li', 'figure']) {
+    for (const card of elementsWithClass(html, tag, 'card-lift')) {
+      lift++;
+      assert.ok(internalLinks(card).length > 0, `${label}: card-lift fără link intern: ${card.slice(0, 120)}`);
+    }
+    for (const card of elementsWithClass(html, tag, 'card-hover')) {
+      hover++;
+      assert.deepEqual(internalLinks(card), [], `${label}: card-hover cu link intern: ${card.slice(0, 120)}`);
+    }
+  }
+  return { lift, hover };
+}
+
+/** Secțiunea de premii de pe pagina principală: lista, cardurile (cu atributele de date) și pozele. */
+function awardsSection(dir, lang) {
+  const html = read(dir, LANGS[lang].home);
+  const section = html.match(/<section id="premii"[\s\S]*?<\/section>/)[0];
+  const ul = section.match(/<ul [^>]*data-cols="(\d)"[^>]*>/);
+  assert.ok(ul, `${lang}: lista are data-cols`);
+  const items = elementsWithClass(section, 'li', 'card-surface');
+  return { section, cols: Number(ul[1]), items, wide: items.map((i) => i.slice(0, i.indexOf('>')).includes('data-wide')), imgs: items.map((i) => (i.match(/<img /g) ?? []).length) };
+}
+
+test('layout premii: cardul lat DOAR când primul card (cel mai recent) are poză peisaj; ordine DOM = ordine vizuală; sizes din padding-uri', { timeout: 300_000 }, () => {
+  const wideFirst = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS, article: ARTICLE },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01', photos: PHOTOS },
+  ]);
+  // Poza peisaj doar pe al doilea card: niciun card lat, 3 coloane, poza stă în cardul al doilea.
+  const landscapeSecond = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01' },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01', photos: PHOTOS },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  // Doar poză portret pe primul card: nu e peisaj, deci niciun card lat; poza portret nu se afișează în secțiunea compactă.
+  const portraitOnly = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PORTRAIT_PHOTOS },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  const one = buildWith([{ key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS }]);
+  const oneNoPhoto = buildWith([{ key: 'premiu-a', kind: 'award', date: '2026-11-01' }]);
+  const two = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01' },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+  ]);
+  for (const lang of Object.keys(LANGS)) {
+    const a = awardsSection(wideFirst, lang);
+    assert.deepEqual(a.wide, [true, false, false], `${lang}: doar primul card e lat`);
+    assert.equal(a.cols, 2, `${lang}: restul pe 2 coloane`);
+    assert.deepEqual(a.imgs, [1, 0, 1], `${lang}: pozele stau în cardurile lor`);
+    assert.ok(a.section.indexOf(awardTitle(lang, 'premiu-a')) < a.section.indexOf(nomTitle(lang, 'nom-b')) && a.section.indexOf(nomTitle(lang, 'nom-b')) < a.section.indexOf(nomTitle(lang, 'nom-c')), `${lang}: ordinea DOM cronologică`);
+    assert.ok(!a.section.includes('order-first') && !a.section.includes('order-last'), `${lang}: ordinea vizuală = ordinea DOM (fără order-*)`);
+    // sizes: cardul lat 528 px (≥1200) și (100vw - 144px) / 2; cardul îngust pe 2 coloane 524 px și (100vw - 152px) / 2.
+    const sizes = [...a.section.matchAll(/ sizes="([^"]*)"/g)].map((m) => m[1]);
+    assert.deepEqual(sizes, [
+      '(min-width: 1200px) 528px, (min-width: 1024px) calc((100vw - 144px) / 2), calc(100vw - 88px)',
+      '(min-width: 1200px) 524px, (min-width: 1024px) calc((100vw - 152px) / 2), calc(100vw - 88px)',
+    ], `${lang}: sizes`);
+
+    // Marginea de sus a pozei: doar cardul lat (grilă pe 2 coloane) o anulează la lg; la cardul îngust poza rămâne sub text, cu mt-4.
+    const imgClasses = (items) => items.flatMap((i) => [...i.matchAll(/<img [^>]*>/g)].map((m) => (/\sclass="([^"]*)"/.exec(m[0])?.[1] ?? '').split(/\s+/)));
+    const [wideImg, narrowImg] = imgClasses(a.items);
+    assert.ok(wideImg.includes('mt-4') && wideImg.includes('lg:mt-0'), `${lang}: poza cardului lat: mt-4 + lg:mt-0`);
+    assert.ok(narrowImg.includes('mt-4') && !narrowImg.includes('lg:mt-0'), `${lang}: poza cardului îngust: mt-4, fără lg:mt-0`);
+
+    const b = awardsSection(landscapeSecond, lang);
+    assert.deepEqual(imgClasses(b.items).map((c) => c.includes('lg:mt-0')), [false], `${lang}: poza din card îngust fără lg:mt-0`);
+    assert.deepEqual(b.wide, [false, false, false], `${lang}: poză peisaj pe al doilea card => niciun card lat`);
+    assert.equal(b.cols, 3, `${lang}: fără card lat, 3 carduri pe 3 coloane`);
+    assert.deepEqual(b.imgs, [0, 1, 0], `${lang}: poza e în al doilea card`);
+    assert.ok(b.section.includes('(min-width: 1200px) 328px, (min-width: 1024px) calc((100vw - 216px) / 3)'), `${lang}: sizes pe 3 coloane`);
+
+    const c = awardsSection(portraitOnly, lang);
+    assert.deepEqual(c.wide, [false, false, false], `${lang}: doar poză portret => niciun card lat`);
+    assert.equal(c.cols, 3);
+    assert.ok(!c.section.includes('<img'), `${lang}: poza portret nu apare în secțiunea compactă`);
+
+    const d = awardsSection(one, lang);
+    assert.deepEqual([d.wide, d.cols, d.items.length], [[true], 2, 1], `${lang}: un singur card cu poză peisaj e lat`);
+    const e = awardsSection(oneNoPhoto, lang);
+    assert.deepEqual([e.wide, e.cols, e.items.length], [[false], 1, 1], `${lang}: un singur card fără poză: o coloană`);
+    const f = awardsSection(two, lang);
+    assert.deepEqual([f.wide, f.cols, f.items.length], [[false, false], 2, 2], `${lang}: două carduri fără poză: 2 coloane`);
+  }
+});
+
+test('hover pe HTML-ul construit: card-lift = card cu link intern, card-hover = fără (premii, arhivă, Jurnal, galerie)', { timeout: 300_000 }, () => {
+  const dir = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS, article: ARTICLE },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01', photos: PHOTOS },
+  ]);
+  for (const [lang, L] of Object.entries(LANGS)) {
+    // Pagina principală: doar premiul cu articol are link intern.
+    const home = awardsSection(dir, lang);
+    assert.deepEqual(checkHoverRule(home.section, `${lang} acasă`), { lift: 1, hover: 2 });
+    assert.ok(elementsWithClass(home.section, 'li', 'card-lift')[0].includes(awardTitle(lang, 'premiu-a')), `${lang}: card-lift e premiul cu articol`);
+    // Pagina Evenimente (ArchiveCard): 1 card cu articol, 3 fără (inclusiv evenimentul de test).
+    assert.deepEqual(checkHoverRule(read(dir, L.events), `${lang} evenimente`), { lift: 1, hover: 3 });
+    // Jurnal: cardul listei duce la articol; galeria articolului: fiecare poză e link spre varianta mare.
+    const journal = lang === 'ro' ? 'jurnal' : 'en/journal';
+    const list = checkHoverRule(read(dir, `${journal}/index.html`), `${lang} jurnal`);
+    assert.ok(list.lift >= 1 && list.hover === 0, `${lang}: lista Jurnalului: ${JSON.stringify(list)}`);
+    const article = checkHoverRule(read(dir, `${journal}/${ARTICLE}/index.html`), `${lang} articol`);
+    assert.ok(article.lift >= 1 && article.hover === 0, `${lang}: galeria articolului: ${JSON.stringify(article)}`);
+  }
+});
+
 test('doar o nominalizare: secțiunea apare, dar award lipsește din JSON-LD', { timeout: 300_000 }, () => {
   const dir = buildWith([{ key: 'nom-solo', kind: 'nomination', date: '2026-10-01' }]);
   for (const [lang, L] of Object.entries(LANGS)) {
@@ -210,13 +379,25 @@ test('doar un eveniment (fără premii și nominalizări): niciun urmă de secț
   }
 });
 
-test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO, în ordine; JSON-LD cu exact 2 premii; fără „Grand Award” / „40%”', { timeout: 300_000 }, () => {
+test('conținut real: SHARE (premiu câștigat, primul, cu poză și link spre articol), cele 2 premii din 29 sept. 2026 și FOMO, în ordine; JSON-LD cu 3 premii; fără „finalist”, „Grand Award” / „40%”', { timeout: 300_000 }, () => {
   const r = build({ root: ROOT });
   dirs.push(r.dir);
   assert.equal(r.status, 0, r.output);
   const T = {
-    ro: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: '4 decembrie 2026', d2: '29 septembrie 2026' },
-    en: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: 'December 4, 2026', d2: 'September 29, 2026' },
+    ro: {
+      share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: '4 decembrie 2026', d2: '29 septembrie 2026',
+      kind: 'Premiu', categorie: 'Office, Civic and Community, Commercial and Production', anuntat: 'anunțați pe 4 decembrie 2026, la Royal Academy of Arts',
+      articlePath: '/jurnal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/', articleLink: 'Citește despre premiu în Jurnal →',
+      shareAlt: 'Pe scenă, un bărbat ține un trofeu din lemn, lângă o femeie și un bărbat care aplaudă; pe ecran, proiectul Avram Iancu 17 HUB',
+      journalFiles: ['jurnal/index.html', 'jurnal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/index.html'],
+    },
+    en: {
+      share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: 'December 4, 2026', d2: 'September 29, 2026',
+      kind: 'Award', categorie: 'Office, Civic and Community, Commercial and Production', anuntat: 'announced on December 4, 2026, at the Royal Academy of Arts',
+      articlePath: '/en/journal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/', articleLink: 'Read about the award in the Journal →',
+      shareAlt: 'On stage, a man holds a wooden trophy beside a woman and an applauding man; the screen shows the Avram Iancu 17 HUB project',
+      journalFiles: ['en/journal/index.html', 'en/journal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/index.html'],
+    },
   };
   for (const [lang, L] of Object.entries(LANGS)) {
     const t = T[lang];
@@ -227,22 +408,37 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.ok(idx.every((i) => i >= 0), `${lang}: toate intrările apar: ${idx}`);
     assert.deepEqual([...idx].sort((a, b) => a - b), idx, `${lang}: ordinea SHARE, Office, Impact, FOMO`);
     assert.ok(text.includes(t.d1) && text.includes(t.d2), `${lang}: datele afișate`);
-    // SHARE: ceremonia de pe 4 decembrie e la Royal Academy of Arts (nu la Barbican); DEVO, forma din articolul oficial.
-    assert.ok(text.includes('Royal Academy of Arts') && text.includes('SHARE Architecture Festival & Awards'), `${lang}: locul ceremoniei SHARE`);
+    // SHARE: premiu câștigat, anunțat pe 4 decembrie la Royal Academy of Arts (nu la Barbican); DEVO, forma din articolul oficial.
+    assert.ok(text.includes('Royal Academy of Arts'), `${lang}: locul ceremoniei SHARE`);
+    assert.ok(text.includes(t.categorie) && text.includes('Ready to Build'), `${lang}: categoria și secțiunea câștigate`);
     assert.ok(text.includes('DEVO 2026 – Major Construction and Development Forum'), `${lang}: forma oficială DEVO`);
     assert.ok(!text.includes('Projects Forum'), `${lang}: „Projects Forum” nu e forma oficială`);
-    assert.match(text, lang === 'ro' ? /ceremonia din 4 decembrie 2026, la Royal Academy of Arts/ : /ceremony on December 4, 2026, at the Royal Academy of Arts/, `${lang}: ceremonia e la Royal Academy of Arts`);
-    // linkuri oficiale externe
-    for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/projects/avram-iancu-17-hub/']) {
+    assert.ok(text.includes(t.anuntat), `${lang}: „${t.anuntat}”`);
+    // SHARE e premiu (nu nominalizare): eticheta cardului, primul în listă
+    const shareCard = events.split('<article').slice(1).find((a) => a.includes('SHARE Architecture Awards 2026:'));
+    assert.ok(shareCard, `${lang}: cardul SHARE`);
+    assert.ok(textOf(shareCard.slice(shareCard.indexOf('>') + 1)).startsWith(`${t.kind} · ${t.d1}`), `${lang}: SHARE e etichetat „${t.kind}”: ${textOf(shareCard.slice(shareCard.indexOf('>') + 1)).slice(0, 60)}`);
+    assert.ok(events.indexOf(shareCard) < events.indexOf(events.split('<article').slice(1).find((a) => a.includes('Mixed-Use Award'))), `${lang}: SHARE înaintea premiilor din septembrie`);
+    // linkuri oficiale externe + linkul spre articolul din Jurnal (intern, fără filă nouă)
+    for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/winners-2026/']) {
       assert.ok(events.includes(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);
     }
+    assert.ok(!events.includes('awards.share-architects.com/projects/'), `${lang}: linkul vechi de finalist a dispărut`);
+    assert.equal(anchorTo(shareCard, t.articlePath), t.articleLink, `${lang}: link spre articol în cardul SHARE`);
+    assert.ok(shareCard.includes(`<a href="${t.articlePath}" class=`), `${lang}: linkul spre articol e intern (fără filă nouă)`);
+    // poza SHARE: aceeași ca poza principală a articolului, cu alt-ul din articol
+    const shareImg = [...shareCard.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    assert.equal(shareImg.length, 1, `${lang}: o poză pe cardul SHARE`);
+    assert.ok(shareImg[0].includes(`alt="${t.shareAlt}"`) && shareImg[0].includes('00-echipa-scena'), `${lang}: poza și alt-ul SHARE`);
     // poza portret: WebP generat, raport 3:4
     const main = events.slice(events.indexOf('<main'), events.indexOf('</main>'));
     const imgs = [...main.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
-    assert.equal(imgs.length, 1, `${lang}: o singură poză (premiul Office)`);
-    assert.match(imgs[0], /srcset="[^"]*\.webp[^"]*"/);
-    assert.match(imgs[0], /width="480"/);
-    assert.match(imgs[0], /height="640"/);
+    assert.equal(imgs.length, 2, `${lang}: două poze (SHARE + premiul Office)`);
+    const portrait = imgs.filter((i) => i.includes('premii-romanian-awards-2026'));
+    assert.equal(portrait.length, 1, `${lang}: poza portret a premiului Office`);
+    assert.match(portrait[0], /srcset="[^"]*\.webp[^"]*"/);
+    assert.match(portrait[0], /width="480"/);
+    assert.match(portrait[0], /height="640"/);
     // pagina principală: secțiunea compactă cu link spre pagina Evenimente
     const section = read(r.dir, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
     assert.ok(section, `${lang}: secțiunea pe pagina principală`);
@@ -269,13 +465,26 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.equal(back.href, L.homePath, `${lang}: „${L.backHome}” duce acasă`);
     assert.ok(cta.includes('href="tel:+40746123553"') && cta.includes('href="mailto:office@ai17hub.ro"'), `${lang}: telefon și email în blocul final`);
     assert.equal([...section.matchAll(/<li /g)].length, 3, `${lang}: 3 intrări (SHARE + 2 premii)`);
-    // JSON-LD: exact cele 2 premii câștigate, nu și SHARE
+    // pagina principală: SHARE primul, ca premiu, cu poză și link spre articol
+    const homeShare = section.split('<li ')[1];
+    assert.ok(textOf(homeShare.slice(homeShare.indexOf('>') + 1)).startsWith(`${t.kind} · ${t.d1}`) && homeShare.includes('SHARE Architecture Awards 2026:'), `${lang}: SHARE primul, ca premiu, pe pagina principală`);
+    assert.equal(anchorTo(homeShare, t.articlePath), t.articleLink, `${lang}: link spre articol în cardul SHARE de pe pagina principală`);
+    assert.ok(homeShare.includes(`alt="${t.shareAlt}"`) && homeShare.includes('00-echipa-scena'), `${lang}: poza SHARE pe pagina principală`);
+    // JSON-LD: cele 3 premii câștigate, cele mai noi primele, fără duplicate
     for (const file of [L.home, L.events]) {
       const withAward = ldBlocks(read(r.dir, file)).filter((b) => 'award' in b);
       assert.equal(withAward.length, 1, `${file}: un nod cu award`);
-      assert.equal(withAward[0].award.length, 2, `${file}: exact 2 premii`);
-      assert.ok(withAward[0].award[0].startsWith(t.office) && withAward[0].award[1].startsWith(t.impact), `${file}: ordinea premiilor`);
-      assert.ok(!JSON.stringify(withAward[0].award).includes('SHARE'), `${file}: SHARE nu e premiu câștigat`);
+      const award = withAward[0].award;
+      assert.equal(award.length, 3, `${file}: exact 3 premii`);
+      assert.equal(new Set(award).size, 3, `${file}: fără duplicate`);
+      assert.ok(award[0].startsWith('SHARE Architecture Awards 2026:') && award[0].endsWith('(2026)'), `${file}: SHARE primul: ${award[0]}`);
+      assert.ok(award[1].startsWith(t.office) && award[2].startsWith(t.impact), `${file}: ordinea premiilor`);
+    }
+    // „finalist” nu apare în textul vizibil (nici în atributele pe care le controlăm) pe cele 4 pagini + cele 4 pagini de Jurnal;
+    // singura excepție: adresa oficială a articolului romaniaconstruieste.ro, al cărei slug conține „finaliste” (nu o putem schimba).
+    for (const file of [L.home, L.events, ...t.journalFiles]) {
+      const html = read(r.dir, file).split(EXTERNAL_FINALISTE_URL).join('');
+      assert.ok(!html.toLowerCase().includes('finalist'), `${file}: „finalist” în HTML`);
     }
   }
   // Absențe în conținutul build-ului (nu în CSS, unde „40%” apare în keyframes): „Grand Award” (= Project of the Year, alt proiect) și cifra fără sursă.

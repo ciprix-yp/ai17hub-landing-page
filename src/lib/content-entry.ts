@@ -9,7 +9,13 @@ export const asText = (value: unknown): string => (value instanceof Date ? value
 /** Câmpurile `archive` care trebuie să coincidă în RO și EN: tipul, data și fișierele foto (în ordine). */
 function archiveParity(data: Record<string, unknown>, fileKey: (value: unknown) => string): Record<string, string> {
   const photos = Array.isArray(data.photos) ? data.photos.map((p: { image?: unknown } | null) => fileKey(p?.image)) : [];
-  return { kind: asText(data.kind), date: asText(data.date), photos: photos.join(' | ') };
+  return { kind: asText(data.kind), date: asText(data.date), photos: photos.join(' | '), article: typeof data.article === 'string' ? data.article : '' };
+}
+
+/** Câmpurile `journal` care trebuie să coincidă în RO și EN: poza principală și galeria (căile, în ordine); textele alt/credit diferă. */
+function journalParity(data: Record<string, unknown>, fileKey: (value: unknown) => string): Record<string, string> {
+  const gallery = Array.isArray(data.gallery) ? data.gallery.map((g: { image?: unknown } | null) => fileKey(g?.image)) : [];
+  return { image: data.image === undefined ? '' : fileKey(data.image), gallery: gallery.join(' | ') };
 }
 
 /**
@@ -19,5 +25,12 @@ function archiveParity(data: Record<string, unknown>, fileKey: (value: unknown) 
 export function entryInfo(collection: string, filePath: string, data: Record<string, unknown>, fileKey: (value: unknown) => string = (v) => String(v ?? '')): ContentEntryInfo {
   const base = { collection, key: keyFromFilePath(filePath), lang: langFromFilePath(filePath) };
   if (Object.hasOwn(PAGE_COLLECTIONS, collection)) return { ...base, parity: pageParity(data, fileKey), gaps: pageGaps(data) };
-  return { ...base, slug: asText(data.slug), ...(collection === 'archive' ? { parity: archiveParity(data, fileKey) } : {}) };
+  const article = collection === 'archive' && typeof data.article === 'string' && data.article !== '' ? data.article : undefined;
+  return {
+    ...base,
+    slug: asText(data.slug),
+    ...(collection === 'archive' ? { parity: archiveParity(data, fileKey) } : {}),
+    ...(article ? { article } : {}),
+    ...(collection === 'journal' ? { parity: journalParity(data, fileKey) } : {}),
+  };
 }

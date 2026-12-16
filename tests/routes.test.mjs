@@ -22,8 +22,8 @@ const SNAPSHOT = [
   ['terms', '/legal/termeni/', '/en/legal/terms/', 'live', 'planned'],
   ['confirm', '/confirmare/', '/en/confirmation/', 'planned', 'planned'],
   ['404', '/404', '/en/404', 'live', 'live'],
-  ['journal', '/jurnal/', '/en/journal/', 'planned', 'planned'],
-  ['article', '/jurnal/{slug}/', '/en/journal/{slug}/', 'planned', 'planned'],
+  ['journal', '/jurnal/', '/en/journal/', 'live', 'live'],
+  ['article', '/jurnal/{slug}/', '/en/journal/{slug}/', 'live', 'live'],
   ['lab-bim', '/digital-lab/modelare-bim/', '/en/digital-lab/bim-modeling/', 'planned', 'planned'],
   ['lab-lidar', '/digital-lab/scanare-lidar/', '/en/digital-lab/lidar-scanning/', 'planned', 'planned'],
   ['lab-urban', '/digital-lab/urban-intelligence/', '/en/digital-lab/urban-intelligence/', 'planned', 'planned'],
@@ -82,12 +82,12 @@ test('perechi RO/EN: EN începe cu /en/, RO nu; același număr de segmente dina
 
 test('stări: live pentru ce există azi, planned restul', () => {
   const live = liveRoutes().map((r) => `${r.key}:${r.lang}`).sort();
-  assert.deepEqual(live, ['404:en', '404:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'privacy:en', 'privacy:ro', 'terms:ro']);
+  assert.deepEqual(live, ['404:en', '404:ro', 'article:en', 'article:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'journal:en', 'journal:ro', 'privacy:en', 'privacy:ro', 'terms:ro']);
   assert.equal(isLive('terms', 'ro'), true);
   assert.equal(isLive('terms', 'en'), false);
 });
 
-const LIVE_KEYS = ['404:en', '404:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'privacy:en', 'privacy:ro', 'terms:ro'];
+const LIVE_KEYS = ['404:en', '404:ro', 'article:en', 'article:ro', 'cookies:en', 'cookies:ro', 'events:en', 'events:ro', 'home:en', 'home:ro', 'journal:en', 'journal:ro', 'privacy:en', 'privacy:ro', 'terms:ro'];
 const PREVIEW_KEYS = ['incubation:en', 'incubation:ro', 'spaces:en', 'spaces:ro'];
 const tags = (routes) => routes.map((r) => `${r.key}:${r.lang}`).sort();
 

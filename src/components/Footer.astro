@@ -12,9 +12,11 @@ interface Props {
    * către secțiunile paginii principale. Implicit: footerul complet.
    */
   compact?: boolean;
+  /** Pagina echivalentă din cealaltă limbă, când `alternateUrl` nu o poate afla (rute dinamice, ex. articolele din Jurnal). */
+  altPath?: string | null;
 }
 
-const { lang = 'ro', compact = false } = Astro.props;
+const { lang = 'ro', compact = false, altPath } = Astro.props;
 
 const firmLinkClass = 'text-grey underline underline-offset-2 hover:text-sand transition-colors inline-block py-1.5';
 
@@ -43,7 +45,7 @@ const inRomanian = t(lang, 'footer.inRomanian');
 // Comutatorul de limbă al variantei compacte (pagini legale, 404): echivalentul paginii, iar fără echivalent
 // (termeni, 404) pagina principală în cealaltă limbă. Engleza închisă: fără comutator.
 const switchHref = compact && EN_ENABLED
-  ? (alternateUrl(lang, Astro.url.pathname) ?? previewAlternateUrl(lang, Astro.url.pathname) ?? homePath(lang === 'ro' ? 'en' : 'ro'))
+  ? ((altPath !== undefined ? altPath : (alternateUrl(lang, Astro.url.pathname) ?? previewAlternateUrl(lang, Astro.url.pathname))) ?? homePath(lang === 'ro' ? 'en' : 'ro'))
   : null;
 ---
 

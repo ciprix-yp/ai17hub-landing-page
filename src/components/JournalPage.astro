@@ -1,0 +1,72 @@
+---
+// Lista Jurnalului (`/jurnal/`, `/en/journal/`): articolele din colecția `journal`, cele mai noi primele.
+// Un singur H1; cardurile folosesc H2. JSON-LD `Blog` cu articolele în `blogPost`.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavBar from './NavBar.astro';
+import Footer from './Footer.astro';
+import InfiniteLine from './InfiniteLine.astro';
+import JournalCard from './JournalCard.astro';
+import { getJournal } from '../lib/content';
+import { journalDay } from '../lib/journal';
+import { SITE_ORIGIN, blog, pageBreadcrumbs } from '../lib/seo';
+import { pathFor } from '../i18n/routes.ts';
+import { t, homePath, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+
+const posts = await getJournal(lang);
+const homeHref = homePath(lang);
+const crumbName = t(lang, 'journalPage.crumb');
+const pageTitle = t(lang, 'journalPage.title');
+const listUrl = `${SITE_ORIGIN}${pathFor('journal', lang)}`;
+const jsonLd = [
+  pageBreadcrumbs(lang, 'journal', crumbName),
+  blog({
+    lang,
+    name: pageTitle,
+    description: t(lang, 'journalPage.metaDescription'),
+    url: listUrl,
+    posts: posts.map((p) => ({
+      headline: p.title,
+      datePublished: journalDay(p.date),
+      url: `${SITE_ORIGIN}${pathFor('article', lang, { slug: p.slug })}`,
+    })),
+  }),
+];
+---
+
+<BaseLayout lang={lang} title={t(lang, 'journalPage.metaTitle')} description={t(lang, 'journalPage.metaDescription')} jsonLd={jsonLd}>
+  <NavBar lang={lang} />
+
+  <main id="main-content" class="bg-ink">
+    <header class="section-container pt-[calc(var(--nav-h)+3rem)] md:pt-40 pb-12 md:pb-16">
+      <nav aria-label={t(lang, 'breadcrumb.aria')} class="mb-8">
+        <ol class="flex flex-wrap items-center gap-x-2 font-sans text-grey-light" style="font-size: 0.875rem;">
+          <li>
+            <a href={homeHref} class="inline-flex items-center min-h-[44px] underline underline-offset-2 hover:text-sand transition-colors">{t(lang, 'breadcrumb.home')}</a>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li><span aria-current="page" class="text-sand">{crumbName}</span></li>
+        </ol>
+      </nav>
+      <p class="eyebrow page-enter hero-enter enter-eyebrow mb-4">{t(lang, 'journalPage.eyebrow')}</p>
+      <h1 class="page-enter hero-enter enter-title font-editorial text-sand" style="font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.15;">{pageTitle}</h1>
+      <InfiniteLine width="200px" class="page-enter hero-enter enter-title mt-5" />
+      <p class="page-enter hero-enter enter-body font-sans text-grey-light mt-4 max-w-[60ch]" style="font-size: 1.0625rem; line-height: 1.65;">{t(lang, 'journalPage.intro')}</p>
+    </header>
+
+    <section class="pb-16 md:pb-24">
+      <div class="section-container">
+        <ul class="grid gap-6" data-reveal-stagger aria-label={t(lang, 'journalPage.listAria')}>
+          {posts.map((post, i) => <li><JournalCard lang={lang} post={post} eager={i === 0} /></li>)}
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <Footer lang={lang} compact />
+</BaseLayout>
