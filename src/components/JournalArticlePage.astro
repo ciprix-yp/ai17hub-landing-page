@@ -1,7 +1,8 @@
 ---
-// Un articol din Jurnal (`/jurnal/{slug}/`, `/en/journal/{slug}/`). Corpul vine din markdown (HTML randat la build); linkurile
-// externe din corp primesc target/rel și textul ascuns (src/lib/external-links.ts). JSON-LD: BreadcrumbList + BlogPosting.
+// Un articol din Jurnal (`/jurnal/{slug}/`, `/en/journal/{slug}/`). Corpul vine din markdown (sanitizat la build); linkurile
+// externe din corp primesc target/rel și textul ascuns din src/lib/rehype-external-links.js. JSON-LD: BreadcrumbList + BlogPosting.
 import { Image, getImage } from 'astro:assets';
+import { render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import NavBar from './NavBar.astro';
 import Footer from './Footer.astro';
@@ -9,7 +10,6 @@ import InfiniteLine from './InfiniteLine.astro';
 import { getJournal } from '../lib/content';
 import { formatArchiveDate } from '../lib/archive';
 import { journalDay, journalSeo } from '../lib/journal';
-import { markExternalLinks } from '../lib/external-links';
 import { SITE_ORIGIN, articleBreadcrumbs, blogPosting } from '../lib/seo';
 import { pathFor } from '../i18n/routes.ts';
 import { EN_ENABLED, t, tf, homePath, type Lang } from '../lib/i18n';
@@ -31,10 +31,9 @@ const other: Lang = lang === 'ro' ? 'en' : 'ro';
 const otherPost = (await getJournal(other)).find((p) => p.key === articleKey);
 if (otherPost === undefined) throw new Error(`Jurnal: articolul „${articleKey}” nu are pereche în limba „${other}”`);
 
-// HTML-ul randat de procesorul de markdown la build (conținut din repo, nu din input de utilizator); linkurile externe se marchează aici.
-const bodyHtml = post.entry.rendered?.html;
-if (bodyHtml === undefined) throw new Error(`Jurnal: articolul „${articleKey}” (${lang}) nu are corp randat`);
-const body = markExternalLinks(bodyHtml, lang);
+// Corpul markdown e randat ca componentă (`<Content />`), fără `set:html`: HTML-ul trece la build prin sanitizarea rehype
+// (src/lib/markdown-options.js), iar linkurile externe primesc target/rel și textul ascuns dintr-un plugin rehype de DUPĂ sanitizare.
+const { Content } = await render(post.entry);
 
 const day = journalDay(post.date);
 const seo = journalSeo(articleKey);
@@ -150,7 +149,7 @@ const jsonLd = [
 
       <div class="section-container pb-12 md:pb-16">
         <div class="journal-prose max-w-[68ch]" data-reveal>
-          <Fragment set:html={body} />
+          <Content />
         </div>
 
         {/* Fiecare poză din galerie e un card întreg-link (spre varianta mare): .card-lift, ca FourVerticals; apare cu stagger. */}
