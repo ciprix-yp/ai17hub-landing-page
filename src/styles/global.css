@@ -280,8 +280,9 @@ section[id] {
   }
 
   /* Carduri: aspectul din „Cele patru verticale” (bordură fină, umbră de plutire). Tranziție doar pe proprietățile
-     care se schimbă la hover, nu `all`. `.card-lift` adaugă ridicarea la hover (doar cardurile clicabile), numai pe
-     dispozitive cu hover. Funcționează pentru că aparițiile (motion-system.ts) nu lasă transform inline. */
+     care se schimbă la hover, nu `all`. Regula: `.card-lift` = card care conține un link intern (`<a href="/…">`: articol din Jurnal,
+     poza mare din galerie); `.card-hover` = card fără link intern (poate avea doar link extern). Ridicarea la hover e doar
+     pe dispozitive cu hover. Funcționează pentru că aparițiile (motion-system.ts) nu lasă transform inline. */
   .card-surface {
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow:
@@ -318,8 +319,8 @@ section[id] {
         0 0 0 1px rgba(0, 230, 118, 0.2);
       border-color: rgba(0, 230, 118, 0.22);
     }
-    /* Variantă neutră pentru carduri care nu sunt clicabile în sine (premii, arhivă): ridicare mică, fără verde
-       (verdele e rezervat CTA-urilor și linkurilor active). */
+    /* `.card-hover`: cardurile fără link intern (premii și arhivă fără articol, eventual cu doar link extern): ridicare
+       mică, fără verde (verdele e rezervat CTA-urilor și linkurilor active). */
     .card-hover:hover {
       transform: translateY(-4px);
       box-shadow:
