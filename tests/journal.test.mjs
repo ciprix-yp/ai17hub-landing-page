@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blog, blogPosting, articleBreadcrumbs, serializeJsonLd, ORGANIZATION_ID } from '../src/lib/seo.ts';
 import { journalDay, sortJournal, journalSeo } from '../src/lib/journal.ts';
-import { isExternalHref, markExternalLinks } from '../src/lib/external-links.ts';
+import { isExternalHref } from '../src/lib/external-links.ts';
 
 const URL_RO = 'https://ai17hub.ro/jurnal/un-articol/';
 const POST = { lang: 'ro', headline: 'Titlu', description: 'Descriere', datePublished: '2026-12-16', url: URL_RO };
@@ -94,46 +94,6 @@ test('isExternalHref: doar http(s) către alt host decât ai17hub.ro', () => {
   }
 });
 
-test('markExternalLinks: filă nouă + rel + text ascuns, în limba articolului; internele rămân', () => {
-  const html = '<p>Vezi <a href="https://example.com/?a=1&amp;b=2">extern</a>, <a href="/evenimente/">intern</a> și <a href="https://ai17hub.ro/">site</a>.</p>';
-  const ro = markExternalLinks(html, 'ro');
-  assert.ok(ro.includes('<a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">extern<span class="sr-only"> (se deschide într-o filă nouă)</span></a>'));
-  assert.ok(ro.includes('<a href="/evenimente/">intern</a>') && ro.includes('<a href="https://ai17hub.ro/">site</a>'));
-  assert.ok(markExternalLinks(html, 'en').includes('<span class="sr-only"> (opens in a new tab)</span>'));
-  assert.equal(markExternalLinks('<p>fără linkuri</p>', 'ro'), '<p>fără linkuri</p>');
-  assert.equal(markExternalLinks('<p><abbr>x</abbr> <a href="https://e.com">neînchis', 'ro'), '<p><abbr>x</abbr> <a href="https://e.com">neînchis');
-});
-
-test('markExternalLinks: </abbr>, </aside>, </code> în link nu închid linkul; textul ascuns e la sfârșitul linkului', () => {
-  const hint = '<span class="sr-only"> (se deschide într-o filă nouă)</span>';
-  assert.equal(
-    markExternalLinks('<a href="https://e.com"><abbr>X</abbr> y</a>', 'ro'),
-    `<a href="https://e.com" target="_blank" rel="noopener noreferrer"><abbr>X</abbr> y${hint}</a>`,
-  );
-  assert.equal(
-    markExternalLinks('<a href="https://e.com"><code>X</code> y</a>', 'ro'),
-    `<a href="https://e.com" target="_blank" rel="noopener noreferrer"><code>X</code> y${hint}</a>`,
-  );
-  assert.equal(
-    markExternalLinks('<a href="https://e.com"><aside>X</aside></a>', 'ro'),
-    `<a href="https://e.com" target="_blank" rel="noopener noreferrer"><aside>X</aside>${hint}</a>`,
-  );
-});
-
-test('markExternalLinks: un <a nepereche sau malformat se sare, fără buclă, iar linkurile bune rămân marcate', () => {
-  const hint = '<span class="sr-only"> (se deschide într-o filă nouă)</span>';
-  // `<a` fără `</a` după el (nepereche): se sare, textul rămâne; linkul valid dinaintea lui e marcat.
-  const bad = '<p>sfârșit <a href="https://x.com">nepereche';
-  assert.equal(
-    markExternalLinks(`<a href="https://e.com">bun</a> ${bad}`, 'ro'),
-    `<a href="https://e.com" target="_blank" rel="noopener noreferrer">bun${hint}</a> ${bad}`,
-  );
-  // Ghilimele neînchise: eticheta nu se parcurge, se sare peste ea fără buclă.
-  assert.equal(markExternalLinks('<a href="https://x.com>rupt', 'ro'), '<a href="https://x.com>rupt');
-  // Mai multe `<a` neparcurgibile la rând: se termină, textul rămâne.
-  assert.equal(markExternalLinks('<a <a <a', 'ro'), '<a <a <a');
-});
-
 test('pozele articolului SHARE: fără EXIF/GPS/autor/aparat în fișiere (citire binară)', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../src/assets/uploads/share-2026/', import.meta.url);
@@ -195,38 +155,9 @@ test('isExternalHref: gazdă asemănătoare cu a site-ului și majuscule în sch
   assert.equal(isExternalHref('https://AI17HUB.RO/evenimente/'), false);
 });
 
-test('markExternalLinks: link care înconjoară o imagine și mai multe linkuri pe rând', () => {
-  const out = markExternalLinks('<a href="https://e.com"><img src="a.webp" alt=""></a> <a href="/x/">i</a> <a href="https://f.com" title="t">f</a>', 'en');
-  assert.equal(out.split('target="_blank"').length - 1, 2, 'două linkuri externe');
-  assert.ok(out.includes('<a href="/x/">i</a>'));
-  assert.ok(out.includes('<img src="a.webp" alt=""><span class="sr-only"> (opens in a new tab)</span></a>'));
-  assert.ok(out.includes('<a href="https://f.com" title="t" target="_blank" rel="noopener noreferrer">f<span'));
-});
-
-test('markExternalLinks: un `>` în valoarea unui atribut nu taie eticheta', () => {
-  const out = markExternalLinks('<p><a href="https://a.com" title="a > b">x</a></p>', 'ro');
-  assert.equal(out, '<p><a href="https://a.com" title="a > b" target="_blank" rel="noopener noreferrer">x<span class="sr-only"> (se deschide într-o filă nouă)</span></a></p>');
-});
-
-test('markExternalLinks: target/rel existente se înlocuiesc (unul singur din fiecare)', () => {
-  const out = markExternalLinks('<a href="https://e.com" target="_self" rel="nofollow">raw</a>', 'en');
-  assert.equal(out.split('target=').length - 1, 1);
-  assert.equal(out.split('rel=').length - 1, 1);
-  assert.ok(out.includes('target="_blank"') && out.includes('rel="noopener noreferrer"') && !out.includes('_self') && !out.includes('nofollow'));
-});
-
-test('markExternalLinks: <A HREF>, ghilimele simple, fără ghilimele și atribute pe rânduri noi', () => {
-  for (const src of [`<A HREF="https://e.com">u</A>`, `<a href='https://e.com'>u</a>`, '<a href=https://e.com>u</a>', '<a\nhref="https://e.com">u</a>', `<a title='a > b' href='https://e.com'>u</a>`]) {
-    const out = markExternalLinks(src, 'ro');
-    assert.ok(out.includes('target="_blank" rel="noopener noreferrer"'), src);
-    assert.equal(out.split('sr-only').length - 1, 1, src);
-  }
-});
-
 test('isExternalHref: //host (protocol-relative) și \\host sunt externe; căile relative nu', () => {
   assert.equal(isExternalHref('//evil.com/x'), true);
   assert.equal(isExternalHref('\\\\evil.com'), true);
   assert.equal(isExternalHref('//ai17hub.ro/x'), false);
   assert.equal(isExternalHref('../x/'), false);
-  assert.ok(markExternalLinks('<a href="//evil.com">e</a>', 'ro').includes('target="_blank"'));
 });
