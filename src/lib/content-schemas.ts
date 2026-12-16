@@ -30,6 +30,11 @@ const isoDate = z.preprocess(
 );
 
 export const ARCHIVE_MAX_PHOTOS = 5;
+/** Galeria foto a unui articol din Jurnal: cel mult 12 poze. */
+export const JOURNAL_MAX_GALLERY = 12;
+
+/** Textul alternativ al unei poze: real (min. 10 caractere), fără placeholder și fără formule generice. */
+const altText = realText(200, 10).refine((s) => !isGenericAlt(s), { message: 'alt generic (descrie ce se vede în poză)' });
 
 /** `image` = funcția `image()` din contextul schemei Astro (sau un înlocuitor în teste). */
 export function makeSchemas<I extends z.ZodType>(image: () => I) {
@@ -79,13 +84,26 @@ export function makeSchemas<I extends z.ZodType>(image: () => I) {
       logo: image().optional(),
       url: z.url({ protocol: /^https$/ }).optional(),
     }),
-    journal: z.object({
-      ...base,
-      /** Data ISO (AAAA-LL-ZZ). */
-      date: z.coerce.date(),
-      category: z.string().min(1),
-      image: image().optional(),
-    }),
+    journal: z
+      .object({
+        ...base,
+        /** Data ISO (AAAA-LL-ZZ). */
+        date: z.coerce.date(),
+        category: z.string().min(1),
+        /** Poza principală (hero, raport 3:2); cu ea vine obligatoriu `imageAlt`. */
+        image: image().optional(),
+        imageAlt: altText.optional(),
+        /** Legenda (figcaption) a pozei principale. */
+        imageCaption: realText(200).optional(),
+        /** Galeria foto de sub articol, 0–12 poze; aceleași imagini și aceeași ordine în RO și EN (garda din check-content). */
+        gallery: z.array(z.object({ image: image(), alt: altText })).max(JOURNAL_MAX_GALLERY).default([]),
+        /** Creditul foto, afișat sub galerie (text real, fără placeholder). */
+        credit: realText(120).optional(),
+      })
+      .refine((p) => p.image === undefined || p.imageAlt !== undefined, {
+        message: 'imageAlt e obligatoriu când există image',
+        path: ['imageAlt'],
+      }),
     incubatees: z.object({
       ...base,
       name: z.string().min(1),
@@ -108,13 +126,10 @@ export function makeSchemas<I extends z.ZodType>(image: () => I) {
       /** Opțional: se omite dacă sursa nu-l are. */
       organizer: realText(120).optional(),
       url: z.url({ protocol: /^https$/ }).optional(),
+      /** Opțional: slug-ul unui articol din Jurnal; existența lui se verifică la build (`validateContent`). */
+      article: slug.optional(),
       photos: z
-        .array(
-          z.object({
-            image: image(),
-            alt: realText(200, 10).refine((s) => !isGenericAlt(s), { message: 'alt generic (descrie ce se vede în poză)' }),
-          }),
-        )
+        .array(z.object({ image: image(), alt: altText }))
         .max(ARCHIVE_MAX_PHOTOS)
         .default([]),
     }),

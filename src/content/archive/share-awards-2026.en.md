@@ -1,10 +1,14 @@
 ---
 slug: share-architecture-awards-2026
-title: "SHARE Architecture Awards 2026: “Avram Iancu 17 Hub,” Finalist"
-description: "The “Avram Iancu 17 Hub” project is a finalist at the SHARE Architecture Awards 2026. Winners are announced on December 4, 2026, in London."
-kind: nomination
+title: "SHARE Architecture Awards 2026: “Avram Iancu 17 HUB” Wins the Office, Civic and Community, Commercial and Production Category"
+description: "The “Avram Iancu 17 HUB” project in Constanța, Romania, won the Office, Civic and Community, Commercial and Production category, Ready to Build section, at the SHARE Architecture Awards 2026. Winners were announced on December 4, 2026, in London."
+kind: award
 date: "2026-12-04"
-place: "Royal Academy of Arts, London"
-summary: "The “Avram Iancu 17 Hub” project (MASStudio SRL) is a finalist at the SHARE Architecture Awards 2026. Winners are announced at the ceremony on December 4, 2026, at the Royal Academy of Arts in London, as part of the SHARE Architecture Festival & Awards (December 3–4, Barbican Centre and Royal Academy of Arts)."
-url: "https://awards.share-architects.com/projects/avram-iancu-17-hub/"
+place: "London, Royal Academy of Arts"
+summary: "The “Avram Iancu 17 HUB” project (MASStudio SRL) won the “Office, Civic and Community, Commercial and Production” category in the “Ready to Build” section of the SHARE Architecture Awards 2026. Winners were announced on December 4, 2026, at the Royal Academy of Arts in London."
+url: "https://awards.share-architects.com/winners-2026/"
+article: "avram-iancu-17-hub-castigator-share-architecture-awards-2026"
+photos:
+  - image: "../../assets/uploads/share-2026/00-echipa-scena.jpg"
+    alt: "On stage, a man holds a wooden trophy beside a woman and an applauding man; the screen shows the Avram Iancu 17 HUB project"
 ---

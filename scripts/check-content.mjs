@@ -1,6 +1,6 @@
 // Garda de conținut la build: aplică validarea încrucișată (`validateContent`) pe fișierele din `src/content/<colecție>/`,
 // ca o cheie fără perechea de limbă, un slug duplicat, un slug care contrazice harta de rute sau un `kind`/`date`/foto
-// diferit între RO și EN (la `archive`) să oprească build-ul chiar și când nicio pagină nu citește încă colecția.
+// diferit între RO și EN (la `archive`, `journal`) să oprească build-ul chiar și când nicio pagină nu citește încă colecția.
 // Schema fiecărui câmp rămâne validată de Astro la build.
 // Rulare: `node scripts/check-content.mjs [director-conținut]` (implicit `src/content`). Cod de ieșire 1 la erori.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -25,7 +25,14 @@ function scalar(fm, name) {
 /** Câmpurile `archive` care trebuie să coincidă în RO și EN: kind, date și fișierele foto (în ordine). */
 function archiveParity(fm) {
   const photos = [...fm.matchAll(/^[ \t]*-?[ \t]*image:[ \t]*["']?([^"'\r\n]+?)["']?[ \t]*$/gm)].map((m) => m[1]);
-  return { kind: scalar(fm, 'kind') ?? '', date: scalar(fm, 'date') ?? '', photos: photos.join(' | ') };
+  return { kind: scalar(fm, 'kind') ?? '', date: scalar(fm, 'date') ?? '', photos: photos.join(' | '), article: scalar(fm, 'article') ?? '' };
+}
+
+/** Câmpurile `journal` care trebuie să coincidă în RO și EN: poza principală și galeria (căile, în ordine); textele alt/credit diferă. */
+function journalParity(fm) {
+  // `image:` la rădăcină = poza principală; `image:` indentat (`  - image: …`) = o poză din galerie.
+  const gallery = [...fm.matchAll(/^[ \t]+-?[ \t]*image:[ \t]*["']?([^"'\r\n]+?)["']?[ \t]*$/gm)].map((m) => m[1]);
+  return { image: scalar(fm, 'image') ?? '', gallery: gallery.join(' | ') };
 }
 
 const errors = [];
@@ -51,6 +58,8 @@ for (const collection of COLLECTIONS) {
           lang: langFromFilePath(name),
           slug,
           ...(collection === 'archive' ? { parity: archiveParity(fm) } : {}),
+          ...(collection === 'archive' && scalar(fm, 'article') ? { article: scalar(fm, 'article') } : {}),
+          ...(collection === 'journal' ? { parity: journalParity(fm) } : {}),
         });
       }
     } catch (e) {

@@ -48,6 +48,8 @@ ${photos.replace('ALT1', alt1).replace('ALT2', alt2)}---
 `;
 }
 
+const EXTERNAL_FINALISTE_URL = 'https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/';
+
 const dirs = [];
 after(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -87,8 +89,8 @@ function buildWith(entries) {
 }
 
 const LANGS = {
-  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii și nominalizări' },
-  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards & nominations' },
+  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii' },
+  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards' },
 };
 
 const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -171,6 +173,36 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
   }
 });
 
+test('layout premii pe pagina principală: cardul lat doar când primul card cu poză peisaj există; hover după link', { timeout: 300_000 }, () => {
+  // Cu poză peisaj: cardul acela e lat (tot rândul, poza lângă text), restul pe 2 coloane; ordinea din DOM rămâne cronologică.
+  const withPhoto = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  // Fără nicio poză: nimic lat, 3 coloane, fără clase de card lat.
+  const noPhoto = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01' },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  for (const [lang, L] of Object.entries(LANGS)) {
+    const a = read(withPhoto, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)[0];
+    assert.equal([...a.matchAll(/data-wide/g)].length, 1, `${lang}: exact un card lat`);
+    assert.match(a, /<ul class="[^"]*lg:grid-cols-2/, `${lang}: restul pe 2 coloane`);
+    const items = [...a.matchAll(/<li [^>]*>/g)].map((m) => m[0]);
+    assert.equal(items.filter((i) => i.includes('lg:col-span-full')).length, 1);
+    assert.ok(items[0].includes('data-wide') && items[0].includes('lg:grid-cols-2'), `${lang}: cardul lat e primul (cel mai recent) și are poza lângă text`);
+    assert.ok(a.indexOf(awardTitle(lang, 'premiu-a')) < a.indexOf(nomTitle(lang, 'nom-b')), `${lang}: ordinea DOM cronologică`);
+    assert.match(a, /sizes="\(min-width: 1200px\) 528px, /, `${lang}: sizes pentru poza din cardul lat`);
+    assert.ok(items.every((i) => i.includes('card-hover') && !i.includes('card-lift')), `${lang}: carduri fără link intern = card-hover`);
+
+    const b = read(noPhoto, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)[0];
+    assert.ok(!b.includes('data-wide') && !b.includes('lg:col-span-full') && !b.includes('<img'), `${lang}: fără poză nu există card lat`);
+    assert.match(b, /<ul class="[^"]*lg:grid-cols-3/, `${lang}: 3 coloane fără card lat`);
+  }
+});
+
 test('doar o nominalizare: secțiunea apare, dar award lipsește din JSON-LD', { timeout: 300_000 }, () => {
   const dir = buildWith([{ key: 'nom-solo', kind: 'nomination', date: '2026-10-01' }]);
   for (const [lang, L] of Object.entries(LANGS)) {
@@ -210,13 +242,25 @@ test('doar un eveniment (fără premii și nominalizări): niciun urmă de secț
   }
 });
 
-test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO, în ordine; JSON-LD cu exact 2 premii; fără „Grand Award” / „40%”', { timeout: 300_000 }, () => {
+test('conținut real: SHARE (premiu câștigat, primul, cu poză și link spre articol), cele 2 premii din 29 sept. 2026 și FOMO, în ordine; JSON-LD cu 3 premii; fără „finalist”, „Grand Award” / „40%”', { timeout: 300_000 }, () => {
   const r = build({ root: ROOT });
   dirs.push(r.dir);
   assert.equal(r.status, 0, r.output);
   const T = {
-    ro: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: '4 decembrie 2026', d2: '29 septembrie 2026' },
-    en: { share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: 'December 4, 2026', d2: 'September 29, 2026' },
+    ro: {
+      share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: '4 decembrie 2026', d2: '29 septembrie 2026',
+      kind: 'Premiu', categorie: 'Office, Civic and Community, Commercial and Production', anuntat: 'anunțați pe 4 decembrie 2026, la Royal Academy of Arts',
+      articlePath: '/jurnal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/', articleLink: 'Citește despre premiu în Jurnal →',
+      shareAlt: 'Pe scenă, un bărbat ține un trofeu din lemn, lângă o femeie și un bărbat care aplaudă; pe ecran, proiectul Avram Iancu 17 HUB',
+      journalFiles: ['jurnal/index.html', 'jurnal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/index.html'],
+    },
+    en: {
+      share: 'SHARE Architecture Awards 2026', office: 'Office & Mixed-Use Award', impact: 'IMPACT AWARD', fomo: 'FOMO', d1: 'December 4, 2026', d2: 'September 29, 2026',
+      kind: 'Award', categorie: 'Office, Civic and Community, Commercial and Production', anuntat: 'announced on December 4, 2026, at the Royal Academy of Arts',
+      articlePath: '/en/journal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/', articleLink: 'Read about the award in the Journal →',
+      shareAlt: 'On stage, a man holds a wooden trophy beside a woman and an applauding man; the screen shows the Avram Iancu 17 HUB project',
+      journalFiles: ['en/journal/index.html', 'en/journal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/index.html'],
+    },
   };
   for (const [lang, L] of Object.entries(LANGS)) {
     const t = T[lang];
@@ -227,22 +271,37 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.ok(idx.every((i) => i >= 0), `${lang}: toate intrările apar: ${idx}`);
     assert.deepEqual([...idx].sort((a, b) => a - b), idx, `${lang}: ordinea SHARE, Office, Impact, FOMO`);
     assert.ok(text.includes(t.d1) && text.includes(t.d2), `${lang}: datele afișate`);
-    // SHARE: ceremonia de pe 4 decembrie e la Royal Academy of Arts (nu la Barbican); DEVO, forma din articolul oficial.
-    assert.ok(text.includes('Royal Academy of Arts') && text.includes('SHARE Architecture Festival & Awards'), `${lang}: locul ceremoniei SHARE`);
+    // SHARE: premiu câștigat, anunțat pe 4 decembrie la Royal Academy of Arts (nu la Barbican); DEVO, forma din articolul oficial.
+    assert.ok(text.includes('Royal Academy of Arts'), `${lang}: locul ceremoniei SHARE`);
+    assert.ok(text.includes(t.categorie) && text.includes('Ready to Build'), `${lang}: categoria și secțiunea câștigate`);
     assert.ok(text.includes('DEVO 2026 – Major Construction and Development Forum'), `${lang}: forma oficială DEVO`);
     assert.ok(!text.includes('Projects Forum'), `${lang}: „Projects Forum” nu e forma oficială`);
-    assert.match(text, lang === 'ro' ? /ceremonia din 4 decembrie 2026, la Royal Academy of Arts/ : /ceremony on December 4, 2026, at the Royal Academy of Arts/, `${lang}: ceremonia e la Royal Academy of Arts`);
-    // linkuri oficiale externe
-    for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/projects/avram-iancu-17-hub/']) {
+    assert.ok(text.includes(t.anuntat), `${lang}: „${t.anuntat}”`);
+    // SHARE e premiu (nu nominalizare): eticheta cardului, primul în listă
+    const shareCard = events.split('<article').slice(1).find((a) => a.includes('SHARE Architecture Awards 2026:'));
+    assert.ok(shareCard, `${lang}: cardul SHARE`);
+    assert.ok(textOf(shareCard.slice(shareCard.indexOf('>') + 1)).startsWith(`${t.kind} · ${t.d1}`), `${lang}: SHARE e etichetat „${t.kind}”: ${textOf(shareCard.slice(shareCard.indexOf('>') + 1)).slice(0, 60)}`);
+    assert.ok(events.indexOf(shareCard) < events.indexOf(events.split('<article').slice(1).find((a) => a.includes('Mixed-Use Award'))), `${lang}: SHARE înaintea premiilor din septembrie`);
+    // linkuri oficiale externe + linkul spre articolul din Jurnal (intern, fără filă nouă)
+    for (const href of ['https://romaniaconstruieste.ro/proiectele-finaliste-romanian-awards-for-construction-and-development-2026/', 'https://awards.share-architects.com/winners-2026/']) {
       assert.ok(events.includes(`<a href="${href}" target="_blank" rel="noopener noreferrer"`), `${lang}: ${href}`);
     }
+    assert.ok(!events.includes('awards.share-architects.com/projects/'), `${lang}: linkul vechi de finalist a dispărut`);
+    assert.equal(anchorTo(shareCard, t.articlePath), t.articleLink, `${lang}: link spre articol în cardul SHARE`);
+    assert.ok(shareCard.includes(`<a href="${t.articlePath}" class=`), `${lang}: linkul spre articol e intern (fără filă nouă)`);
+    // poza SHARE: aceeași ca poza principală a articolului, cu alt-ul din articol
+    const shareImg = [...shareCard.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    assert.equal(shareImg.length, 1, `${lang}: o poză pe cardul SHARE`);
+    assert.ok(shareImg[0].includes(`alt="${t.shareAlt}"`) && shareImg[0].includes('00-echipa-scena'), `${lang}: poza și alt-ul SHARE`);
     // poza portret: WebP generat, raport 3:4
     const main = events.slice(events.indexOf('<main'), events.indexOf('</main>'));
     const imgs = [...main.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
-    assert.equal(imgs.length, 1, `${lang}: o singură poză (premiul Office)`);
-    assert.match(imgs[0], /srcset="[^"]*\.webp[^"]*"/);
-    assert.match(imgs[0], /width="480"/);
-    assert.match(imgs[0], /height="640"/);
+    assert.equal(imgs.length, 2, `${lang}: două poze (SHARE + premiul Office)`);
+    const portrait = imgs.filter((i) => i.includes('premii-romanian-awards-2026'));
+    assert.equal(portrait.length, 1, `${lang}: poza portret a premiului Office`);
+    assert.match(portrait[0], /srcset="[^"]*\.webp[^"]*"/);
+    assert.match(portrait[0], /width="480"/);
+    assert.match(portrait[0], /height="640"/);
     // pagina principală: secțiunea compactă cu link spre pagina Evenimente
     const section = read(r.dir, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)?.[0];
     assert.ok(section, `${lang}: secțiunea pe pagina principală`);
@@ -269,13 +328,26 @@ test('conținut real: SHARE (finalist), cele 2 premii din 29 sept. 2026 și FOMO
     assert.equal(back.href, L.homePath, `${lang}: „${L.backHome}” duce acasă`);
     assert.ok(cta.includes('href="tel:+40746123553"') && cta.includes('href="mailto:office@ai17hub.ro"'), `${lang}: telefon și email în blocul final`);
     assert.equal([...section.matchAll(/<li /g)].length, 3, `${lang}: 3 intrări (SHARE + 2 premii)`);
-    // JSON-LD: exact cele 2 premii câștigate, nu și SHARE
+    // pagina principală: SHARE primul, ca premiu, cu poză și link spre articol
+    const homeShare = section.split('<li ')[1];
+    assert.ok(textOf(homeShare.slice(homeShare.indexOf('>') + 1)).startsWith(`${t.kind} · ${t.d1}`) && homeShare.includes('SHARE Architecture Awards 2026:'), `${lang}: SHARE primul, ca premiu, pe pagina principală`);
+    assert.equal(anchorTo(homeShare, t.articlePath), t.articleLink, `${lang}: link spre articol în cardul SHARE de pe pagina principală`);
+    assert.ok(homeShare.includes(`alt="${t.shareAlt}"`) && homeShare.includes('00-echipa-scena'), `${lang}: poza SHARE pe pagina principală`);
+    // JSON-LD: cele 3 premii câștigate, cele mai noi primele, fără duplicate
     for (const file of [L.home, L.events]) {
       const withAward = ldBlocks(read(r.dir, file)).filter((b) => 'award' in b);
       assert.equal(withAward.length, 1, `${file}: un nod cu award`);
-      assert.equal(withAward[0].award.length, 2, `${file}: exact 2 premii`);
-      assert.ok(withAward[0].award[0].startsWith(t.office) && withAward[0].award[1].startsWith(t.impact), `${file}: ordinea premiilor`);
-      assert.ok(!JSON.stringify(withAward[0].award).includes('SHARE'), `${file}: SHARE nu e premiu câștigat`);
+      const award = withAward[0].award;
+      assert.equal(award.length, 3, `${file}: exact 3 premii`);
+      assert.equal(new Set(award).size, 3, `${file}: fără duplicate`);
+      assert.ok(award[0].startsWith('SHARE Architecture Awards 2026:') && award[0].endsWith('(2026)'), `${file}: SHARE primul: ${award[0]}`);
+      assert.ok(award[1].startsWith(t.office) && award[2].startsWith(t.impact), `${file}: ordinea premiilor`);
+    }
+    // „finalist” nu apare în textul vizibil (nici în atributele pe care le controlăm) pe cele 4 pagini + cele 4 pagini de Jurnal;
+    // singura excepție: adresa oficială a articolului romaniaconstruieste.ro, al cărei slug conține „finaliste” (nu o putem schimba).
+    for (const file of [L.home, L.events, ...t.journalFiles]) {
+      const html = read(r.dir, file).split(EXTERNAL_FINALISTE_URL).join('');
+      assert.ok(!html.toLowerCase().includes('finalist'), `${file}: „finalist” în HTML`);
     }
   }
   // Absențe în conținutul build-ului (nu în CSS, unde „40%” apare în keyframes): „Grand Award” (= Project of the Year, alt proiect) și cifra fără sursă.

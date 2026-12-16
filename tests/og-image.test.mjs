@@ -30,8 +30,10 @@ test('og-image.jpg este 1200x630 și sub 300 KB', () => {
 test('BaseLayout referă og-image.jpg și declară dimensiunile', () => {
   const src = readFileSync(new URL('src/layouts/BaseLayout.astro', root), 'utf8');
   assert.match(src, /https:\/\/ai17hub\.ro\/og-image\.jpg/);
-  assert.match(src, /og:image:width" content="1200"/);
-  assert.match(src, /og:image:height" content="630"/);
+  assert.match(src, /ogImageWidth = 1200/);
+  assert.match(src, /ogImageHeight = 630/);
+  assert.match(src, /og:image:width" content=\{String\(ogImageWidth\)\}/);
+  assert.match(src, /og:image:height" content=\{String\(ogImageHeight\)\}/);
   assert.match(src, /og:image:alt"/);
   assert.match(src, /twitter:card" content="summary_large_image"/);
 });

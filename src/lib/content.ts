@@ -3,6 +3,7 @@
 import { getCollection } from 'astro:content';
 import { assertValidContent, keyFromFilePath, langFromFilePath, type ContentLang } from './content-validate.ts';
 import { COLLECTIONS, type CollectionName } from './content-schemas.ts';
+import { sortJournal } from './journal.ts';
 
 /**
  * Cheia unei imagini pentru paritatea RO/EN. `image.src` ar înregistra imaginea ca referită și ar emite în `dist/` fișierul
@@ -20,9 +21,9 @@ function imageKey(image: unknown): string {
 /** Câmpurile `archive` care trebuie să coincidă în RO și EN: tipul, data și fișierele foto (în ordine). */
 function archiveParity(data: unknown): Record<string, string> | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
-  const { kind, date, photos } = data as { kind?: unknown; date?: unknown; photos?: unknown };
+  const { kind, date, photos, article } = data as { kind?: unknown; date?: unknown; photos?: unknown; article?: unknown };
   const files = Array.isArray(photos) ? photos.map((p: { image?: unknown }) => imageKey(p.image)) : [];
-  return { kind: String(kind), date: String(date), photos: files.join(' | ') };
+  return { kind: String(kind), date: String(date), photos: files.join(' | '), article: typeof article === 'string' ? article : '' };
 }
 
 /** Intrările unei colecții într-o limbă, cu `key` derivat din fișier; aruncă dacă conținutul nu e coerent. */
@@ -34,7 +35,8 @@ export async function getContent<C extends CollectionName>(name: C, lang: Conten
       const filePath = entry.filePath;
       if (filePath === undefined) throw new Error(`Intrarea „${entry.id}” din colecția „${c}” nu are filePath (loader fără fișiere?)`);
       const parity = c === 'archive' ? archiveParity(entry.data) : undefined;
-      const info = { collection: c, key: keyFromFilePath(filePath), lang: langFromFilePath(filePath), slug: entry.data.slug, ...(parity ? { parity } : {}) };
+      const article = c === 'archive' ? (entry.data as { article?: string }).article : undefined;
+      const info = { collection: c, key: keyFromFilePath(filePath), lang: langFromFilePath(filePath), slug: entry.data.slug, ...(parity ? { parity } : {}), ...(article ? { article } : {}) };
       infos.push(info);
       if (c === name && info.lang === lang) mine.push({ key: info.key, lang, entry });
     }
@@ -46,6 +48,11 @@ export async function getContent<C extends CollectionName>(name: C, lang: Conten
 /** Arhiva „Evenimente” într-o limbă: datele fiecărei intrări plus `key` (cheia fișierului, pentru tie-break la sortare). */
 export async function getArchive(lang: ContentLang) {
   return (await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key }));
+}
+
+/** Articolele Jurnalului într-o limbă, cele mai noi primele; `entry` rămâne pentru `render()` (corpul markdown). */
+export async function getJournal(lang: ContentLang) {
+  return sortJournal((await getContent('journal', lang)).map(({ key, entry }) => ({ ...entry.data, key, entry })));
 }
 
 export type ArchiveItem = Awaited<ReturnType<typeof getArchive>>[number];

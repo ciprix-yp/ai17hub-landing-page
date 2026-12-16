@@ -150,9 +150,18 @@ test('validator: slug diferit de hartă -> eroare', () => {
 });
 
 test('validator: rutele dinamice și cheile din afara hărții au slug liber (kebab-case)', () => {
-  assert.deepEqual(validateContent(pair('journal', 'article', 'orice-slug', 'any-slug')), []);
+  assert.deepEqual(validateContent(pair('journal', 'article', 'orice-slug', 'orice-slug')), []);
   assert.deepEqual(validateContent(pair('pages', 'ceva-nou', 'orice', 'anything')), []);
   assert.match(validateContent(pair('journal', 'a', 'Slug Rău', 'ok'))[0], /invalid/);
+});
+
+test('validator: la journal slug-ul RO e identic cu cel EN (sitemap-ul leagă perechea doar așa)', () => {
+  const errs = validateContent(pair('journal', 'a', 'un-articol', 'an-article'));
+  assert.equal(errs.length, 1);
+  assert.match(errs[0], /journal\/a\.en\.md.*„an-article”.*diferă.*RO.*„un-articol”/);
+  assert.deepEqual(validateContent(pair('journal', 'a', 'acelasi', 'acelasi')), []);
+  // alte colecții își păstrează slug-urile traduse
+  assert.deepEqual(validateContent(pair('partners', 'a', 'un-partener', 'a-partner')), []);
 });
 
 test('validator: pagina principală (rădăcină) nu are slug impus', () => {
@@ -162,11 +171,11 @@ test('validator: pagina principală (rădăcină) nu are slug impus', () => {
 test('validator: duplicate cheie+limbă și slug duplicat', () => {
   const dupKey = validateContent([...pair('journal', 'x', 'a', 'a'), entry('journal', 'x', 'ro', 'b')]);
   assert.ok(dupKey.some((e) => /duplicată/.test(e)));
-  const dupSlug = validateContent([...pair('journal', 'x', 'la-fel', 'x-en'), ...pair('journal', 'y', 'la-fel', 'y-en')]);
-  assert.equal(dupSlug.length, 1);
+  const dupSlug = validateContent([...pair('journal', 'x', 'la-fel', 'la-fel'), ...pair('journal', 'y', 'la-fel', 'la-fel')]);
+  assert.equal(dupSlug.length, 2, 'duplicat în RO și în EN');
   assert.match(dupSlug[0], /journal\/y\.ro\.md.*duplicat.*journal\/x\.ro\.md/);
   // același slug în colecții diferite e în regulă
-  assert.deepEqual(validateContent([...pair('journal', 'x', 'la-fel', 'a'), ...pair('partners', 'x', 'la-fel', 'b')]), []);
+  assert.deepEqual(validateContent([...pair('journal', 'x', 'la-fel', 'la-fel'), ...pair('partners', 'x', 'la-fel', 'b')]), []);
 });
 
 test('validator: slug diferit de hartă și la colecția services (nu doar pages)', () => {
@@ -176,10 +185,27 @@ test('validator: slug diferit de hartă și la colecția services (nu doar pages
   assert.match(bad[0], /„modelare-bim”/);
   assert.deepEqual(validateContent(pair('services', 'lab-bim', 'modelare-bim', 'bim-modeling')), []);
   // Colecțiile care nu sunt legate de hartă (journal) rămân libere, chiar dacă cheia coincide cu una din hartă.
-  assert.deepEqual(validateContent(pair('journal', 'lab-bim', 'orice', 'anything')), []);
+  assert.deepEqual(validateContent(pair('journal', 'lab-bim', 'orice', 'orice')), []);
 });
 
 test('validator: cheie de rută dinamică (event) într-o colecție legată de hartă: slug-ul rămâne liber', () => {
   assert.deepEqual(validateContent(pair('pages', 'event', 'a', 'b')), []);
   assert.match(validateContent(pair('pages', 'event', 'Slug Rău', 'b'))[0], /invalid/);
+});
+
+test('journal: imageAlt obligatoriu cu image, fără alt generic/placeholder; galeria 0–12 poze cu alt real', () => {
+  const ok = dataOf('journal');
+  const alt = 'Un bărbat ține un trofeu din lemn pe o scenă';
+  assert.equal(schemas.journal.safeParse({ ...ok, image: 'a.jpg', imageAlt: alt }).success, true);
+  assert.equal(schemas.journal.safeParse({ ...ok, image: 'a.jpg' }).success, false, 'image fără imageAlt');
+  for (const bad of ['foto 1', 'imagine', 'poza.jpg', 'scurt', 'TBD pentru poză aici', '...']) {
+    assert.equal(schemas.journal.safeParse({ ...ok, image: 'a.jpg', imageAlt: bad }).success, false, `imageAlt: ${bad}`);
+    assert.equal(schemas.journal.safeParse({ ...ok, gallery: [{ image: 'a.jpg', alt: bad }] }).success, false, `gallery alt: ${bad}`);
+  }
+  const photo = { image: 'a.jpg', alt: alt };
+  assert.equal(schemas.journal.safeParse({ ...ok, gallery: Array(12).fill(photo) }).success, true);
+  assert.equal(schemas.journal.safeParse({ ...ok, gallery: Array(13).fill(photo) }).success, false, 'max. 12 poze');
+  assert.equal(schemas.journal.safeParse({ ...ok, credit: 'Fotografii: iuliansandu.ro' }).success, true);
+  for (const bad of ['', '   ', 'TBD', 'în curând']) assert.equal(schemas.journal.safeParse({ ...ok, credit: bad }).success, false, `credit: ${bad}`);
+  assert.deepEqual(schemas.journal.parse(ok).gallery, [], 'galeria implicită e goală');
 });
