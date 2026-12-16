@@ -104,6 +104,36 @@ test('markExternalLinks: filă nouă + rel + text ascuns, în limba articolului;
   assert.equal(markExternalLinks('<p><abbr>x</abbr> <a href="https://e.com">neînchis', 'ro'), '<p><abbr>x</abbr> <a href="https://e.com">neînchis');
 });
 
+test('markExternalLinks: </abbr>, </aside>, </code> în link nu închid linkul; textul ascuns e la sfârșitul linkului', () => {
+  const hint = '<span class="sr-only"> (se deschide într-o filă nouă)</span>';
+  assert.equal(
+    markExternalLinks('<a href="https://e.com"><abbr>X</abbr> y</a>', 'ro'),
+    `<a href="https://e.com" target="_blank" rel="noopener noreferrer"><abbr>X</abbr> y${hint}</a>`,
+  );
+  assert.equal(
+    markExternalLinks('<a href="https://e.com"><code>X</code> y</a>', 'ro'),
+    `<a href="https://e.com" target="_blank" rel="noopener noreferrer"><code>X</code> y${hint}</a>`,
+  );
+  assert.equal(
+    markExternalLinks('<a href="https://e.com"><aside>X</aside></a>', 'ro'),
+    `<a href="https://e.com" target="_blank" rel="noopener noreferrer"><aside>X</aside>${hint}</a>`,
+  );
+});
+
+test('markExternalLinks: un <a nepereche sau malformat se sare, fără buclă, iar linkurile bune rămân marcate', () => {
+  const hint = '<span class="sr-only"> (se deschide într-o filă nouă)</span>';
+  // `<a` fără `</a` după el (nepereche): se sare, textul rămâne; linkul valid dinaintea lui e marcat.
+  const bad = '<p>sfârșit <a href="https://x.com">nepereche';
+  assert.equal(
+    markExternalLinks(`<a href="https://e.com">bun</a> ${bad}`, 'ro'),
+    `<a href="https://e.com" target="_blank" rel="noopener noreferrer">bun${hint}</a> ${bad}`,
+  );
+  // Ghilimele neînchise: eticheta nu se parcurge, se sare peste ea fără buclă.
+  assert.equal(markExternalLinks('<a href="https://x.com>rupt', 'ro'), '<a href="https://x.com>rupt');
+  // Mai multe `<a` neparcurgibile la rând: se termină, textul rămâne.
+  assert.equal(markExternalLinks('<a <a <a', 'ro'), '<a <a <a');
+});
+
 test('pozele articolului SHARE: fără EXIF/GPS/autor/aparat în fișiere (citire binară)', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../src/assets/uploads/share-2026/', import.meta.url);
@@ -138,8 +168,8 @@ test('galeria articolului SHARE: 8 poze în fiecare limbă, alt-uri distincte, f
   const { readFileSync, readdirSync } = await import('node:fs');
   const dir = new URL('../src/content/journal/', import.meta.url);
   for (const lang of ['ro', 'en']) {
-    const file = readdirSync(dir).find((n) => n.endsWith(`.${lang}.md`));
-    assert.ok(file, `articol ${lang}`);
+    const file = `avram-iancu-17-hub-castigator-share-architecture-awards-2026.${lang}.md`;
+    assert.ok(readdirSync(dir).includes(file), `articol ${lang}`);
     const front = readFileSync(new URL(file, dir), 'utf8').split('\n---\n')[0];
     const galleryAt = front.indexOf('\ngallery:');
     assert.ok(galleryAt !== -1, `${lang}: lipsește gallery`);

@@ -89,21 +89,36 @@ function nextAnchor(lower: string, from: number): number {
   return -1;
 }
 
+/** Indexul următorului `</a` urmat de spațiu, `/` sau `>` (nu `</abbr>`, `</aside>`); `-1` dacă nu mai e. */
+function nextClose(lower: string, from: number): number {
+  for (let i = lower.indexOf('</a', from); i !== -1; i = lower.indexOf('</a', i + 1)) {
+    const next = lower[i + 3];
+    if (isSpace(next) || next === '/' || next === '>') return i;
+  }
+  return -1;
+}
+
 /**
  * Adaugă `target="_blank" rel="noopener noreferrer"` și textul ascuns la fiecare `<a href="https://…">` extern; un `target` sau
  * `rel` existent se înlocuiește (unul singur din fiecare). Linkurile interne, ancorele și `mailto:` rămân neschimbate.
+ *
+ * Limită cunoscută: scanerul tratează doar `<a>`. HTML brut scris de mână în corpul articolelor (de ex. un `<a` în valoarea
+ * unui atribut `alt`) nu e suportat și nu e curățat aici; un `<a` neparcurgibil sau nepereche se lasă neschimbat și se trece mai departe.
  */
 export function markExternalLinks(html: string, lang: Lang): string {
   const hint = `<span class="sr-only"> ${t(lang, 'events.opensNew')}</span>`;
   const lower = asciiLower(html);
   let out = '';
-  let from = 0;
-  for (let open = nextAnchor(lower, from); open !== -1; open = nextAnchor(lower, from)) {
+  let from = 0; // până unde s-a copiat în `out`
+  let scan = 0; // de unde se caută următorul `<a` (avansează la fiecare pas)
+  for (let open = nextAnchor(lower, scan); open !== -1; open = nextAnchor(lower, scan)) {
     const tag = parseOpenTag(html, open);
-    if (tag === null) break;
-    const closeStart = lower.indexOf('</a', tag.end);
+    const closeStart = tag === null ? -1 : nextClose(lower, tag.end);
     const closeEnd = closeStart === -1 ? -1 : html.indexOf('>', closeStart);
-    if (closeEnd === -1) break;
+    if (tag === null || closeEnd === -1) {
+      scan = open + 2; // sare peste acest `<a`, textul rămâne (se copiază la următorul link sau la final)
+      continue;
+    }
     const href = tag.attrs.find((a) => a.name === 'href')?.value;
     out += html.slice(from, open);
     if (href !== undefined && isExternalHref(decodeAmp(href.trim()))) {
@@ -113,6 +128,7 @@ export function markExternalLinks(html: string, lang: Lang): string {
       out += html.slice(open, closeEnd + 1);
     }
     from = closeEnd + 1;
+    scan = from;
   }
   return out + html.slice(from);
 }

@@ -90,6 +90,10 @@ test('Jurnal: titlurile și meta description (lista din i18n, articolul din text
     assert.equal(decodeEntities(article.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1]), ARTICLE_TITLE[lang]);
     const fm = readFileSync(join(ROOT, `src/content/journal/${SLUG}.${lang}.md`), 'utf8');
     assert.equal(metaContent(article, 'description'), fm.match(/^description: "(.*)"$/m)[1]);
+    assert.equal(metaContent(article, 'og:type'), 'article');
+    assert.equal(metaContent(article, 'article:published_time'), fm.match(/^date: "(.*)"$/m)[1]);
+    assert.equal(metaContent(article, 'article:published_time'), '2026-12-16');
+    assert.equal(metaContent(list, 'article:published_time'), undefined, 'lista nu are published_time');
   }
   assert.equal(RO['journalPage.metaTitle'], 'Jurnalul de proiect · AI17 HUB');
   assert.equal(EN['journalPage.metaTitle'], 'Project Journal · AI17 HUB');

@@ -11,9 +11,9 @@ import { t, type Lang } from '../lib/i18n';
 interface Props {
   lang: Lang;
   /** Datele articolului: `slug`, `title`, `description`, `date`, `category`, opțional `image`. */
+  post: { slug: string; title: string; description: string; date: Date; category: string; image?: ImageMetadata };
   /** Primul card din listă e deasupra pliului: se încarcă imediat (`eager`), restul `lazy`. */
   eager?: boolean;
-  post: { slug: string; title: string; description: string; date: Date; category: string; image?: ImageMetadata };
 }
 
 const { lang, post, eager = false } = Astro.props;
