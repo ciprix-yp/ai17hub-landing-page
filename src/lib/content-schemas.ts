@@ -126,6 +126,8 @@ export function makeSchemas<I extends z.ZodType>(image: () => I) {
       /** Opțional: se omite dacă sursa nu-l are. */
       organizer: realText(120).optional(),
       url: z.url({ protocol: /^https$/ }).optional(),
+      /** Opțional: slug-ul unui articol din Jurnal; existența lui se verifică la build (`validateContent`). */
+      article: slug.optional(),
       photos: z
         .array(z.object({ image: image(), alt: altText }))
         .max(ARCHIVE_MAX_PHOTOS)

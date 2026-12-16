@@ -25,7 +25,7 @@ function scalar(fm, name) {
 /** Câmpurile `archive` care trebuie să coincidă în RO și EN: kind, date și fișierele foto (în ordine). */
 function archiveParity(fm) {
   const photos = [...fm.matchAll(/^[ \t]*-?[ \t]*image:[ \t]*["']?([^"'\r\n]+?)["']?[ \t]*$/gm)].map((m) => m[1]);
-  return { kind: scalar(fm, 'kind') ?? '', date: scalar(fm, 'date') ?? '', photos: photos.join(' | ') };
+  return { kind: scalar(fm, 'kind') ?? '', date: scalar(fm, 'date') ?? '', photos: photos.join(' | '), article: scalar(fm, 'article') ?? '' };
 }
 
 /** Câmpurile `journal` care trebuie să coincidă în RO și EN: poza principală și galeria (căile, în ordine); textele alt/credit diferă. */
@@ -58,6 +58,7 @@ for (const collection of COLLECTIONS) {
           lang: langFromFilePath(name),
           slug,
           ...(collection === 'archive' ? { parity: archiveParity(fm) } : {}),
+          ...(collection === 'archive' && scalar(fm, 'article') ? { article: scalar(fm, 'article') } : {}),
           ...(collection === 'journal' ? { parity: journalParity(fm) } : {}),
         });
       }

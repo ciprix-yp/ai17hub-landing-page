@@ -132,11 +132,12 @@ test('llms.txt: fără {{, linkurile duc la pagini existente în dist, cifrele s
   // 1,500 m² vine din StatsBar (cifra e formatată la randare).
   assert.ok(llms.includes('1,500 m²') && enHtml.includes('1,500'), '1,500 lipsește din llms.txt sau din pagina EN');
   assert.ok(llms.includes('office@ai17hub.ro') && enHtml.includes('office@ai17hub.ro'));
-  // Pagina Evenimente: premiile și nominalizarea, cu numele exacte din arhivă; fără „Grand Award” și fără cifra fără sursă.
+  // Pagina Evenimente: cele trei premii, cu numele exacte din arhivă; fără „Grand Award” și fără cifra fără sursă.
   for (const name of ['Office & Mixed-Use Award', 'IMPACT AWARD – Sustainable Construction Award', 'SHARE Architecture Awards 2026']) {
     assert.ok(llms.includes(name), `llms.txt nu pomenește „${name}”`);
   }
-  assert.match(llms, /SHARE Architecture Awards 2026 \(finalist;/, 'SHARE apare doar ca finalist');
+  assert.ok(llms.includes('SHARE Architecture Awards 2026 (winner, Office, Civic and Community, Commercial and Production category'), 'SHARE apare ca premiu câștigat');
+  assert.ok(!/finalist|nominat/i.test(llms.split('proiectele-finaliste').join('')), 'llms.txt: „finalist” sau „nomination”');
   assert.ok(!/Grand Award/i.test(llms) && !/40\s*%/.test(llms), 'llms.txt: „Grand Award” sau „40%”');
 });
 

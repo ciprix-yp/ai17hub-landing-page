@@ -108,7 +108,7 @@ test('pozele articolului SHARE: fără EXIF/GPS/autor/aparat în fișiere (citir
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../src/assets/uploads/share-2026/', import.meta.url);
   const files = readdirSync(dir).filter((n) => n.endsWith('.jpg'));
-  assert.equal(files.length, 10, 'hero + 9 poze în galerie');
+  assert.equal(files.length, 9, 'hero + 8 poze în galerie');
   for (const name of files) {
     const bytes = readFileSync(new URL(name, dir));
     assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xd8], `${name}: JPEG`);

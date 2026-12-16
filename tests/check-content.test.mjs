@@ -100,3 +100,26 @@ test('check-content: image sau galeria diferite între RO și EN la journal pic�
     assert.ok(r.stderr.includes(`journal/x.en.md: câmpul „${field}” diferă între RO`), `${field}: ${r.stderr}`);
   }
 });
+
+test('check-content: archive.article spre un articol inexistent din journal pică build-ul; cu articol existent trece', () => {
+  const root = mkdtempSync(join(tmpdir(), 'check-content-'));
+  try {
+    mkdirSync(join(root, 'archive'));
+    mkdirSync(join(root, 'journal'));
+    const archive = (lang, article) => `---\nslug: "x"\nkind: award\ndate: "2026-12-04"\narticle: "${article}"\n---\n${lang}\n`;
+    const post = (slug) => `---\nslug: "${slug}"\n---\n`;
+    for (const lang of ['ro', 'en']) {
+      writeFileSync(join(root, 'archive', `x.${lang}.md`), archive(lang, 'art-real'));
+      writeFileSync(join(root, 'journal', `art-real.${lang}.md`), post('art-real'));
+    }
+    assert.equal(run(root).status, 0, 'articol existent');
+    for (const lang of ['ro', 'en']) writeFileSync(join(root, 'archive', `x.${lang}.md`), archive(lang, 'art-lipsa'));
+    const r = run(root);
+    assert.equal(r.status, 1);
+    assert.ok(r.stderr.includes('archive/x.ro.md: câmpul „article” trimite la „art-lipsa”'), r.stderr);
+    writeFileSync(join(root, 'archive', 'x.en.md'), archive('en', 'art-real'));
+    assert.match(run(root).stderr, /câmpul „article” diferă între RO/, 'paritate');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

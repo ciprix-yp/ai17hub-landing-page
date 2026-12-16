@@ -35,6 +35,8 @@ export interface ContentEntryInfo {
    * Se compară doar când ambele variante o au; altfel colecția nu are astfel de câmpuri.
    */
   readonly parity?: Readonly<Record<string, string>>;
+  /** Doar la `archive`: slug-ul articolului din Jurnal la care trimite intrarea (trebuie să existe în `journal`, în aceeași limbă). */
+  readonly article?: string;
 }
 
 /** Colecțiile ale căror chei pot coincide cu o cheie din harta de rute; slug-ul lor trebuie să fie cel din hartă. */
@@ -81,6 +83,14 @@ export function validateContent(entries: readonly ContentEntryInfo[]): string[] 
           errors.push(`${file(e)}: slug „${e.slug}” diferă de cel din harta de rute („${expected}”, ${ROUTES[key][e.lang].path}).`);
         }
       }
+    }
+  }
+
+  // (e) `archive.article` trebuie să fie slug-ul unui articol existent din `journal`, în aceeași limbă
+  const journalSlugs = new Set(entries.filter((e) => e.collection === 'journal').map((e) => `${e.lang}\0${e.slug}`));
+  for (const e of entries) {
+    if (e.collection === 'archive' && e.article && !journalSlugs.has(`${e.lang}\0${e.article}`)) {
+      errors.push(`${file(e)}: câmpul „article” trimite la „${e.article}”, dar nu există un articol cu acest slug în colecția „journal” (${e.lang.toUpperCase()}).`);
     }
   }
 

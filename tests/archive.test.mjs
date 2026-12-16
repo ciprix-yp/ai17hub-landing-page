@@ -185,15 +185,37 @@ test('photoSizes: câte un șir pentru 1–5 poze, în pași cu grila (2 coloane
   for (const n of [1, 2, 3, 4, 5]) for (const m of photoSizes(n).matchAll(/\) (\d+)px/g)) assert.ok(Number(m[1]) <= 960);
 });
 
-test('validateContent: kind, date și fotografiile trebuie să coincidă în RO și EN la archive', () => {
+test('validateContent: kind, date, article și fotografiile trebuie să coincidă în RO și EN la archive', () => {
   const info = (lang, parity) => ({ collection: 'archive', key: 'x', lang, slug: `x-${lang}`, parity });
-  const same = { kind: 'award', date: '2026-05-24', photos: 'a.jpg | b.jpg' };
+  const same = { kind: 'award', date: '2026-05-24', photos: 'a.jpg | b.jpg', article: 'art' };
   assert.deepEqual(validateContent([info('ro', same), info('en', { ...same })]), []);
-  for (const [field, other] of [['kind', 'nomination'], ['date', '2026-05-25'], ['photos', 'a.jpg']]) {
+  for (const [field, other] of [['kind', 'nomination'], ['date', '2026-05-25'], ['photos', 'a.jpg'], ['article', '']]) {
     const errs = validateContent([info('ro', same), info('en', { ...same, [field]: other })]);
     assert.equal(errs.length, 1, field);
     assert.match(errs[0], new RegExp(`archive/x\\.en\\.md: câmpul „${field}” diferă între RO`), field);
   }
   // colecțiile fără `parity` nu sunt afectate
   assert.deepEqual(validateContent([{ collection: 'journal', key: 'j', lang: 'ro', slug: 'a' }, { collection: 'journal', key: 'j', lang: 'en', slug: 'b' }]), []);
+});
+
+test('archive.article: slug kebab-case opțional; majusculele și textul liber pică', () => {
+  assert.ok(accepts({ ...ok, article: 'avram-iancu-17-hub-castigator-share-architecture-awards-2026' }));
+  assert.ok(accepts(ok), 'fără article trece');
+  for (const bad of ['Articol Mare', 'un articol', '/jurnal/x/', '']) assert.equal(accepts({ ...ok, article: bad }), false, bad);
+});
+
+test('validateContent: archive.article trebuie să existe în journal, în aceeași limbă', () => {
+  const art = (lang, article) => ({ collection: 'archive', key: 'x', lang, slug: 'x', article, parity: { article } });
+  const post = (lang, slug) => ({ collection: 'journal', key: slug, lang, slug });
+  const good = [art('ro', 'a-1'), art('en', 'a-1'), post('ro', 'a-1'), post('en', 'a-1')];
+  assert.deepEqual(validateContent(good), []);
+  // slug inexistent în ambele limbi
+  const missing = validateContent([art('ro', 'lipsa'), art('en', 'lipsa'), post('ro', 'a-1'), post('en', 'a-1')]);
+  assert.equal(missing.length, 2);
+  assert.match(missing[0], /archive\/x\.ro\.md: câmpul „article” trimite la „lipsa”/);
+  // articolul există doar în RO: EN pică
+  const onlyRo = validateContent([art('ro', 'a-1'), art('en', 'a-1'), post('ro', 'a-1'), post('en', 'a-2')]);
+  assert.ok(onlyRo.some((m) => m.startsWith('archive/x.en.md: câmpul „article”')), onlyRo.join('\n'));
+  // fără article: nicio verificare
+  assert.deepEqual(validateContent([{ collection: 'archive', key: 'y', lang: 'ro', slug: 'y' }, { collection: 'archive', key: 'y', lang: 'en', slug: 'y' }]), []);
 });

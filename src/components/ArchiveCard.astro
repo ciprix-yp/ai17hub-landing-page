@@ -6,6 +6,7 @@ import type { CollectionEntry } from 'astro:content';
 import { formatArchiveDate, photoSizes, PORTRAIT_PHOTO_SIZES } from '../lib/archive';
 import { kindLabel } from '../lib/archive-text';
 import { t, tf, type Lang } from '../lib/i18n';
+import { pathFor } from '../i18n/routes.ts';
 
 type ArchiveData = CollectionEntry<'archive'>['data'];
 
@@ -50,16 +51,26 @@ const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.p
 
   <p class="font-sans text-grey-light mt-4 max-w-[68ch]" style="font-size: 1rem; line-height: 1.65;">{data.summary}</p>
 
-  {data.url && (
-    <p class="mt-4">
-      <a
-        href={data.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
-      >
-        {t(lang, 'events.officialLink')}<span class="sr-only"> {t(lang, 'events.opensNew')}</span>
-      </a>
+  {(data.url || data.article) && (
+    <p class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1">
+      {data.article && (
+        <a
+          href={pathFor('article', lang, { slug: data.article })}
+          class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
+        >
+          {t(lang, 'events.articleLink')}
+        </a>
+      )}
+      {data.url && (
+        <a
+          href={data.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
+        >
+          {t(lang, 'events.officialLink')}<span class="sr-only"> {t(lang, 'events.opensNew')}</span>
+        </a>
+      )}
     </p>
   )}
 

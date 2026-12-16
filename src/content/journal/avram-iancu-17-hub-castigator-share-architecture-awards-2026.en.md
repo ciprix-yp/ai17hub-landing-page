@@ -25,8 +25,6 @@ gallery:
     alt: "Auditorium with rows of empty seats and a stage with a screen reading SHARE Architecture Festival & Awards 2026"
   - image: "../../assets/uploads/share-2026/08-macheta-oras.jpg"
     alt: "Illuminated scale model of a city with skyscrapers, in front of a screen titled SHARE Architecture Festival 2026"
-  - image: "../../assets/uploads/share-2026/09-invitati.jpg"
-    alt: "A man and a woman smile, each holding a glass, next to a decorated Christmas tree, with other guests behind them"
 ---
 
 Avram Iancu 17 HUB, an adaptive reuse project by the team and collaborators of SAS – Stebingar Arhitect Studio, won the “Office, Civic and Community, Commercial and Production” category in the “Ready to Build” section. The award was presented on December 4, 2026, at the SHARE Architecture Awards gala at the Royal Academy of Arts in London. The list of winners is on the [official SHARE website](https://awards.share-architects.com/winners-2026/).

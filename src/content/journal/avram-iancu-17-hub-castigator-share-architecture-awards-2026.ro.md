@@ -25,8 +25,6 @@ gallery:
     alt: "Sală de conferințe cu rânduri de scaune goale și o scenă cu ecranul SHARE Architecture Festival & Awards 2026"
   - image: "../../assets/uploads/share-2026/08-macheta-oras.jpg"
     alt: "Machetă iluminată a unui oraș cu zgârie-nori, în fața ecranului cu titlul SHARE Architecture Festival 2026"
-  - image: "../../assets/uploads/share-2026/09-invitati.jpg"
-    alt: "Un bărbat și o femeie zâmbesc, cu câte un pahar în mână, lângă un brad de Crăciun împodobit, printre alți invitați"
 ---
 
 Avram Iancu 17 HUB, proiect de reconversie realizat de echipa și colaboratorii SAS – Stebingar Arhitect Studio, a câștigat categoria „Office, Civic and Community, Commercial and Production” din secțiunea „Ready to Build”. Premiul a fost acordat pe 4 decembrie 2026, la gala SHARE Architecture Awards de la Royal Academy of Arts din Londra. Lista câștigătorilor este pe [site-ul oficial SHARE](https://awards.share-architects.com/winners-2026/).

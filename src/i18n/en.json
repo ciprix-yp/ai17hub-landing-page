@@ -238,6 +238,7 @@
   "events.kindNomination": "Nomination",
   "events.organizer": "Organizer: {name}",
   "events.officialLink": "Official page",
+  "events.articleLink": "Read about the award in the Journal →",
   "events.opensNew": "(opens in a new tab)",
   "events.photosAria": "Photos: {title}",
   "events.ctaTitle": "Have a question or want to know more?",

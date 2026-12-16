@@ -296,23 +296,23 @@ test('Jurnal: hero (fetchpriority, eager, srcset WebP, 3:2, dimensiuni) și lege
   }
 });
 
-test('Jurnal: galeria are 9 poze în ordine, cu alt real (diferit RO/EN), dimensiuni, lazy, link spre poza mare și credit', () => {
+test('Jurnal: galeria are 8 poze în ordine, cu alt real (diferit RO/EN), dimensiuni, lazy, link spre poza mare și credit', () => {
   const dir = openBuild();
   const alts = { ro: [], en: [] };
   for (const lang of ['ro', 'en']) {
     const dict = lang === 'ro' ? RO : EN;
     const html = read(dir, PAGES[`article-${lang}`].file);
     const meta = SHARE_PHOTOS(lang);
-    assert.equal(meta.gallery.length, 9, `${lang}: 9 poze în frontmatter`);
+    assert.equal(meta.gallery.length, 8, `${lang}: 8 poze în frontmatter`);
     const start = html.indexOf('journal-gallery mt-8');
     assert.ok(start > html.indexOf('journal-prose'), `${lang}: galeria e după corp (sub „Galerie foto” și legendă)`);
     const gal = html.slice(start, html.indexOf('</ul>', start));
     assert.ok(gal.includes(`aria-label="${dict['journalPage.galleryAria']}"`) || html.slice(start - 200, start + 300).includes(dict['journalPage.galleryAria']), `${lang}: aria-label pe listă`);
     const imgs = imgTags(gal);
-    assert.equal(imgs.length, 9, `${lang}: 9 imagini`);
-    assert.equal([...gal.matchAll(/<figure[ >]/g)].length, 9, `${lang}: 9 figure`);
+    assert.equal(imgs.length, 8, `${lang}: 8 imagini`);
+    assert.equal([...gal.matchAll(/<figure[ >]/g)].length, 8, `${lang}: 8 figure`);
     const links = [...gal.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
-    assert.equal(links.length, 9, `${lang}: 9 linkuri`);
+    assert.equal(links.length, 8, `${lang}: 8 linkuri`);
     imgs.forEach((img, i) => {
       const alt = tagAttr(img, 'alt');
       assert.equal(alt, meta.gallery[i].alt, `${lang}: alt #${i + 1}`);
@@ -330,13 +330,13 @@ test('Jurnal: galeria are 9 poze în ordine, cu alt real (diferit RO/EN), dimens
       assert.ok(href.startsWith('/_astro/') && href.endsWith('.webp') && href !== tagAttr(img, 'src'), `${lang}: link spre varianta mare #${i + 1}`);
       const label = tagAttr(links[i], 'aria-label');
       assert.ok(label.includes(alt) && label.includes(lang === 'ro' ? 'se deschide poza mare' : 'opens the large photo'), `${lang}: aria-label #${i + 1}`);
-      assert.ok(label.startsWith(lang === 'ro' ? `Fotografia ${i + 1} din 9` : `Photo ${i + 1} of 9`), `${lang}: numărul în aria-label`);
+      assert.ok(label.startsWith(lang === 'ro' ? `Fotografia ${i + 1} din 8` : `Photo ${i + 1} of 8`), `${lang}: numărul în aria-label`);
     });
     assert.ok(visibleText(html).includes(meta.credit), `${lang}: creditul`);
-    assert.ok(html.indexOf(meta.credit) > html.indexOf(tagAttr(imgs[8], 'src')), `${lang}: creditul e sub galerie`);
+    assert.ok(html.indexOf(meta.credit) > html.indexOf(tagAttr(imgs.at(-1), 'src')), `${lang}: creditul e sub galerie`);
   }
   assert.equal(RO['journalPage.photoOpen'].includes('se deschide poza mare'), true);
-  assert.equal(new Set([...alts.ro, ...alts.en]).size, 18, 'alt-urile RO și EN sunt toate diferite');
+  assert.equal(new Set([...alts.ro, ...alts.en]).size, 16, 'alt-urile RO și EN sunt toate diferite');
   assert.equal(SHARE_PHOTOS('ro').credit, 'Fotografii: iuliansandu.ro');
   assert.equal(SHARE_PHOTOS('en').credit, 'Photos: iuliansandu.ro');
 });
