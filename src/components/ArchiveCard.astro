@@ -6,6 +6,7 @@ import type { CollectionEntry } from 'astro:content';
 import { formatArchiveDate, photoSizes, PORTRAIT_PHOTO_SIZES } from '../lib/archive';
 import { kindLabel } from '../lib/archive-text';
 import { t, tf, type Lang } from '../lib/i18n';
+import { pathFor } from '../i18n/routes.ts';
 
 type ArchiveData = CollectionEntry<'archive'>['data'];
 
@@ -18,21 +19,30 @@ const { lang, data } = Astro.props;
 
 
 // Grilă fără CLS: raport fix 4:3 și dimensiuni declarate; o poză stă singură, două pe două coloane, mai multe pe 2/3.
+// De la 1024 px, cardul cu poze are textul în stânga și pozele într-o coloană fixă în dreapta (aceeași schemă ca JournalCard), ca să
+// nu rămână dreapta goală; sub 1024 px pozele stau sub text, ca înainte. Pe coloana din dreapta pozele au `sizes` fixe (SIDE_SIZES).
+// Hover: card cu link spre articolul din Jurnal = `.card-lift` (ridicare + accent verde, ca JournalCard și FourVerticals);
+// card fără link intern (inclusiv doar cu link extern spre pagina oficială) = `.card-hover` neutru. Regula e aceeași în AwardsSection.
 // ATENȚIE: `photoSizes(count)` din src/lib/archive.ts calculează `sizes` din această grilă și din padding-ul cardului (p-6 / md:p-8),
 // al containerului (section-container, 1200 px, 24 px pe lateral) și din golurile de 12 px (gap-3). Dacă se schimbă oricare, se actualizează și `photoSizes`.
 const gridCols: Record<number, string> = {
-  1: 'grid-cols-1 sm:max-w-md',
+  1: 'grid-cols-1 sm:max-w-md lg:max-w-none',
   2: 'grid-cols-2',
-  3: 'grid-cols-2 md:grid-cols-3',
-  4: 'grid-cols-2 md:grid-cols-4',
-  5: 'grid-cols-2 md:grid-cols-3',
+  3: 'grid-cols-2 md:grid-cols-3 lg:grid-cols-2',
+  4: 'grid-cols-2 md:grid-cols-4 lg:grid-cols-2',
+  5: 'grid-cols-2 md:grid-cols-3 lg:grid-cols-2',
 };
 const photoCount = data.photos.length;
 // O singură poză portret (ex. diplome): raport nativ 3:4, fără decupare, lățime max. 384 px. Altfel grila 4:3 de mai sus.
 const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.photos[0]!.image.width;
+// Coloana din dreapta (lg): o poză = 22 rem (352 px; portret 20 rem = 320 px), mai multe = 30 rem (480 px, 2 coloane de 234 px).
+const sideCol = photoCount === 1 ? (portraitSingle ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : 'lg:grid-cols-[minmax(0,1fr)_22rem]') : 'lg:grid-cols-[minmax(0,1fr)_30rem]';
+const sideSize = photoCount === 1 ? (portraitSingle ? 320 : 352) : 234;
+const photoSidebar = (fallback: string) => `(min-width: 1024px) ${sideSize}px, ${fallback}`;
 ---
 
-<article class="card-surface card-hover bg-charcoal p-6 md:p-8">
+<article class:list={['card-surface bg-charcoal p-6 md:p-8', data.article ? 'card-lift' : 'card-hover', photoCount > 0 && `lg:grid lg:gap-10 ${sideCol}`]}>
+  <div>
   <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
     <span class="font-bold uppercase">{kindLabel(lang, data.kind)}</span>
     <span aria-hidden="true">·</span>
@@ -50,21 +60,33 @@ const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.p
 
   <p class="font-sans text-grey-light mt-4 max-w-[68ch]" style="font-size: 1rem; line-height: 1.65;">{data.summary}</p>
 
-  {data.url && (
-    <p class="mt-4">
-      <a
-        href={data.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
-      >
-        {t(lang, 'events.officialLink')}<span class="sr-only"> {t(lang, 'events.opensNew')}</span>
-      </a>
+  {(data.url || data.article) && (
+    <p class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1">
+      {data.article && (
+        <a
+          href={pathFor('article', lang, { slug: data.article })}
+          class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
+        >
+          {t(lang, 'events.articleLink')}
+        </a>
+      )}
+      {data.url && (
+        <a
+          href={data.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
+        >
+          {t(lang, 'events.officialLink')}<span class="sr-only"> {t(lang, 'events.opensNew')}</span>
+        </a>
+      )}
     </p>
   )}
 
+  </div>
+
   {photoCount > 0 && (
-    <ul class={`grid gap-3 mt-6 ${portraitSingle ? 'grid-cols-1 sm:max-w-sm' : gridCols[photoCount]}`} aria-label={tf(lang, 'events.photosAria', { title: data.title })}>
+    <ul class={`grid gap-3 mt-6 lg:mt-0 lg:self-start ${portraitSingle ? 'grid-cols-1 sm:max-w-sm lg:max-w-none' : gridCols[photoCount]}`} aria-label={tf(lang, 'events.photosAria', { title: data.title })}>
       {data.photos.map((photo) => (
         <li>
           <div class="overflow-hidden" data-reveal-media>
@@ -75,7 +97,7 @@ const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.p
               width={480}
               height={640}
               widths={[240, 480, 768]}
-              sizes={PORTRAIT_PHOTO_SIZES}
+              sizes={photoSidebar(PORTRAIT_PHOTO_SIZES)}
               format="webp"
               quality={75}
               loading="lazy"
@@ -89,7 +111,7 @@ const portraitSingle = photoCount === 1 && data.photos[0]!.image.height > data.p
               width={640}
               height={480}
               widths={[320, 640, 960]}
-              sizes={photoSizes(photoCount)}
+              sizes={photoSidebar(photoSizes(photoCount))}
               format="webp"
               quality={75}
               loading="lazy"

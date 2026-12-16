@@ -141,10 +141,12 @@ test('textul de intrare (page-enter) are mereu și hero-enter, exclus din regula
   assert.match(CSS, /prefers-reduced-motion: reduce\), print \{\s*\.page-enter \{\s*animation: none;\s*opacity: 1;/);
 });
 
-test('cardurile de arhivă și premii (neclicabile): card-surface + card-hover neutru, listele cu data-reveal-stagger', () => {
-  assert.match(read('src/components/ArchiveCard.astro'), /<article class="card-surface card-hover /);
-  assert.match(read('src/components/AwardsSection.astro'), /<li class="card-surface card-hover /);
-  assert.doesNotMatch(read('src/components/AwardsSection.astro') + read('src/components/ArchiveCard.astro'), /card-lift/);
+test('hover pe carduri: .card-lift la cardul cu link intern (articol Jurnal, galerie), .card-hover neutru la cel fără; listele cu data-reveal-stagger', () => {
+  assert.match(read('src/components/ArchiveCard.astro'), /class:list=\{\['card-surface bg-charcoal[^\]]*data\.article \? 'card-lift' : 'card-hover'/);
+  assert.match(read('src/components/AwardsSection.astro'), /item\.article \? 'card-lift' : 'card-hover'/);
+  assert.match(read('src/components/JournalCard.astro'), /<article class=\{`card-surface card-lift /);
+  assert.match(read('src/components/JournalArticlePage.astro'), /<figure\s+class="card-surface card-lift /);
+  assert.doesNotMatch(read('src/components/JournalCard.astro') + read('src/components/JournalArticlePage.astro'), /card-hover/);
   assert.match(read('src/components/AwardsSection.astro'), /data-reveal-stagger/);
   assert.equal(read('src/components/EventsPage.astro').match(/data-reveal-stagger/g).length, 2);
 });

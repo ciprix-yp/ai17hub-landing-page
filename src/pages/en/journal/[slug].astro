@@ -1,0 +1,15 @@
+---
+// Articolele Jurnalului, în engleză: `/en/journal/{slug}/`. Fără EN deschis (PUBLIC_EN_ENABLED=0) nu se generează nicio pagină.
+import JournalArticlePage from '../../../components/JournalArticlePage.astro';
+import { getJournal } from '../../../lib/content';
+import { EN_ENABLED } from '../../../lib/i18n';
+
+export async function getStaticPaths() {
+  if (!EN_ENABLED) return [];
+  return (await getJournal('en')).map((p) => ({ params: { slug: p.slug }, props: { articleKey: p.key } }));
+}
+
+const { articleKey } = Astro.props;
+---
+
+<JournalArticlePage lang="en" articleKey={articleKey} />

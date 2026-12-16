@@ -374,7 +374,14 @@ test('c2. salt la #premii: cardurile ajung vizibile și nu revin sub opacity 1',
     for (const path of ['/#premii', '/en/#premii']) {
       await open(path, w, h);
       await sleep(2200);
-      assert.equal(await evaluate(`(${hiddenCount})`.replace(ALL_REVEAL, '#premii [data-reveal],#premii [data-reveal-item]')), 0, `${path} @${w}: premiile vizibile după salt`);
+      // Doar elementele care încap în ecran la sosire: cardurile cu poză sunt înalte, iar cele rămase sub pliu apar abia la scroll.
+      const hiddenInView = `[...document.querySelectorAll('#premii [data-reveal],#premii [data-reveal-item]')].filter((e) => e.getBoundingClientRect().top < innerHeight - 40 && getComputedStyle(e).opacity !== '1').length`;
+      assert.equal(await evaluate(hiddenInView), 0, `${path} @${w}: premiile din ecran sunt vizibile după salt`);
+      // Derulare până la capătul secțiunii: nimic din #premii nu mai are voie să rămână ascuns.
+      await evaluate(`window.scrollTo(0, document.querySelector('#premii').getBoundingClientRect().bottom + scrollY - innerHeight + 40)`);
+      await sleep(2200);
+      const stillHidden = `[...document.querySelectorAll('#premii [data-reveal],#premii [data-reveal-item]')].filter((e) => getComputedStyle(e).opacity !== '1').length`;
+      assert.equal(await evaluate(stillHidden), 0, `${path} @${w}: după derulare până la capătul #premii nu rămâne nimic ascuns`);
       const m = await evaluate('window.__motion');
       assert.deepEqual(m.regress, [], `${path} @${w}: elemente care au revenit sub opacity 1`);
     }

@@ -39,6 +39,8 @@ export interface ContentEntryInfo {
   readonly parity?: Readonly<Record<string, string>>;
   /** Golurile unei pagini (placeholder-e, prețuri lipsă); o pagină `live` într-o limbă nu are voie să le aibă în acea limbă. */
   readonly gaps?: readonly string[];
+  /** Doar la `archive`: slug-ul articolului din Jurnal la care trimite intrarea (trebuie să existe în `journal`, în aceeași limbă). */
+  readonly article?: string;
 }
 
 /** Colecțiile de pagini: cheile fișierelor sunt chei din harta de rute (singurele permise), iar adresa vine de acolo. */
@@ -124,6 +126,14 @@ export function validateContent(entries: readonly ContentEntryInfo[], statusOf: 
     }
   }
 
+  // (e) `archive.article` trebuie să fie slug-ul unui articol existent din `journal`, în aceeași limbă
+  const journalSlugs = new Set(entries.filter((e) => e.collection === 'journal').map((e) => `${e.lang}\0${e.slug}`));
+  for (const e of entries) {
+    if (e.collection === 'archive' && e.article && !journalSlugs.has(`${e.lang}\0${e.article}`)) {
+      errors.push(`${file(e)}: câmpul „article” trimite la „${e.article}”, dar nu există un articol cu acest slug în colecția „journal” (${e.lang.toUpperCase()}).`);
+    }
+  }
+
   // (a) fiecare cheie în ambele limbi, în aceeași colecție
   const langs = new Map<string, Set<ContentLang>>();
   const byLang = new Map<string, Partial<Record<ContentLang, ContentEntryInfo>>>();
@@ -135,6 +145,10 @@ export function validateContent(entries: readonly ContentEntryInfo[], statusOf: 
   // (d) câmpurile care trebuie să coincidă între limbi (kind, date, fotografiile la `archive`)
   for (const pair of byLang.values()) {
     const { ro, en } = pair;
+    // Jurnal: slug identic în RO și EN (sitemap-ul leagă perechea de articole doar așa, vezi astro.config.mjs).
+    if (ro && en && ro.collection === 'journal' && ro.slug !== en.slug) {
+      errors.push(`${file(en)}: slug-ul „${en.slug}” diferă de cel RO („${ro.slug}”) la cheia „${en.key}” din colecția „journal”; articolele din Jurnal au același slug în ambele limbi (altfel sitemap-ul nu leagă perechea RO/EN).`);
+    }
     if (!ro?.parity || !en?.parity) continue;
     for (const field of new Set([...Object.keys(ro.parity), ...Object.keys(en.parity)])) {
       const [a, b] = [ro.parity[field], en.parity[field]];

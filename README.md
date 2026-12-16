@@ -43,6 +43,7 @@ node --test tests/*.test.mjs
 #     node tests/legal-build.mjs                    # date firmă, texte legale
 #     node tests/events-build.mjs                   # pagina Evenimente: H1, hreflang, breadcrumb, sitemap, antet, CTA (structural)
 #     node --test tests/drafts-build.mjs            # paginile `preview` (Incubare, Spații): absente din producție, noindex cu drafts
+#     node tests/journal-build.mjs                  # Jurnal (listă + articol, RO + EN): H1, hreflang, JSON-LD Blog/BlogPosting/BreadcrumbList, sitemap
 #     node --test tests/awards-presence-build.mjs   # prezența ȘI absența premiilor: copie temporară a proiectului cu arhivă controlată,
 #                                                   # fără să atingă src/content/ sau node_modules/.astro (~13 s)
 #     pnpm build && node --test tests/nav-height-browser.mjs
@@ -52,7 +53,7 @@ node --test tests/*.test.mjs
 #     pnpm build && node --test tests/recognition-browser.mjs
 #                                                   # în browser real (aceeași cerință: dist/ și Chrome/Chromium): secțiunea de premii de pe / și /en/ e vizibilă
 #                                                   # după un singur scroll pe telefon, e unică și duce la pagina Evenimente. Depinde de conținutul real din
-#                                                   # src/content/archive: cere cel puțin un premiu sau o nominalizare (fără ele secțiunea nu se randează)
+#                                                   # src/content/archive: cere cel puțin un premiu (sau o intrare de tip nomination; fără ele secțiunea nu se randează)
 
 # 7. Înainte de deploy, în ordinea asta (aceeași cheie reală în env la ambele):
 #    build cu cheia reală -> pnpm check:deploy -> deploy (vezi „Deploy” mai jos)
