@@ -1,6 +1,7 @@
 ---
 // Un articol din Jurnal (`/jurnal/{slug}/`, `/en/journal/{slug}/`). Corpul vine din markdown (HTML randat la build); linkurile
 // externe din corp primesc target/rel și textul ascuns (src/lib/external-links.ts). JSON-LD: BreadcrumbList + BlogPosting.
+import { Image, getImage } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import NavBar from './NavBar.astro';
 import Footer from './Footer.astro';
@@ -11,7 +12,10 @@ import { journalDay, journalSeo } from '../lib/journal';
 import { markExternalLinks } from '../lib/external-links';
 import { SITE_ORIGIN, articleBreadcrumbs, blogPosting } from '../lib/seo';
 import { pathFor } from '../i18n/routes.ts';
-import { EN_ENABLED, t, homePath, type Lang } from '../lib/i18n';
+import { EN_ENABLED, t, tf, homePath, type Lang } from '../lib/i18n';
+
+/** Latura lungă maximă (px) a variantei mari a unei poze din galerie. */
+const GALLERY_FULL_MAX = 2400;
 
 interface Props {
   lang: Lang;
@@ -45,9 +49,34 @@ const altPath = EN_ENABLED ? alternates[other] : null;
 const homeHref = homePath(lang);
 const listHref = pathFor('journal', lang);
 const crumbName = t(lang, 'journalPage.crumb');
+
+// Poza principală: la og:image și în BlogPosting.image intră varianta JPEG de 1200 px (raport 3:2), cu URL absolut;
+// JPEG, nu WebP, pentru că previzualizările din rețele sociale și mesagerie nu acceptă toate WebP.
+const hero = post.image;
+const ogHero = hero === undefined ? undefined : await getImage({ src: hero, width: 1200, format: 'jpeg', quality: 80 });
+const ogHeroUrl = ogHero === undefined ? undefined : new URL(ogHero.src, SITE_ORIGIN).href;
+
+// Galeria: fiecare poză are și varianta mare (WebP, latura lungă max. 2400 px), spre care duce linkul simplu.
+const gallery = await Promise.all(
+  post.gallery.map(async ({ image, alt }) => {
+    const long = Math.max(image.width, image.height);
+    const scale = Math.min(1, GALLERY_FULL_MAX / long);
+    const full = await getImage({ src: image, width: Math.round(image.width * scale), format: 'webp', quality: 80 });
+    return { image, alt, fullSrc: full.src, portrait: image.height > image.width };
+  }),
+);
+
 const jsonLd = [
   articleBreadcrumbs(lang, crumbName, post.title, post.slug),
-  blogPosting({ lang, headline: post.title, description: post.description, datePublished: day, url, about: seo.about }),
+  blogPosting({
+    lang,
+    headline: post.title,
+    description: post.description,
+    datePublished: day,
+    url,
+    about: seo.about,
+    images: ogHeroUrl === undefined ? [] : [ogHeroUrl],
+  }),
 ];
 ---
 
@@ -57,6 +86,14 @@ const jsonLd = [
   description={post.description}
   jsonLd={jsonLd}
   alternates={alternates}
+  {...(ogHero === undefined || ogHeroUrl === undefined
+    ? {}
+    : {
+        ogImage: ogHeroUrl,
+        ogImageWidth: Number(ogHero.attributes.width),
+        ogImageHeight: Number(ogHero.attributes.height),
+        ogImageAlt: post.imageAlt ?? post.title,
+      })}
 >
   <NavBar lang={lang} altPath={altPath} />
 
@@ -85,10 +122,74 @@ const jsonLd = [
         <InfiniteLine width="200px" class="page-enter hero-enter enter-title mt-5" />
       </header>
 
+      {hero && (
+        <div class="section-container pb-10 md:pb-12">
+          <figure class="journal-hero">
+            {/* LCP: se încarcă imediat, cu prioritate; raport 3:2 din dimensiunile reale (fără CLS). Fără data-reveal, ca să nu pornească ascunsă. */}
+            <Image
+              src={hero}
+              alt={post.imageAlt ?? ''}
+              width={1200}
+              widths={[480, 768, 1200, 1600]}
+              sizes="(min-width: 1200px) 1152px, calc(100vw - 48px)"
+              format="webp"
+              quality={75}
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+              class="w-full h-auto aspect-[3/2] object-cover"
+            />
+            {post.imageCaption && (
+              <figcaption class="font-sans text-grey-light mt-3" style="font-size: 0.875rem; line-height: 1.5;">{post.imageCaption}</figcaption>
+            )}
+          </figure>
+        </div>
+      )}
+
       <div class="section-container pb-12 md:pb-16">
         <div class="journal-prose max-w-[68ch]" data-reveal>
           <Fragment set:html={body} />
         </div>
+
+        {gallery.length > 0 && (
+          <ul
+            class="journal-gallery mt-8 grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-4"
+            aria-label={t(lang, 'journalPage.galleryAria')}
+            data-reveal-stagger
+          >
+            {gallery.map((photo, i) => (
+              <li class={photo.portrait ? 'min-[480px]:row-span-2' : ''}>
+                <figure
+                  class="card-surface card-hover bg-charcoal overflow-hidden relative h-full"
+                  data-portrait={photo.portrait ? '' : undefined}
+                >
+                  <a
+                    href={photo.fullSrc}
+                    class="block h-full"
+                    aria-label={tf(lang, 'journalPage.photoOpen', { n: i + 1, total: gallery.length, alt: photo.alt })}
+                  >
+                    <Image
+                      src={photo.image}
+                      alt={photo.alt}
+                      width={photo.portrait ? 640 : 960}
+                      widths={[320, 480, 640, 768, 960]}
+                      sizes="(min-width: 1200px) 373px, (min-width: 1024px) calc((100vw - 80px) / 3), (min-width: 480px) calc((100vw - 64px) / 2), calc(100vw - 48px)"
+                      format="webp"
+                      quality={75}
+                      loading="lazy"
+                      decoding="async"
+                      class="journal-gallery-img block w-full"
+                    />
+                  </a>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {post.credit && (
+          <p class="font-sans text-grey-light mt-4" style="font-size: 0.875rem; line-height: 1.5;">{post.credit}</p>
+        )}
       </div>
     </article>
 
@@ -123,4 +224,23 @@ const jsonLd = [
   }
   .journal-prose a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
   .journal-prose a:hover { text-decoration: none; }
+
+  /* Galeria: raportul fiecărei poze vine din width/height de pe <img> (fără CLS). Pe o coloană (< 480 px) fiecare poză are
+     înălțimea ei naturală. De la 480 px, poza portret ocupă două rânduri; imaginea ei umple celula, absolut poziționată, ca să
+     nu influențeze înălțimea rândurilor (care o dau pozele orizontale), și se decupează ușor (object-fit: cover), fără deformare. */
+  .journal-gallery-img { height: auto; }
+  .journal-gallery a:focus-visible { outline-offset: -3px; }
+  @media (min-width: 480px) {
+    .journal-gallery figure[data-portrait] .journal-gallery-img {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+  /* Lupa de la hover: poza se mărește foarte puțin, în cardul cu overflow ascuns; doar pe dispozitive cu hover și fără reduced-motion. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .journal-gallery-img { transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+    .journal-gallery a:hover .journal-gallery-img { transform: scale(1.03); }
+  }
 </style>

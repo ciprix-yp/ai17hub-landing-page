@@ -255,5 +255,7 @@
   "journalPage.crumb": "Journal",
   "journalPage.read": "Read the article",
   "journalPage.backToEvents": "Back to Events",
-  "journalPage.officialShare": "See the official SHARE page"
+  "journalPage.officialShare": "See the official SHARE page",
+  "journalPage.galleryAria": "Photo gallery",
+  "journalPage.photoOpen": "Photo {n} of {total}: {alt} (opens the large photo)"
 }

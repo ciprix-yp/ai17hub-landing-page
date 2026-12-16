@@ -43,6 +43,8 @@ const metaContent = (html, key) => {
   const tag = [...html.matchAll(/<meta [^>]*>/g)].map((m) => m[0]).find((x) => tagAttr(x, 'name') === key || tagAttr(x, 'property') === key);
   return tag === undefined ? undefined : tagAttr(tag, 'content');
 };
+/** `og:image` al paginii (URL absolut). */
+const ogImageOf = (html) => metaContent(html, 'og:image');
 const titleOf = (html) => decodeEntities(html.match(/<title>([^<]*)<\/title>/)[1]);
 /** Scoate etichetele (tot ce e între `<` și `>`), fără regex; entitățile se decodează după, deci `&lt;` nu devine etichetă. */
 function stripTags(html) {
@@ -150,7 +152,7 @@ test('Jurnal: breadcrumb vizibil, cu pagina curentă marcată, pe articol și pe
   assert.match(html, /<a href="\/jurnal\/"[^>]*>Jurnal<\/a>/, 'articol: linkul Jurnal din breadcrumb');
 });
 
-test('Jurnal: BlogPosting valid pe articol (headline, datePublished, inLanguage, description), fără image', () => {
+test('Jurnal: BlogPosting valid pe articol (headline, datePublished, inLanguage, description), cu image = poza principală', () => {
   const dir = openBuild();
   for (const lang of ['ro', 'en']) {
     const art = PAGES[`article-${lang}`];
@@ -168,7 +170,7 @@ test('Jurnal: BlogPosting valid pe articol (headline, datePublished, inLanguage,
     assert.equal(post.author['@type'], 'Organization');
     assert.equal(post.publisher['@type'], 'Organization');
     assert.deepEqual(post.about, { '@type': 'Thing', name: 'SHARE Architecture Awards 2026', url: OFFICIAL });
-    assert.ok(!('image' in post), `${lang}: fără poze în T1, fără cheia image`);
+    assert.deepEqual(post.image, [ogImageOf(read(dir, art.file))], `${lang}: image = URL-ul absolut al pozei principale (ca og:image)`);
   }
 });
 
@@ -254,5 +256,119 @@ test('Jurnal: fără intrări noi în antet/subsol, iar celelalte rute planned n
   }
   for (const dirName of ['incubare', 'spatii', 'inchiriere-sali', 'digital-lab', 'parteneri', 'despre', 'contact', 'confirmare', 'comunitate']) {
     assert.throws(() => read(dir, `${dirName}/index.html`), /ENOENT/, dirName);
+  }
+});
+
+/** Etichetele `<img>` din HTML (fără regex din date). */
+const imgTags = (html) => [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]).filter((t) => (tagAttr(t, 'src') ?? '').startsWith('/_astro/'));
+const SHARE_PHOTOS = (lang) => {
+  const fm = readFileSync(join(ROOT, `src/content/journal/${SLUG}.${lang}.md`), 'utf8').split('\n---\n')[0];
+  return {
+    imageAlt: fm.match(/^imageAlt: "(.*)"$/m)[1],
+    imageCaption: fm.match(/^imageCaption: "(.*)"$/m)[1],
+    credit: fm.match(/^credit: "(.*)"$/m)[1],
+    gallery: [...fm.matchAll(/^ {2}- image: "(.*)"\n {4}alt: "(.*)"$/gm)].map((m) => ({ image: m[1], alt: m[2] })),
+  };
+};
+
+test('Jurnal: hero (fetchpriority, eager, srcset WebP, 3:2, dimensiuni) și legenda lui; nu e lazy', () => {
+  const dir = openBuild();
+  for (const lang of ['ro', 'en']) {
+    const html = read(dir, PAGES[`article-${lang}`].file);
+    const meta = SHARE_PHOTOS(lang);
+    const hero = imgTags(html).filter((t) => (tagAttr(t, 'src') ?? '').includes('00-echipa-scena'));
+    assert.equal(hero.length, 1, `${lang}: o singură poză principală`);
+    const [img] = hero;
+    assert.equal(tagAttr(img, 'alt'), meta.imageAlt);
+    assert.equal(tagAttr(img, 'fetchpriority'), 'high');
+    assert.equal(tagAttr(img, 'loading'), 'eager');
+    assert.ok(img.includes('loading="eager"') && !img.includes('loading="lazy"'), `${lang}: hero nu e lazy`);
+    assert.equal(tagAttr(img, 'width'), '1200');
+    assert.equal(tagAttr(img, 'height'), '800');
+    assert.ok(tagAttr(img, 'src').endsWith('.webp'));
+    assert.ok(tagAttr(img, 'srcset').split(',').length >= 3 && tagAttr(img, 'sizes').includes('100vw'), `${lang}: srcset + sizes`);
+    assert.ok(html.includes(`<figcaption`) && visibleText(html).includes(meta.imageCaption), `${lang}: legenda`);
+    // Hero-ul e sub titlu/dată (după </header>) și înaintea corpului.
+    const iHeader = html.indexOf('</header>');
+    const iHero = html.indexOf(tagAttr(img, 'src'));
+    const iBody = html.indexOf('journal-prose');
+    assert.ok(iHeader < iHero && iHero < iBody, `${lang}: ordinea header, hero, corp`);
+  }
+});
+
+test('Jurnal: galeria are 9 poze în ordine, cu alt real (diferit RO/EN), dimensiuni, lazy, link spre poza mare și credit', () => {
+  const dir = openBuild();
+  const alts = { ro: [], en: [] };
+  for (const lang of ['ro', 'en']) {
+    const dict = lang === 'ro' ? RO : EN;
+    const html = read(dir, PAGES[`article-${lang}`].file);
+    const meta = SHARE_PHOTOS(lang);
+    assert.equal(meta.gallery.length, 9, `${lang}: 9 poze în frontmatter`);
+    const start = html.indexOf('journal-gallery mt-8');
+    assert.ok(start > html.indexOf('journal-prose'), `${lang}: galeria e după corp (sub „Galerie foto” și legendă)`);
+    const gal = html.slice(start, html.indexOf('</ul>', start));
+    assert.ok(gal.includes(`aria-label="${dict['journalPage.galleryAria']}"`) || html.slice(start - 200, start + 300).includes(dict['journalPage.galleryAria']), `${lang}: aria-label pe listă`);
+    const imgs = imgTags(gal);
+    assert.equal(imgs.length, 9, `${lang}: 9 imagini`);
+    assert.equal([...gal.matchAll(/<figure[ >]/g)].length, 9, `${lang}: 9 figure`);
+    const links = [...gal.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+    assert.equal(links.length, 9, `${lang}: 9 linkuri`);
+    imgs.forEach((img, i) => {
+      const alt = tagAttr(img, 'alt');
+      assert.equal(alt, meta.gallery[i].alt, `${lang}: alt #${i + 1}`);
+      assert.ok(alt.length >= 10, `${lang}: alt real #${i + 1}`);
+      alts[lang].push(alt);
+      const w = Number(tagAttr(img, 'width'));
+      const h = Number(tagAttr(img, 'height'));
+      assert.ok(w > 0 && h > 0, `${lang}: width/height #${i + 1}`);
+      assert.equal(h > w, i === 1, `${lang}: doar a doua poză e portret (#${i + 1})`);
+      assert.equal(tagAttr(img, 'loading'), 'lazy', `${lang}: lazy #${i + 1}`);
+      assert.equal(tagAttr(img, 'decoding'), 'async');
+      assert.ok(tagAttr(img, 'srcset').split(',').length >= 3, `${lang}: srcset #${i + 1}`);
+      assert.ok(tagAttr(img, 'src').includes(meta.gallery[i].image.split('/').pop().replace('.jpg', '')), `${lang}: ordinea fișierelor #${i + 1}`);
+      const href = tagAttr(links[i], 'href');
+      assert.ok(href.startsWith('/_astro/') && href.endsWith('.webp') && href !== tagAttr(img, 'src'), `${lang}: link spre varianta mare #${i + 1}`);
+      const label = tagAttr(links[i], 'aria-label');
+      assert.ok(label.includes(alt) && label.includes(lang === 'ro' ? 'se deschide poza mare' : 'opens the large photo'), `${lang}: aria-label #${i + 1}`);
+      assert.ok(label.startsWith(lang === 'ro' ? `Fotografia ${i + 1} din 9` : `Photo ${i + 1} of 9`), `${lang}: numărul în aria-label`);
+    });
+    assert.ok(visibleText(html).includes(meta.credit), `${lang}: creditul`);
+    assert.ok(html.indexOf(meta.credit) > html.indexOf(tagAttr(imgs[8], 'src')), `${lang}: creditul e sub galerie`);
+  }
+  assert.equal(RO['journalPage.photoOpen'].includes('se deschide poza mare'), true);
+  assert.equal(new Set([...alts.ro, ...alts.en]).size, 18, 'alt-urile RO și EN sunt toate diferite');
+  assert.equal(SHARE_PHOTOS('ro').credit, 'Fotografii: iuliansandu.ro');
+  assert.equal(SHARE_PHOTOS('en').credit, 'Photos: iuliansandu.ro');
+});
+
+test('Jurnal: og:image = poza principală (URL absolut, JPEG, dimensiuni declarate, alt); la fel în BlogPosting.image', () => {
+  const dir = openBuild();
+  for (const lang of ['ro', 'en']) {
+    const html = read(dir, PAGES[`article-${lang}`].file);
+    const og = metaContent(html, 'og:image');
+    assert.ok(og.startsWith(`${ORIGIN}/_astro/00-echipa-scena.`) && og.endsWith('.jpeg'), `${lang}: ${og}`);
+    assert.equal(metaContent(html, 'twitter:image'), og);
+    assert.equal(metaContent(html, 'og:image:width'), '1200');
+    assert.equal(metaContent(html, 'og:image:height'), '800');
+    assert.equal(metaContent(html, 'og:image:alt'), SHARE_PHOTOS(lang).imageAlt);
+    const post = ldBlocks(html).find((b) => b['@type'] === 'BlogPosting');
+    assert.deepEqual(post.image, [og]);
+  }
+  // Pagina-listă și celelalte pagini păstrează og:image-ul implicit.
+  assert.equal(metaContent(read(dir, PAGES['list-ro'].file), 'og:image'), `${ORIGIN}/og-image.jpg`);
+});
+
+test('Jurnal: cardul din listă are poza principală mică (3:2, lazy, dimensiuni), decorativă (alt gol, link ascuns)', () => {
+  const dir = openBuild();
+  for (const lang of ['ro', 'en']) {
+    const html = read(dir, PAGES[`list-${lang}`].file);
+    const imgs = imgTags(html).filter((t) => (tagAttr(t, 'src') ?? '').includes('00-echipa-scena'));
+    assert.equal(imgs.length, 1, lang);
+    assert.equal(tagAttr(imgs[0], 'loading'), 'lazy');
+    assert.equal(tagAttr(imgs[0], 'width'), '480');
+    assert.equal(tagAttr(imgs[0], 'height'), '320');
+    assert.ok(imgs[0].includes(' alt '), `${lang}: atributul alt gol (decorativ) e prezent`);
+    assert.equal(tagAttr(imgs[0], 'alt'), undefined);
+    assert.ok(html.includes(`<a href="${PAGES[`article-${lang}`].path}" tabindex="-1" aria-hidden="true"`), `${lang}: link-ul pozei e ascuns cititoarelor de ecran`);
   }
 });

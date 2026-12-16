@@ -255,5 +255,7 @@
   "journalPage.crumb": "Jurnal",
   "journalPage.read": "Citește articolul",
   "journalPage.backToEvents": "Înapoi la Evenimente",
-  "journalPage.officialShare": "Vezi pagina oficială SHARE"
+  "journalPage.officialShare": "Vezi pagina oficială SHARE",
+  "journalPage.galleryAria": "Galerie foto",
+  "journalPage.photoOpen": "Fotografia {n} din {total}: {alt} (se deschide poza mare)"
 }

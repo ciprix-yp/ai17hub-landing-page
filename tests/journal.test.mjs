@@ -103,3 +103,17 @@ test('markExternalLinks: filă nouă + rel + text ascuns, în limba articolului;
   assert.equal(markExternalLinks('<p>fără linkuri</p>', 'ro'), '<p>fără linkuri</p>');
   assert.equal(markExternalLinks('<p><abbr>x</abbr> <a href="https://e.com">neînchis', 'ro'), '<p><abbr>x</abbr> <a href="https://e.com">neînchis');
 });
+
+test('pozele articolului SHARE: fără EXIF/GPS/autor/aparat în fișiere (citire binară)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../src/assets/uploads/share-2026/', import.meta.url);
+  const files = readdirSync(dir).filter((n) => n.endsWith('.jpg'));
+  assert.equal(files.length, 10, 'hero + 9 poze în galerie');
+  for (const name of files) {
+    const bytes = readFileSync(new URL(name, dir));
+    assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xd8], `${name}: JPEG`);
+    const text = bytes.toString('latin1').toLowerCase();
+    for (const marker of ['exif', 'gps', 'sandu', 'canon', 'http://ns.adobe.com/xap']) assert.ok(!text.includes(marker), `${name}: conține „${marker}”`);
+    assert.ok(bytes.length < 500 * 1024, `${name}: ${bytes.length} octeți`);
+  }
+});

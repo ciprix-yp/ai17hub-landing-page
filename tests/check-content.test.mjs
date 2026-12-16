@@ -72,3 +72,31 @@ test('check-content: kind, date sau foto diferite între RO și EN la archive pi
     assert.match(r.stderr, new RegExp(`archive/x\\.en\\.md: câmpul „${field}” diferă între RO`), field);
   }
 });
+
+test('check-content: image sau galeria diferite între RO și EN la journal pică build-ul; doar textele pot diferi', () => {
+  const fm = (hero, gallery, alt = 'descriere lungă') =>
+    `---\nslug: "x"\n${hero ? `image: "${hero}"\nimageAlt: "${alt}"\n` : ''}${gallery.length ? `gallery:\n${gallery.map((p) => `  - image: "${p}"\n    alt: "${alt}"`).join('\n')}\n` : ''}credit: "${alt}"\n---\n`;
+  const run2 = (ro, en) => {
+    const root = mkdtempSync(join(tmpdir(), 'check-content-'));
+    try {
+      mkdirSync(join(root, 'journal'));
+      writeFileSync(join(root, 'journal', 'x.ro.md'), ro);
+      writeFileSync(join(root, 'journal', 'x.en.md'), en);
+      return run(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const base = fm('../h.jpg', ['../a.jpg', '../b.jpg']);
+  assert.equal(run2(base, fm('../h.jpg', ['../a.jpg', '../b.jpg'], 'altă descriere, în engleză')).status, 0, 'alt/credit diferite sunt permise');
+  for (const [en, field] of [
+    [fm('../h2.jpg', ['../a.jpg', '../b.jpg']), 'image'],
+    [fm('../h.jpg', ['../b.jpg', '../a.jpg']), 'gallery'],
+    [fm('../h.jpg', ['../a.jpg']), 'gallery'],
+    [fm('../h.jpg', ['../a.jpg', '../b.jpg', '../c.jpg']), 'gallery'],
+  ]) {
+    const r = run2(base, en);
+    assert.equal(r.status, 1, field);
+    assert.ok(r.stderr.includes(`journal/x.en.md: câmpul „${field}” diferă între RO`), `${field}: ${r.stderr}`);
+  }
+});

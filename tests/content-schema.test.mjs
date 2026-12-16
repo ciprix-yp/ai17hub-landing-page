@@ -183,3 +183,20 @@ test('validator: cheie de rută dinamică (event) într-o colecție legată de h
   assert.deepEqual(validateContent(pair('pages', 'event', 'a', 'b')), []);
   assert.match(validateContent(pair('pages', 'event', 'Slug Rău', 'b'))[0], /invalid/);
 });
+
+test('journal: imageAlt obligatoriu cu image, fără alt generic/placeholder; galeria 0–12 poze cu alt real', () => {
+  const ok = dataOf('journal');
+  const alt = 'Un bărbat ține un trofeu din lemn pe o scenă';
+  assert.equal(schemas.journal.safeParse({ ...ok, image: 'a.jpg', imageAlt: alt }).success, true);
+  assert.equal(schemas.journal.safeParse({ ...ok, image: 'a.jpg' }).success, false, 'image fără imageAlt');
+  for (const bad of ['foto 1', 'imagine', 'poza.jpg', 'scurt', 'TBD pentru poză aici', '...']) {
+    assert.equal(schemas.journal.safeParse({ ...ok, image: 'a.jpg', imageAlt: bad }).success, false, `imageAlt: ${bad}`);
+    assert.equal(schemas.journal.safeParse({ ...ok, gallery: [{ image: 'a.jpg', alt: bad }] }).success, false, `gallery alt: ${bad}`);
+  }
+  const photo = { image: 'a.jpg', alt: alt };
+  assert.equal(schemas.journal.safeParse({ ...ok, gallery: Array(12).fill(photo) }).success, true);
+  assert.equal(schemas.journal.safeParse({ ...ok, gallery: Array(13).fill(photo) }).success, false, 'max. 12 poze');
+  assert.equal(schemas.journal.safeParse({ ...ok, credit: 'Fotografii: iuliansandu.ro' }).success, true);
+  for (const bad of ['', '   ', 'TBD', 'în curând']) assert.equal(schemas.journal.safeParse({ ...ok, credit: bad }).success, false, `credit: ${bad}`);
+  assert.deepEqual(schemas.journal.parse(ok).gallery, [], 'galeria implicită e goală');
+});
