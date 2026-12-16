@@ -291,7 +291,14 @@ test('layout premii: cardul lat DOAR când primul card (cel mai recent) are poz�
       '(min-width: 1200px) 524px, (min-width: 1024px) calc((100vw - 152px) / 2), calc(100vw - 88px)',
     ], `${lang}: sizes`);
 
+    // Marginea de sus a pozei: doar cardul lat (grilă pe 2 coloane) o anulează la lg; la cardul îngust poza rămâne sub text, cu mt-4.
+    const imgClasses = (items) => items.flatMap((i) => [...i.matchAll(/<img [^>]*>/g)].map((m) => (/\sclass="([^"]*)"/.exec(m[0])?.[1] ?? '').split(/\s+/)));
+    const [wideImg, narrowImg] = imgClasses(a.items);
+    assert.ok(wideImg.includes('mt-4') && wideImg.includes('lg:mt-0'), `${lang}: poza cardului lat: mt-4 + lg:mt-0`);
+    assert.ok(narrowImg.includes('mt-4') && !narrowImg.includes('lg:mt-0'), `${lang}: poza cardului îngust: mt-4, fără lg:mt-0`);
+
     const b = awardsSection(landscapeSecond, lang);
+    assert.deepEqual(imgClasses(b.items).map((c) => c.includes('lg:mt-0')), [false], `${lang}: poza din card îngust fără lg:mt-0`);
     assert.deepEqual(b.wide, [false, false, false], `${lang}: poză peisaj pe al doilea card => niciun card lat`);
     assert.equal(b.cols, 3, `${lang}: fără card lat, 3 carduri pe 3 coloane`);
     assert.deepEqual(b.imgs, [0, 1, 0], `${lang}: poza e în al doilea card`);

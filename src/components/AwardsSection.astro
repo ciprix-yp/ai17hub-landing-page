@@ -108,7 +108,7 @@ const eventsHref = isLive('events', lang) ? pathFor('events', lang) : null;
                   quality={75}
                   loading="lazy"
                   decoding="async"
-                  class="w-full h-auto aspect-[4/3] object-cover mt-4 lg:mt-0"
+                  class:list={['w-full h-auto aspect-[4/3] object-cover mt-4', wide && 'lg:mt-0']}
                 />
               )}
             </li>
