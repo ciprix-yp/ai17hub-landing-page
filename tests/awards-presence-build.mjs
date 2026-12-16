@@ -89,8 +89,8 @@ function buildWith(entries) {
 }
 
 const LANGS = {
-  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii și nominalizări' },
-  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards & nominations' },
+  ro: { home: 'index.html', events: 'evenimente/index.html', eventsPath: '/evenimente/', eventsLink: 'Evenimente și premii →', backHome: 'Înapoi la pagina principală', homePath: '/', seeEvents: 'Vezi evenimentele →', title: 'Premii' },
+  en: { home: 'en/index.html', events: 'en/events/index.html', eventsPath: '/en/events/', eventsLink: 'Events & awards →', backHome: 'Back to home', homePath: '/en/', seeEvents: 'See events →', title: 'Awards' },
 };
 
 const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();

@@ -1,6 +1,6 @@
 # archive
 
-Arhiva paginii „Evenimente”: evenimente trecute, premii, nominalizări. Numele colecției nu se suprapune cu `event`/`events` din harta de rute (rezervate evenimentelor din aplicația de evenimente, ADR 0003).
+Arhiva paginii „Evenimente”: evenimente trecute și premii (tipul `nomination` există în schemă, dar nu e folosit acum). Numele colecției nu se suprapune cu `event`/`events` din harta de rute (rezervate evenimentelor din aplicația de evenimente, ADR 0003).
 
 Câmpuri: `slug`, `title`, `description` (SEO, până la 300 de caractere) și:
 
