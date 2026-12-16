@@ -10,6 +10,8 @@ interface Props {
   title?: string;
   description?: string;
   ogImage?: string;
+  /** Tipul Open Graph: `article` pe paginile de articol, implicit `website`. */
+  ogType?: 'website' | 'article';
   /** Dimensiunile imaginii Open Graph (implicit cele ale `og-image.jpg`) și textul ei alternativ (implicit cel al randării din i18n). */
   ogImageWidth?: number;
   ogImageHeight?: number;
@@ -36,6 +38,7 @@ const {
   title = t(lang, 'meta.title'),
   description = t(lang, 'meta.description'),
   ogImage = 'https://ai17hub.ro/og-image.jpg',
+  ogType = 'website',
   ogImageWidth = 1200,
   ogImageHeight = 630,
   ogImageAlt,
@@ -80,7 +83,7 @@ const jsonLd = serializeJsonLd(localBusiness(lang, { awards }));
     {roURL && enURL && <link rel="alternate" hreflang="x-default" href={roURL} />}
 
     <!-- Open Graph -->
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:title" content={ogTitle} />
     <meta property="og:description" content={ogDescription} />

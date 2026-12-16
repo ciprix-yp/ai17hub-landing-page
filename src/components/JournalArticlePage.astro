@@ -86,6 +86,7 @@ const jsonLd = [
   description={post.description}
   jsonLd={jsonLd}
   alternates={alternates}
+  ogType="article"
   {...(ogHero === undefined || ogHeroUrl === undefined
     ? {}
     : {
@@ -203,7 +204,7 @@ const jsonLd = [
             rel="noopener noreferrer"
             class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[48px] hover:no-underline"
           >
-            {t(lang, 'journalPage.officialShare')}<span class="sr-only"> {t(lang, 'events.opensNew')}</span>
+            {tf(lang, 'journalPage.officialShare', { name: seo.about.name })}<span class="sr-only"> {t(lang, 'events.opensNew')}</span>
           </a>
         )}
       </div>

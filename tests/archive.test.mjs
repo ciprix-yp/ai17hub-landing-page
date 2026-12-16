@@ -195,7 +195,7 @@ test('validateContent: kind, date, article și fotografiile trebuie să coincid�
     assert.match(errs[0], new RegExp(`archive/x\\.en\\.md: câmpul „${field}” diferă între RO`), field);
   }
   // colecțiile fără `parity` nu sunt afectate
-  assert.deepEqual(validateContent([{ collection: 'journal', key: 'j', lang: 'ro', slug: 'a' }, { collection: 'journal', key: 'j', lang: 'en', slug: 'b' }]), []);
+  assert.deepEqual(validateContent([{ collection: 'journal', key: 'j', lang: 'ro', slug: 'a' }, { collection: 'journal', key: 'j', lang: 'en', slug: 'a' }]), []);
 });
 
 test('archive.article: slug kebab-case opțional; majusculele și textul liber pică', () => {

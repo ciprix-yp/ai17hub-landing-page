@@ -11,10 +11,12 @@ import { t, type Lang } from '../lib/i18n';
 interface Props {
   lang: Lang;
   /** Datele articolului: `slug`, `title`, `description`, `date`, `category`, opțional `image`. */
+  /** Primul card din listă e deasupra pliului: se încarcă imediat (`eager`), restul `lazy`. */
+  eager?: boolean;
   post: { slug: string; title: string; description: string; date: Date; category: string; image?: ImageMetadata };
 }
 
-const { lang, post } = Astro.props;
+const { lang, post, eager = false } = Astro.props;
 const day = journalDay(post.date);
 const href = pathFor('article', lang, { slug: post.slug });
 ---
@@ -31,7 +33,7 @@ const href = pathFor('article', lang, { slug: post.slug });
         sizes="(min-width: 768px) 240px, 320px"
         format="webp"
         quality={75}
-        loading="lazy"
+        loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         class="w-full h-auto aspect-[3/2] object-cover"
       />

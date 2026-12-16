@@ -18,7 +18,7 @@
   "nav.langAria": "Select language",
   "nav.langRo": "RO",
   "nav.langEn": "EN",
-  "nav.langSwitchAria": "Vezi site-ul în română",
+  "nav.langSwitchAria": "RO, Vezi site-ul în română",
   "nav.cta": "Apply →",
   "nav.ctaAria": "Apply for incubation at AI17 HUB",
 
@@ -256,7 +256,7 @@
   "journalPage.crumb": "Journal",
   "journalPage.read": "Read the article",
   "journalPage.backToEvents": "Back to Events",
-  "journalPage.officialShare": "See the official SHARE page",
+  "journalPage.officialShare": "See the official page: {name}",
   "journalPage.galleryAria": "Photo gallery",
   "journalPage.photoOpen": "Photo {n} of {total}: {alt} (opens the large photo)"
 }

@@ -1,5 +1,5 @@
 ---
-slug: articol-exemplu
+slug: example-article
 title: Exemplu articol
 description: Exemplu de descriere SEO, doar pentru teste.
 date: 2026-01-15

@@ -216,14 +216,14 @@ test('Jurnal: linkul extern din corp și „pagina oficială” se deschid în f
     }
     assert.ok(html.split(`<span class="sr-only"> ${dict['events.opensNew']}</span>`).length - 1 >= 2, `${lang}: textul ascuns la ambele linkuri`);
     const text = visibleText(html);
-    assert.ok(text.includes(dict['journalPage.backToEvents']) && text.includes(dict['journalPage.officialShare']), lang);
+    assert.ok(text.includes(dict['journalPage.backToEvents']) && text.includes(dict['journalPage.officialShare'].replace('{name}', 'SHARE Architecture Awards 2026')), lang);
     const back = [...html.matchAll(/<a [^>]*>/g)].map((m) => m[0]).filter((a) => tagAttr(a, 'href') === (lang === 'ro' ? '/evenimente/' : '/en/events/'));
     assert.ok(back.length >= 1, `${lang}: link spre Evenimente`);
   }
   assert.equal(RO['journalPage.backToEvents'], 'Înapoi la Evenimente');
   assert.equal(EN['journalPage.backToEvents'], 'Back to Events');
-  assert.equal(RO['journalPage.officialShare'], 'Vezi pagina oficială SHARE');
-  assert.equal(EN['journalPage.officialShare'], 'See the official SHARE page');
+  assert.equal(RO['journalPage.officialShare'], 'Vezi pagina oficială: {name}');
+  assert.equal(EN['journalPage.officialShare'], 'See the official page: {name}');
 });
 
 test('Jurnal: cele 4 URL-uri sunt în sitemap, articolul cu alternate reciproce', () => {
@@ -358,17 +358,35 @@ test('Jurnal: og:image = poza principală (URL absolut, JPEG, dimensiuni declara
   assert.equal(metaContent(read(dir, PAGES['list-ro'].file), 'og:image'), `${ORIGIN}/og-image.jpg`);
 });
 
-test('Jurnal: cardul din listă are poza principală mică (3:2, lazy, dimensiuni), decorativă (alt gol, link ascuns)', () => {
+test('Jurnal: cardul din listă are poza principală mică (3:2, eager fiind primul card, dimensiuni), decorativă (alt gol, link ascuns)', () => {
   const dir = openBuild();
   for (const lang of ['ro', 'en']) {
     const html = read(dir, PAGES[`list-${lang}`].file);
     const imgs = imgTags(html).filter((t) => (tagAttr(t, 'src') ?? '').includes('00-echipa-scena'));
     assert.equal(imgs.length, 1, lang);
-    assert.equal(tagAttr(imgs[0], 'loading'), 'lazy');
+    assert.equal(tagAttr(imgs[0], 'loading'), 'eager');
     assert.equal(tagAttr(imgs[0], 'width'), '480');
     assert.equal(tagAttr(imgs[0], 'height'), '320');
     assert.ok(imgs[0].includes(' alt '), `${lang}: atributul alt gol (decorativ) e prezent`);
     assert.equal(tagAttr(imgs[0], 'alt'), undefined);
     assert.ok(html.includes(`<a href="${PAGES[`article-${lang}`].path}" tabindex="-1" aria-hidden="true"`), `${lang}: link-ul pozei e ascuns cititoarelor de ecran`);
+  }
+});
+
+test('Jurnal: og:type „article” pe articole, „website” pe liste', () => {
+  const dir = openBuild();
+  for (const [name, p] of Object.entries(PAGES)) {
+    const html = read(dir, p.file);
+    assert.equal(metaContent(html, 'og:type'), name.startsWith('article') ? 'article' : 'website', name);
+  }
+});
+
+test('Jurnal: poza primului card din listă e eager, restul lazy', () => {
+  const dir = openBuild();
+  for (const lang of ['ro', 'en']) {
+    const html = read(dir, PAGES[`list-${lang}`].file);
+    const imgs = [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]).filter((i) => tagAttr(i, 'src')?.includes('/_astro/'));
+    assert.ok(imgs.length >= 1, `${lang}: poza cardului`);
+    imgs.forEach((img, i) => assert.equal(tagAttr(img, 'loading'), i === 0 ? 'eager' : 'lazy', `${lang}: poza ${i + 1}`));
   }
 });

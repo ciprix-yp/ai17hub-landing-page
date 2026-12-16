@@ -18,7 +18,7 @@
   "nav.langAria": "Selectează limba",
   "nav.langRo": "RO",
   "nav.langEn": "EN",
-  "nav.langSwitchAria": "Switch to English",
+  "nav.langSwitchAria": "EN, Switch to English",
   "nav.cta": "Aplică →",
   "nav.ctaAria": "Aplică pentru incubare la AI17 HUB",
 
@@ -256,7 +256,7 @@
   "journalPage.crumb": "Jurnal",
   "journalPage.read": "Citește articolul",
   "journalPage.backToEvents": "Înapoi la Evenimente",
-  "journalPage.officialShare": "Vezi pagina oficială SHARE",
+  "journalPage.officialShare": "Vezi pagina oficială: {name}",
   "journalPage.galleryAria": "Galerie foto",
   "journalPage.photoOpen": "Fotografia {n} din {total}: {alt} (se deschide poza mare)"
 }

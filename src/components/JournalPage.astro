@@ -62,7 +62,7 @@ const jsonLd = [
     <section class="pb-16 md:pb-24">
       <div class="section-container">
         <ul class="grid gap-6" data-reveal-stagger aria-label={t(lang, 'journalPage.listAria')}>
-          {posts.map((post) => <li><JournalCard lang={lang} post={post} /></li>)}
+          {posts.map((post, i) => <li><JournalCard lang={lang} post={post} eager={i === 0} /></li>)}
         </ul>
       </div>
     </section>
