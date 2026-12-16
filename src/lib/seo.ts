@@ -280,3 +280,99 @@ export function webSite(lang: Lang): JsonLdNode {
     publisher: { '@id': ORGANIZATION_ID },
   };
 }
+
+/** Editorul/autorul articolelor: operatorul juridic, cu `@id` stabil (același ca în `organization`). */
+function publisherNode(): JsonLdNode {
+  return { '@type': 'Organization', '@id': ORGANIZATION_ID, name: firm('FIRMA_DENUMIRE') };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function checkDay(fn: string, value: unknown): string {
+  if (typeof value !== 'string' || !DAY.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value) {
+    throw new Error(`${fn}: datePublished trebuie să fie o zi reală AAAA-LL-ZZ, primit: ${String(value)}`);
+  }
+  return value;
+}
+
+function checkText(fn: string, field: string, value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${fn}: ${field} nu poate fi gol`);
+  return value;
+}
+
+export interface BlogPostingInput {
+  lang: Lang;
+  headline: string;
+  description: string;
+  /** Ziua publicării, `AAAA-LL-ZZ` (fără oră); `dateModified` e aceeași zi. */
+  datePublished: string;
+  /** URL absolut al articolului. */
+  url: string;
+  /** Subiectul articolului (ex. un premiu): `name` și, opțional, `url` oficial. */
+  about?: { name: string; url?: string };
+  /** URL-uri absolute ale pozelor; cheia `image` apare doar când lista nu e goală. */
+  images?: readonly string[];
+}
+
+/** Articol de jurnal (`BlogPosting`), cu `@context` propriu (script separat). */
+export function blogPosting({ lang, headline, description, datePublished, url, about, images = [] }: BlogPostingInput): JsonLdNode {
+  const day = checkDay('blogPosting', datePublished);
+  return {
+    '@context': CONTEXT,
+    '@type': 'BlogPosting',
+    headline: checkText('blogPosting', 'headline', headline),
+    description: checkText('blogPosting', 'description', description),
+    datePublished: day,
+    dateModified: day,
+    inLanguage: lang,
+    url: checkText('blogPosting', 'url', url),
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    author: publisherNode(),
+    publisher: publisherNode(),
+    ...(about === undefined ? {} : { about: { '@type': 'Thing', name: about.name, ...(about.url === undefined ? {} : { url: about.url }) } }),
+    ...(images.length > 0 ? { image: [...images] } : {}),
+  };
+}
+
+export interface BlogPostRef {
+  headline: string;
+  datePublished: string;
+  url: string;
+}
+
+export interface BlogInput {
+  lang: Lang;
+  name: string;
+  description: string;
+  /** URL absolut al listei. */
+  url: string;
+  posts: readonly BlogPostRef[];
+}
+
+/** Lista jurnalului (`Blog`), cu articolele în `blogPost`. */
+export function blog({ lang, name, description, url, posts }: BlogInput): JsonLdNode {
+  return {
+    '@context': CONTEXT,
+    '@type': 'Blog',
+    name: checkText('blog', 'name', name),
+    description: checkText('blog', 'description', description),
+    url: checkText('blog', 'url', url),
+    inLanguage: lang,
+    publisher: publisherNode(),
+    blogPost: posts.map((p) => ({
+      '@type': 'BlogPosting',
+      headline: checkText('blog', 'headline', p.headline),
+      datePublished: checkDay('blog', p.datePublished),
+      url: checkText('blog', 'url', p.url),
+    })),
+  };
+}
+
+/** Acasă → Jurnal → articol, cu adrese absolute în limba paginii. */
+export function articleBreadcrumbs(lang: Lang, listName: string, articleName: string, articleSlug: string): JsonLdNode {
+  return breadcrumbList([
+    { name: t(lang, 'breadcrumb.home'), url: `${SITE_ORIGIN}${pathFor('home', lang)}` },
+    { name: listName, url: `${SITE_ORIGIN}${pathFor('journal', lang)}` },
+    { name: articleName, url: `${SITE_ORIGIN}${pathFor('article', lang, { slug: articleSlug })}` },
+  ]);
+}

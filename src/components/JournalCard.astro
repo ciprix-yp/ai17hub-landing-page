@@ -1,0 +1,41 @@
+---
+// Un card din lista Jurnalului: categorie, dată, titlu, descriere și link spre articol. Textele de interfață vin din i18n,
+// conținutul din colecția `journal` (src/content/journal).
+import { formatArchiveDate } from '../lib/archive';
+import { journalDay } from '../lib/journal';
+import { pathFor } from '../i18n/routes.ts';
+import { t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  /** Datele articolului: `slug`, `title`, `description`, `date`, `category`. */
+  post: { slug: string; title: string; description: string; date: Date; category: string };
+}
+
+const { lang, post } = Astro.props;
+const day = journalDay(post.date);
+const href = pathFor('article', lang, { slug: post.slug });
+---
+
+<article class="card-surface card-hover bg-charcoal p-6 md:p-8">
+  <p class="font-sans text-grey-light flex flex-wrap items-center gap-x-3 gap-y-1" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
+    <span class="font-bold uppercase">{post.category}</span>
+    <span aria-hidden="true">·</span>
+    <time datetime={day}>{formatArchiveDate(day, lang)}</time>
+  </p>
+
+  <h2 class="font-editorial text-sand mt-3" style="font-size: clamp(1.25rem, 2.6vw, 1.625rem); line-height: 1.3;">
+    <a href={href} class="underline-offset-4 hover:underline">{post.title}</a>
+  </h2>
+
+  <p class="font-sans text-grey-light mt-4 max-w-[68ch]" style="font-size: 1rem; line-height: 1.65;">{post.description}</p>
+
+  <p class="mt-4">
+    <a
+      href={href}
+      class="font-sans font-semibold text-accent text-sm underline underline-offset-2 inline-flex items-center min-h-[44px] hover:no-underline"
+    >
+      {t(lang, 'journalPage.read')}<span class="sr-only">: {post.title}</span>
+    </a>
+  </p>
+</article>

@@ -31,6 +31,7 @@ node --test tests/*.test.mjs
 # 6b. Build-uri de test rulate și singure (sunt importate și din tests/capture-form.test.mjs, deci intră în comanda de mai sus):
 #     node tests/legal-build.mjs                    # date firmă, texte legale
 #     node tests/events-build.mjs                   # pagina Evenimente: H1, hreflang, breadcrumb, sitemap, antet, CTA (structural)
+#     node tests/journal-build.mjs                  # Jurnal (listă + articol, RO + EN): H1, hreflang, JSON-LD Blog/BlogPosting/BreadcrumbList, sitemap
 #     node --test tests/awards-presence-build.mjs   # prezența ȘI absența premiilor: copie temporară a proiectului cu arhivă controlată,
 #                                                   # fără să atingă src/content/ sau node_modules/.astro (~13 s)
 #     pnpm build && node --test tests/nav-height-browser.mjs

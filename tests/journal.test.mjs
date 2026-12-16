@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { blog, blogPosting, articleBreadcrumbs, serializeJsonLd, ORGANIZATION_ID } from '../src/lib/seo.ts';
+import { journalDay, sortJournal, journalSeo } from '../src/lib/journal.ts';
+import { isExternalHref, markExternalLinks } from '../src/lib/external-links.ts';
+
+const URL_RO = 'https://ai17hub.ro/jurnal/un-articol/';
+const POST = { lang: 'ro', headline: 'Titlu', description: 'Descriere', datePublished: '2026-12-16', url: URL_RO };
+
+test('blogPosting: câmpurile cerute, dateModified = datePublished, publisher/author = organizația', () => {
+  const p = blogPosting({ ...POST, about: { name: 'Premiu', url: 'https://example.com/p/' } });
+  assert.equal(p['@context'], 'https://schema.org');
+  assert.equal(p['@type'], 'BlogPosting');
+  assert.equal(p.headline, 'Titlu');
+  assert.equal(p.datePublished, '2026-12-16');
+  assert.equal(p.dateModified, '2026-12-16');
+  assert.equal(p.inLanguage, 'ro');
+  assert.deepEqual(p.mainEntityOfPage, { '@type': 'WebPage', '@id': URL_RO });
+  assert.equal(p.author['@id'], ORGANIZATION_ID);
+  assert.equal(p.publisher['@id'], ORGANIZATION_ID);
+  assert.deepEqual(p.about, { '@type': 'Thing', name: 'Premiu', url: 'https://example.com/p/' });
+});
+
+test('blogPosting: image doar când există poze; about doar când e dat', () => {
+  const none = blogPosting(POST);
+  assert.ok(!('image' in none) && !('about' in none));
+  assert.ok(!('image' in blogPosting({ ...POST, images: [] })));
+  assert.deepEqual(blogPosting({ ...POST, images: ['https://ai17hub.ro/a.jpg'] }).image, ['https://ai17hub.ro/a.jpg']);
+});
+
+test('blogPosting: respinge câmpuri goale și date invalide', () => {
+  assert.throws(() => blogPosting({ ...POST, headline: ' ' }), /headline/);
+  assert.throws(() => blogPosting({ ...POST, description: '' }), /description/);
+  assert.throws(() => blogPosting({ ...POST, url: '' }), /url/);
+  for (const bad of ['2026-02-30', '16.12.2026', '2026-12-16T10:00:00Z', '', 'azi']) {
+    assert.throws(() => blogPosting({ ...POST, datePublished: bad }), /datePublished/, bad);
+  }
+});
+
+test('blog: listează articolele în blogPost și respinge date invalide', () => {
+  const b = blog({ lang: 'en', name: 'Journal', description: 'Desc', url: 'https://ai17hub.ro/en/journal/', posts: [{ headline: 'H', datePublished: '2026-12-16', url: 'https://ai17hub.ro/en/journal/h/' }] });
+  assert.equal(b['@type'], 'Blog');
+  assert.equal(b.inLanguage, 'en');
+  assert.deepEqual(b.blogPost, [{ '@type': 'BlogPosting', headline: 'H', datePublished: '2026-12-16', url: 'https://ai17hub.ro/en/journal/h/' }]);
+  assert.throws(() => blog({ lang: 'en', name: 'J', description: 'D', url: 'u', posts: [{ headline: 'H', datePublished: 'x', url: 'u' }] }), /datePublished/);
+  assert.deepEqual(blog({ lang: 'en', name: 'J', description: 'D', url: 'u', posts: [] }).blogPost, []);
+});
+
+test('articleBreadcrumbs: Acasă / Jurnal / Articol, cu adrese absolute din harta de rute', () => {
+  const ro = articleBreadcrumbs('ro', 'Jurnal', 'Titlu', 'un-articol');
+  assert.deepEqual(ro.itemListElement.map((i) => [i.position, i.name, i.item]), [
+    [1, 'Acasă', 'https://ai17hub.ro/'],
+    [2, 'Jurnal', 'https://ai17hub.ro/jurnal/'],
+    [3, 'Titlu', URL_RO],
+  ]);
+  const en = articleBreadcrumbs('en', 'Journal', 'Title', 'an-article');
+  assert.deepEqual(en.itemListElement.map((i) => i.item), ['https://ai17hub.ro/en/', 'https://ai17hub.ro/en/journal/', 'https://ai17hub.ro/en/journal/an-article/']);
+  assert.throws(() => articleBreadcrumbs('ro', 'Jurnal', 'Titlu', 'Slug Rău'), /slug/);
+});
+
+test('serializeJsonLd: un titlu cu </script> nu poate închide scriptul', () => {
+  assert.ok(!serializeJsonLd(blogPosting({ ...POST, headline: 'x</script><b>' })).includes('</script>'));
+});
+
+test('journalDay: ziua UTC din frontmatter (date: "2026-12-16" ajunge Date la miezul nopții UTC)', () => {
+  assert.equal(journalDay(new Date('2026-12-16')), '2026-12-16');
+  assert.equal(journalDay(new Date('2026-12-16T23:59:59Z')), '2026-12-16');
+  assert.throws(() => journalDay(new Date('nope')), /invalidă/);
+});
+
+test('sortJournal: cele mai noi primele, la aceeași zi după cheie; nu modifică lista', () => {
+  const a = { key: 'a', date: new Date('2026-01-01') };
+  const b = { key: 'b', date: new Date('2026-06-01') };
+  const c = { key: 'c', date: new Date('2026-06-01') };
+  const input = [a, c, b];
+  assert.deepEqual(sortJournal(input).map((e) => e.key), ['b', 'c', 'a']);
+  assert.deepEqual(input.map((e) => e.key), ['a', 'c', 'b']);
+});
+
+test('journalSeo: articolul SHARE are titlu de pagină și subiect; o cheie necunoscută nu are nimic', () => {
+  const seo = journalSeo('avram-iancu-17-hub-castigator-share-architecture-awards-2026');
+  assert.equal(seo.metaTitle.ro, 'Avram Iancu 17 HUB câștigă la SHARE Architecture Awards 2026');
+  assert.equal(seo.metaTitle.en, 'Avram Iancu 17 HUB Wins at SHARE Architecture Awards 2026');
+  assert.equal(seo.about.url, 'https://awards.share-architects.com/winners-2026/');
+  assert.deepEqual(journalSeo('constructor'), {});
+  assert.deepEqual(journalSeo('altceva'), {});
+});
+
+test('isExternalHref: doar http(s) către alt host decât ai17hub.ro', () => {
+  assert.equal(isExternalHref('https://awards.share-architects.com/winners-2026/'), true);
+  assert.equal(isExternalHref('http://example.com'), true);
+  for (const href of ['https://ai17hub.ro/evenimente/', 'https://www.ai17hub.ro/', '/evenimente/', '#galerie', 'mailto:office@ai17hub.ro', 'tel:+40746123553', 'javascript:alert(1)']) {
+    assert.equal(isExternalHref(href), false, href);
+  }
+});
+
+test('markExternalLinks: filă nouă + rel + text ascuns, în limba articolului; internele rămân', () => {
+  const html = '<p>Vezi <a href="https://example.com/?a=1&amp;b=2">extern</a>, <a href="/evenimente/">intern</a> și <a href="https://ai17hub.ro/">site</a>.</p>';
+  const ro = markExternalLinks(html, 'ro');
+  assert.ok(ro.includes('<a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">extern<span class="sr-only"> (se deschide într-o filă nouă)</span></a>'));
+  assert.ok(ro.includes('<a href="/evenimente/">intern</a>') && ro.includes('<a href="https://ai17hub.ro/">site</a>'));
+  assert.ok(markExternalLinks(html, 'en').includes('<span class="sr-only"> (opens in a new tab)</span>'));
+  assert.equal(markExternalLinks('<p>fără linkuri</p>', 'ro'), '<p>fără linkuri</p>');
+  assert.equal(markExternalLinks('<p><abbr>x</abbr> <a href="https://e.com">neînchis', 'ro'), '<p><abbr>x</abbr> <a href="https://e.com">neînchis');
+});

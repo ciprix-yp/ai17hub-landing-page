@@ -245,5 +245,15 @@
   "events.ctaButton": "Write to us",
   "awards.eventsLink": "Events & awards →",
   "events.backHome": "Back to home",
-  "events.contactLead": "Or reach us directly:"
+  "events.contactLead": "Or reach us directly:",
+  "journalPage.metaTitle": "Project Journal · AI17 HUB",
+  "journalPage.metaDescription": "The AI17 HUB project journal, Constanța, Romania: news about the 1906 building and the project, including the SHARE Architecture Awards 2026 win.",
+  "journalPage.eyebrow": "Journal",
+  "journalPage.title": "Project Journal",
+  "journalPage.intro": "News about Avram Iancu 17 HUB and the 1906 building, most recent first.",
+  "journalPage.listAria": "Articles, most recent first",
+  "journalPage.crumb": "Journal",
+  "journalPage.read": "Read the article",
+  "journalPage.backToEvents": "Back to Events",
+  "journalPage.officialShare": "See the official SHARE page"
 }

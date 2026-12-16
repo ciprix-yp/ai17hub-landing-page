@@ -245,5 +245,15 @@
   "events.ctaButton": "Scrie-ne",
   "awards.eventsLink": "Evenimente și premii →",
   "events.backHome": "Înapoi la pagina principală",
-  "events.contactLead": "Sau contactează-ne direct:"
+  "events.contactLead": "Sau contactează-ne direct:",
+  "journalPage.metaTitle": "Jurnalul de proiect · AI17 HUB",
+  "journalPage.metaDescription": "Jurnalul de proiect AI17 HUB, Constanța: noutăți despre clădirea din 1906 și despre proiect, inclusiv premiul de la SHARE Architecture Awards 2026.",
+  "journalPage.eyebrow": "Jurnal",
+  "journalPage.title": "Jurnalul de proiect",
+  "journalPage.intro": "Noutăți despre Avram Iancu 17 HUB și despre clădirea din 1906, cele mai recente primele.",
+  "journalPage.listAria": "Articole, de la cele mai recente",
+  "journalPage.crumb": "Jurnal",
+  "journalPage.read": "Citește articolul",
+  "journalPage.backToEvents": "Înapoi la Evenimente",
+  "journalPage.officialShare": "Vezi pagina oficială SHARE"
 }

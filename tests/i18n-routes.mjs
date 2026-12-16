@@ -310,6 +310,9 @@ test('EN deschis: sitemap cu paginile legale EN și alternate reciproce între s
   assert.ok(xml.includes('<loc>https://ai17hub.ro/legal/termeni/</loc></url>'), 'termeni: fără alternate');
 });
 
+// Rutele dinamice nu intră în `routes` (au {slug}); singura live azi e `article` (Jurnal), cu articolul din src/content/journal.
+const ARTICLE_URLS = ['https://ai17hub.ro/jurnal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/', 'https://ai17hub.ro/en/journal/avram-iancu-17-hub-castigator-share-architecture-awards-2026/'];
+
 test('EN deschis: hreflang și sitemap urmează harta de rute (doar rutele live; planned nu apar; fără 404)', async () => {
   const dir = openBuild();
   const { liveRoutes, alternatesFor } = await import('../src/i18n/routes.ts');
@@ -319,8 +322,8 @@ test('EN deschis: hreflang și sitemap urmează harta de rute (doar rutele live;
   const xml = read(dir, 'sitemap-0.xml');
   assert.deepEqual(
     urls(xml).sort(),
-    routes.map((r) => `https://ai17hub.ro${r.path}`).sort(),
-    'sitemap = rutele live',
+    [...routes.map((r) => `https://ai17hub.ro${r.path}`), ...ARTICLE_URLS].sort(),
+    'sitemap = rutele live (+ articolele Jurnalului, rută dinamică)',
   );
   for (const { key, path } of routes) {
     const html = read(dir, file(path));

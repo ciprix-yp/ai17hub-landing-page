@@ -3,6 +3,7 @@
 import { getCollection } from 'astro:content';
 import { assertValidContent, keyFromFilePath, langFromFilePath, type ContentLang } from './content-validate.ts';
 import { COLLECTIONS, type CollectionName } from './content-schemas.ts';
+import { sortJournal } from './journal.ts';
 
 /**
  * Cheia unei imagini pentru paritatea RO/EN. `image.src` ar înregistra imaginea ca referită și ar emite în `dist/` fișierul
@@ -46,6 +47,11 @@ export async function getContent<C extends CollectionName>(name: C, lang: Conten
 /** Arhiva „Evenimente” într-o limbă: datele fiecărei intrări plus `key` (cheia fișierului, pentru tie-break la sortare). */
 export async function getArchive(lang: ContentLang) {
   return (await getContent('archive', lang)).map(({ key, entry }) => ({ ...entry.data, key }));
+}
+
+/** Articolele Jurnalului într-o limbă, cele mai noi primele; `entry` rămâne pentru `render()` (corpul markdown). */
+export async function getJournal(lang: ContentLang) {
+  return sortJournal((await getContent('journal', lang)).map(({ key, entry }) => ({ ...entry.data, key, entry })));
 }
 
 export type ArchiveItem = Awaited<ReturnType<typeof getArchive>>[number];

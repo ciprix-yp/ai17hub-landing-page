@@ -49,6 +49,18 @@ export default defineConfig({
             { url: pair[1], lang: 'en' },
           ];
         }
+        // Articolele din Jurnal (rută dinamică): perechea se leagă când slug-ul e același în ambele limbi
+        // (altfel integrarea nu le potrivește, iar slug-urile diferite se rezolvă din conținut, nu din hartă).
+        for (const [from, to] of [['ro', 'en'], ['en', 'ro']]) {
+          const prefix = `${SITE}${pathFor('journal', from)}`;
+          const other = `${SITE}${pathFor('journal', to)}${item.url.slice(prefix.length)}`;
+          if (item.url.startsWith(prefix) && item.url.length > prefix.length && emitted.has(other)) {
+            item.links = [
+              { url: from === 'ro' ? item.url : other, lang: 'ro' },
+              { url: from === 'en' ? item.url : other, lang: 'en' },
+            ];
+          }
+        }
         return item;
       },
     }),

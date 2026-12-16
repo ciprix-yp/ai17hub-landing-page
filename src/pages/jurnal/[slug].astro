@@ -1,0 +1,13 @@
+---
+// Articolele Jurnalului, în română: `/jurnal/{slug}/`. Rutele vin din colecția `journal` (slug-ul din frontmatter).
+import JournalArticlePage from '../../components/JournalArticlePage.astro';
+import { getJournal } from '../../lib/content';
+
+export async function getStaticPaths() {
+  return (await getJournal('ro')).map((p) => ({ params: { slug: p.slug }, props: { articleKey: p.key } }));
+}
+
+const { articleKey } = Astro.props;
+---
+
+<JournalArticlePage lang="ro" articleKey={articleKey} />
