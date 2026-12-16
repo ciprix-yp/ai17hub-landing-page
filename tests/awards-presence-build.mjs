@@ -173,6 +173,36 @@ test('premiu + 3 nominalizări (premiul cu 2 poze): secțiunea apare, maxim 3 pe
   }
 });
 
+test('layout premii pe pagina principală: cardul lat doar când primul card cu poză peisaj există; hover după link', { timeout: 300_000 }, () => {
+  // Cu poză peisaj: cardul acela e lat (tot rândul, poza lângă text), restul pe 2 coloane; ordinea din DOM rămâne cronologică.
+  const withPhoto = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01', photos: PHOTOS },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  // Fără nicio poză: nimic lat, 3 coloane, fără clase de card lat.
+  const noPhoto = buildWith([
+    { key: 'premiu-a', kind: 'award', date: '2026-11-01' },
+    { key: 'nom-b', kind: 'nomination', date: '2026-10-01' },
+    { key: 'nom-c', kind: 'nomination', date: '2026-08-01' },
+  ]);
+  for (const [lang, L] of Object.entries(LANGS)) {
+    const a = read(withPhoto, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)[0];
+    assert.equal([...a.matchAll(/data-wide/g)].length, 1, `${lang}: exact un card lat`);
+    assert.match(a, /<ul class="[^"]*lg:grid-cols-2/, `${lang}: restul pe 2 coloane`);
+    const items = [...a.matchAll(/<li [^>]*>/g)].map((m) => m[0]);
+    assert.equal(items.filter((i) => i.includes('lg:col-span-full')).length, 1);
+    assert.ok(items[0].includes('data-wide') && items[0].includes('lg:grid-cols-2'), `${lang}: cardul lat e primul (cel mai recent) și are poza lângă text`);
+    assert.ok(a.indexOf(awardTitle(lang, 'premiu-a')) < a.indexOf(nomTitle(lang, 'nom-b')), `${lang}: ordinea DOM cronologică`);
+    assert.match(a, /sizes="\(min-width: 1200px\) 528px, /, `${lang}: sizes pentru poza din cardul lat`);
+    assert.ok(items.every((i) => i.includes('card-hover') && !i.includes('card-lift')), `${lang}: carduri fără link intern = card-hover`);
+
+    const b = read(noPhoto, L.home).match(/<section id="premii"[\s\S]*?<\/section>/)[0];
+    assert.ok(!b.includes('data-wide') && !b.includes('lg:col-span-full') && !b.includes('<img'), `${lang}: fără poză nu există card lat`);
+    assert.match(b, /<ul class="[^"]*lg:grid-cols-3/, `${lang}: 3 coloane fără card lat`);
+  }
+});
+
 test('doar o nominalizare: secțiunea apare, dar award lipsește din JSON-LD', { timeout: 300_000 }, () => {
   const dir = buildWith([{ key: 'nom-solo', kind: 'nomination', date: '2026-10-01' }]);
   for (const [lang, L] of Object.entries(LANGS)) {

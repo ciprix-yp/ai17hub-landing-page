@@ -153,6 +153,7 @@ const jsonLd = [
           <Fragment set:html={body} />
         </div>
 
+        {/* Fiecare poză din galerie e un card întreg-link (spre varianta mare): .card-lift, ca FourVerticals; apare cu stagger. */}
         {gallery.length > 0 && (
           <ul
             class="journal-gallery mt-8 grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-4"
@@ -162,7 +163,7 @@ const jsonLd = [
             {gallery.map((photo, i) => (
               <li class={photo.portrait ? 'min-[480px]:row-span-2' : ''}>
                 <figure
-                  class="card-surface card-hover bg-charcoal overflow-hidden relative h-full"
+                  class="card-surface card-lift bg-charcoal overflow-hidden relative h-full"
                   data-portrait={photo.portrait ? '' : undefined}
                 >
                   <a
@@ -190,12 +191,12 @@ const jsonLd = [
         )}
 
         {post.credit && (
-          <p class="font-sans text-grey-light mt-4" style="font-size: 0.875rem; line-height: 1.5;">{post.credit}</p>
+          <p class="font-sans text-grey-light mt-4" style="font-size: 0.875rem; line-height: 1.5;" data-reveal>{post.credit}</p>
         )}
       </div>
     </article>
 
-    <div class="bg-charcoal py-12 md:py-16">
+    <div class="bg-charcoal py-16 md:py-20">
       <div class="section-container flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8" data-reveal>
         <a href={pathFor('events', lang)} class="font-sans text-sand underline underline-offset-2 hover:no-underline inline-flex items-center gap-2 min-h-[48px]" style="font-size: 0.9375rem;"><span aria-hidden="true">←</span> {t(lang, 'journalPage.backToEvents')}</a>
         {seo.about && (
